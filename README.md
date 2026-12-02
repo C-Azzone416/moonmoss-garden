@@ -19,10 +19,13 @@ npm run dev
 Then open http://localhost:5175.
 
 ```
+npm run verify     # tests, build, and dependency audit
 npm test           # vitest: rules
 npm run typecheck  # app, plus src/rules on its own with no DOM
 npm run build      # typecheck + production build into dist/
 ```
+
+`npm install` automatically configures `.githooks` when no hook path is configured. If you use a custom `core.hooksPath`, integrate `.githooks/pre-push` into your own hooks or run `npm run verify` before pushing.
 
 ## Layout
 
