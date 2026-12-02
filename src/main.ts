@@ -1,9 +1,11 @@
 import { Application, Graphics } from 'pixi.js';
 import './style.css';
 import { PALETTE } from './game/palette';
+import { critterFixture } from './game/critter-fixtures';
 import { createBoardView } from './game/board-view';
 import { createBoard, plant } from './rules/board';
 import { PLACEHOLDER_ISLAND } from './rules/islands';
+import type { Critter } from './rules/critters';
 import type { Terrain } from './rules/island';
 
 async function start() {
@@ -18,8 +20,14 @@ async function start() {
     if (i >= count) break;
     board = plant(board, h, { terrain: terrains[i % terrains.length], chime: i === 2 });
   }
+  const critters: Critter[] = [];
+  if (fixture === 'critters' || fixture === 'critters-three') {
+    const fixed = critterFixture(fixture === 'critters-three');
+    board = fixed.board;
+    critters.push(...fixed.critters);
+  }
   const moon = new Graphics().circle(0, 0, 46).fill(PALETTE.moon);
-  const island = createBoardView(board);
+  const island = createBoardView(board, critters);
   app.stage.addChild(moon, island.view);
   const layout = () => {
     const w = app.screen.width, h = app.screen.height, phone = w < 650;
@@ -38,8 +46,26 @@ async function start() {
     pointer = { x: (e.clientX - rect.left) * app.screen.width / rect.width, y: (e.clientY - rect.top) * app.screen.height / rect.height };
   });
   app.canvas.addEventListener('pointerleave', () => { pointer = null; });
+  // This readout measures ticker cadence over a rolling one-second window, only in dev builds.
+  let fps: HTMLElement | undefined;
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('perf') === '1') {
+    fps = document.createElement('output');
+    fps.setAttribute('aria-label', 'Approximate live FPS');
+    Object.assign(fps.style, { position: 'fixed', top: '8px', left: '8px', padding: '6px 10px', background: '#fffdf8', color: '#2e2a40', font: 'bold 14px sans-serif', borderRadius: '6px', zIndex: '10' });
+    fps.textContent = 'Approx. live FPS: measuring…';
+    document.body.appendChild(fps);
+  }
+  let frameCount = 0, frameStart = performance.now();
   let t = 0;
   app.ticker.add(tick => {
+    if (fps) {
+      frameCount++;
+      const now = performance.now(), elapsed = now - frameStart;
+      if (elapsed >= 1000) {
+        fps.textContent = `Approx. live FPS: ${(frameCount * 1000 / elapsed).toFixed(0)}`;
+        frameCount = 0; frameStart = now;
+      }
+    }
     t += tick.deltaMS / 1000;
     island.view.rotation = Math.sin(t * 0.8) * 0.02;
     island.hover(pointer);

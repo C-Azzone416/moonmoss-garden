@@ -1,13 +1,15 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import { cellAt, isOnIsland, type Board } from '../rules/board';
+import type { Critter } from '../rules/critters';
+import { BOARD_HEX_SIZE, critterPresentation } from './critter-presentation';
 import { hexKey } from '../rules/hex';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
 
-const SIZE = 43;
+const SIZE = BOARD_HEX_SIZE;
 
 /** Board-local coordinates make pointer mapping independent of the scene transform. */
-export function createBoardView(board: Board) {
+export function createBoardView(board: Board, critters: readonly Critter[] = []) {
   const view = new Container();
   const centers = board.island.hexes.map(h => hexCenter(h, SIZE));
   const minX = Math.min(...centers.map(p => p.x)) - SIZE;
@@ -34,6 +36,17 @@ export function createBoardView(board: Board) {
     if (cell?.chime) mark.moveTo(13, -19).lineTo(13, -9).moveTo(9, -13).lineTo(17, -13).stroke({ color: PALETTE.ink, width: 2 });
     tile.addChild(shadow, paper, mark);
     view.addChild(tile);
+  }
+  for (const critter of critterPresentation(board, critters)) {
+    const token = new Container();
+    token.position.copyFrom(critter.position);
+    const disc = new Graphics().circle(0, -3, 19).fill(critter.color).stroke({ color: PALETTE.ink, width: 2 });
+    const label = new Text({ text: critter.initial, style: { fontFamily: 'Arial', fontSize: 19, fontWeight: 'bold', fill: PALETTE.ink } });
+    label.anchor.set(0.5); label.position.set(0, -4);
+    const badge = new Graphics().roundRect(-17, 12, 34, 17, 8).fill(PALETTE.cream).stroke({ color: PALETTE.ink, width: 1.5 });
+    const score = new Text({ text: `♥ ${critter.hearts}`, style: { fontFamily: 'Arial', fontSize: 12, fontWeight: 'bold', fill: PALETTE.ink } });
+    score.anchor.set(0.5); score.position.set(0, 20.5);
+    token.addChild(disc, label, badge, score); view.addChild(token);
   }
   const highlight = new Graphics().poly(hexCorners(SIZE - 3)).stroke({ color: PALETTE.ink, width: 3, alpha: 0.7 });
   highlight.visible = false;
