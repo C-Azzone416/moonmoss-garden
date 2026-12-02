@@ -1,0 +1,40 @@
+# Moonmoss Garden
+
+A cozy solo tile-laying puzzle. Each night you add a piece of garden to a tiny floating paper island, then watch the critters drift in and pick the spot they like best. At dawn you count their hearts.
+
+Solo, 10 to 15 minutes, 9 nights a garden. Pastel paper-cut art, web first.
+
+- **Design:** [docs/design.md](docs/design.md) has the rules as built for milestone 0.1. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
+- **Plan:** milestone **0.1 One island** is laid out as issues. Start from the tracking issue.
+
+## Run it
+
+Needs Node 22.12 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Then open http://localhost:5175.
+
+```
+npm test           # vitest: rules
+npm run typecheck  # app, plus src/rules on its own with no DOM
+npm run build      # typecheck + production build into dist/
+```
+
+## Layout
+
+| Folder | What lives there |
+|---|---|
+| `src/rules/` | Pure TypeScript rules: island, pods, critters, settling, preview, scoring, seeded random numbers. No DOM, no Pixi. Typechecked alone by `tsconfig.rules.json`. |
+| `src/game/` | PixiJS 8 board, paper layers, critter animation. |
+| `src/ui/` | HTML overlay: top bar, dawn tally, menus. |
+| `tests/` | Vitest. Rules tests first; the game layer stays thin. |
+
+## Stack
+
+PixiJS 8, TypeScript and Vite, the same toolchain as Starfin Salvage. Menus are HTML over the canvas. Web first as an installable PWA later; platform calls (saves, fullscreen) stay behind small interfaces so a desktop wrap is easy.
+
+Moonmoss Garden is an original design.

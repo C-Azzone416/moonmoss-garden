@@ -1,0 +1,37 @@
+:root {
+  --sky: #d6dcf3;
+  --moon: #fff4dc;
+  --moss: #a9d3a2;
+  --pond: #a3cde8;
+  --moonflower: #f5c6d8;
+  --stone: #dcd3c6;
+  --chime: #f2cf63;
+  --coral: #ee8b7e;
+  --ink: #2e2a40;
+  --font-display: Fredoka, 'Trebuchet MS', sans-serif;
+  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--font-body);
+  overflow: hidden;
+}
+
+#stage,
+#overlay {
+  position: fixed;
+  inset: 0;
+}
+
+/* The overlay holds HTML menus; it only catches the pointer where it draws something. */
+#overlay {
+  pointer-events: none;
+}
+#overlay > * {
+  pointer-events: auto;
+}

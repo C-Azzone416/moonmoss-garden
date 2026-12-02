@@ -1,0 +1,6 @@
+/**
+ * Moonmoss rules: pure TypeScript, no DOM, no rendering.
+ * Typechecked on its own by tsconfig.rules.json so nothing browser-only can creep in.
+ * Milestone 0.1 fills this in: hex island, pods and drift, critter wishes, settling, preview, the night loop and dawn scoring.
+ */
+export * from './rng';
