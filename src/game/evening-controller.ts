@@ -1,0 +1,51 @@
+import { plant, undo, type GameState } from '../rules/game';
+import { legalPlacements, type Direction, type Placement, type Pod } from '../rules/pods';
+import { pixelHex } from './geometry';
+import type { Hex } from '../rules/hex';
+
+// Invariants: selection always refers to the exact current offer; a ghost is derived
+// from that offer, the current board and rotation; only a legal ghost may plant.
+// Game transitions own their snapshots, so undo restores board and drift identity.
+type Selection = { readonly slot: number; readonly pod: Pod; readonly direction: Direction; readonly anchor: Hex | null };
+export type EveningController = { readonly game: GameState; readonly selection: Selection | null };
+export type Ghost = { readonly placement: Placement; readonly legal: boolean };
+
+export function eveningController(game: GameState): EveningController {
+  return { game, selection: null };
+}
+
+export function select(state: EveningController, slot: number): EveningController {
+  if (state.game.phase !== 'evening' || state.game.history.length || !Number.isInteger(slot) || slot < 0 || slot >= state.game.drift.pods.length) return state;
+  return { ...state, selection: { slot, pod: state.game.drift.pods[slot], direction: 0, anchor: null } };
+}
+
+export function rotate(state: EveningController): EveningController {
+  if (!state.selection) return state;
+  return { ...state, selection: { ...state.selection, direction: ((state.selection.direction + 1) % 6) as Direction } };
+}
+
+/** Coordinates and size are in board-local pixels, after the view transform. */
+export function snap(state: EveningController, point: { readonly x: number; readonly y: number } | null, size: number): EveningController {
+  if (!state.selection || !Number.isFinite(size) || size <= 0 || (point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))) return state;
+  const anchor = point ? pixelHex(point.x, point.y, size) : null;
+  return { ...state, selection: { ...state.selection, anchor } };
+}
+
+export function ghost(state: EveningController): Ghost | null {
+  const s = state.selection;
+  if (!s?.anchor) return null;
+  const placement: Placement = { pod: s.pod, anchor: s.anchor, direction: s.direction };
+  const legal = legalPlacements(state.game.board, s.pod).some(p => p.direction === s.direction && p.anchor.q === s.anchor!.q && p.anchor.r === s.anchor!.r);
+  return { placement, legal };
+}
+
+export function place(state: EveningController): EveningController {
+  const candidate = ghost(state);
+  if (!candidate?.legal || !state.selection) return state;
+  return { game: plant(state.game, state.selection.slot, candidate.placement), selection: null };
+}
+
+export function undoPlacement(state: EveningController): EveningController {
+  if (state.game.phase !== 'evening' || !state.game.history.length) return state;
+  return { game: undo(state.game), selection: null };
+}
