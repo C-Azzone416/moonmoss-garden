@@ -10,42 +10,50 @@ type Selection = { readonly slot: number; readonly pod: Pod; readonly direction:
 export type EveningController = { readonly game: GameState; readonly selection: Selection | null };
 export type Ghost = { readonly placement: Placement; readonly legal: boolean };
 
+// GameState owns its immutable snapshots; retain the offered Pod identity while
+// owning all controller records and coordinates exposed to callers.
+function controller(game: GameState, selection: Selection | null): EveningController {
+  const owned = selection && Object.freeze({ ...selection,
+    anchor: selection.anchor && Object.freeze({ ...selection.anchor }) });
+  return Object.freeze({ game, selection: owned });
+}
+
 export function eveningController(game: GameState): EveningController {
-  return { game, selection: null };
+  return controller(game, null);
 }
 
 export function select(state: EveningController, slot: number): EveningController {
   if (state.game.phase !== 'evening' || state.game.history.length || !Number.isInteger(slot) || slot < 0 || slot >= state.game.drift.pods.length) return state;
-  return { ...state, selection: { slot, pod: state.game.drift.pods[slot], direction: 0, anchor: null } };
+  return controller(state.game, { slot, pod: state.game.drift.pods[slot], direction: 0, anchor: null });
 }
 
 export function rotate(state: EveningController): EveningController {
   if (!state.selection) return state;
-  return { ...state, selection: { ...state.selection, direction: ((state.selection.direction + 1) % 6) as Direction } };
+  return controller(state.game, { ...state.selection, direction: ((state.selection.direction + 1) % 6) as Direction });
 }
 
 /** Coordinates and size are in board-local pixels, after the view transform. */
 export function snap(state: EveningController, point: { readonly x: number; readonly y: number } | null, size: number): EveningController {
   if (!state.selection || !Number.isFinite(size) || size <= 0 || (point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))) return state;
   const anchor = point ? pixelHex(point.x, point.y, size) : null;
-  return { ...state, selection: { ...state.selection, anchor } };
+  return controller(state.game, { ...state.selection, anchor });
 }
 
 export function ghost(state: EveningController): Ghost | null {
   const s = state.selection;
   if (!s?.anchor) return null;
-  const placement: Placement = { pod: s.pod, anchor: s.anchor, direction: s.direction };
+  const placement: Placement = Object.freeze({ pod: s.pod, anchor: Object.freeze({ ...s.anchor }), direction: s.direction });
   const legal = legalPlacements(state.game.board, s.pod).some(p => p.direction === s.direction && p.anchor.q === s.anchor!.q && p.anchor.r === s.anchor!.r);
-  return { placement, legal };
+  return Object.freeze({ placement, legal });
 }
 
 export function place(state: EveningController): EveningController {
   const candidate = ghost(state);
   if (!candidate?.legal || !state.selection) return state;
-  return { game: plant(state.game, state.selection.slot, candidate.placement), selection: null };
+  return controller(plant(state.game, state.selection.slot, candidate.placement), null);
 }
 
 export function undoPlacement(state: EveningController): EveningController {
   if (state.game.phase !== 'evening' || !state.game.history.length) return state;
-  return { game: undo(state.game), selection: null };
+  return controller(undo(state.game), null);
 }
