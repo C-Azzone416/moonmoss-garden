@@ -3,6 +3,9 @@ import './style.css';
 import { PALETTE } from './game/palette';
 import { critterFixture } from './game/critter-fixtures';
 import { createBoardView } from './game/board-view';
+import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from './game/evening-fixture';
+import { ghost } from './game/evening-controller';
+import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
 import { PLACEHOLDER_ISLAND } from './rules/islands';
 import type { Critter } from './rules/critters';
@@ -26,9 +29,25 @@ async function start() {
     board = fixed.board;
     critters.push(...fixed.critters);
   }
+  const fixtureName = import.meta.env.DEV ? new URLSearchParams(location.search).get('evening') : null;
+  const evening = fixtureName && EVENING_FIXTURE_STATES.includes(fixtureName as EveningFixtureState)
+    ? eveningFixture(fixtureName as EveningFixtureState, BOARD_HEX_SIZE) : null;
+  if (evening) board = evening.game.board;
   const moon = new Graphics().circle(0, 0, 46).fill(PALETTE.moon);
   const island = createBoardView(board, critters);
   app.stage.addChild(moon, island.view);
+  if (evening) {
+    island.update(evening);
+    const label = document.createElement('output');
+    label.className = 'fixture-label';
+    label.setAttribute('aria-label', 'Development evening fixture');
+    label.dataset.fixture = fixtureName!;
+    label.dataset.ghost = ghost(evening) ? (ghost(evening)!.legal ? 'legal' : 'illegal') : 'none';
+    label.dataset.selected = String(evening.selection?.slot ?? 'none');
+    label.dataset.placed = String(evening.game.history.length > 0);
+    label.textContent = `Development fixture: ${fixtureName} (board only)`;
+    document.getElementById('overlay')!.appendChild(label);
+  }
   const layout = () => {
     const w = app.screen.width, h = app.screen.height, phone = w < 650;
     moon.position.set(w * 0.86, h * 0.12);
@@ -67,7 +86,7 @@ async function start() {
       }
     }
     t += tick.deltaMS / 1000;
-    island.view.rotation = Math.sin(t * 0.8) * 0.02;
+    island.view.rotation = evening ? 0 : Math.sin(t * 0.8) * 0.02;
     island.hover(pointer);
   });
 }

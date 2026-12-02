@@ -2,14 +2,15 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { cellAt, isOnIsland, type Board } from '../rules/board';
 import type { Critter } from '../rules/critters';
 import { BOARD_HEX_SIZE, critterPresentation } from './critter-presentation';
-import { hexKey } from '../rules/hex';
+import { hexKey, neighbour } from '../rules/hex';
+import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
 
 const SIZE = BOARD_HEX_SIZE;
 
 /** Board-local coordinates make pointer mapping independent of the scene transform. */
-export function createBoardView(board: Board, critters: readonly Critter[] = []) {
+function buildBoardView(board: Board, critters: readonly Critter[] = []) {
   const view = new Container();
   const centers = board.island.hexes.map(h => hexCenter(h, SIZE));
   const minX = Math.min(...centers.map(p => p.x)) - SIZE;
@@ -60,6 +61,38 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       highlight.visible = isOnIsland(board, h);
       if (highlight.visible) highlight.position.copyFrom(hexCenter(h, SIZE));
       return highlight.visible ? hexKey(h) : undefined;
+    },
+  };
+}
+
+/** Keep the outer transform stable while replacing board content after a transition. */
+export function createBoardView(board: Board, critters: readonly Critter[] = []) {
+  const view = new Container();
+  let content = buildBoardView(board, critters);
+  view.addChild(content.view);
+  const overlay = new Graphics();
+  view.addChild(overlay);
+  return {
+    view, bounds: content.bounds,
+    hover(global: { x: number; y: number } | null) { return content.hover(global); },
+    update(state: EveningController) {
+      view.removeChild(content.view);
+      content.view.destroy({ children: true });
+      content = buildBoardView(state.game.board, critters);
+      view.addChildAt(content.view, 0);
+      overlay.clear();
+      const candidate = ghost(state);
+      if (!candidate) return;
+      const { anchor, direction, pod } = candidate.placement;
+      for (const [i, h] of [anchor, neighbour(anchor, direction)].entries()) {
+        const p = hexCenter(h, SIZE);
+        const color = candidate.legal ? PALETTE[pod.halves[i].terrain] : 0x96949c;
+        overlay.poly(hexCorners(SIZE - 2).map((n, j) => n + (j % 2 ? p.y : p.x)))
+          .fill({ color, alpha: 0.78 }).stroke({ color: PALETTE.ink, alpha: 0.8, width: 2 });
+      }
+    },
+    snap(state: EveningController, global: { x: number; y: number } | null) {
+      return snap(state, global && view.toLocal(global), SIZE);
     },
   };
 }

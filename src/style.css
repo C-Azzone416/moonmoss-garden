@@ -35,3 +35,13 @@ body {
 #overlay > * {
   pointer-events: auto;
 }
+
+.fixture-label {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--cream);
+  font-size: 14px;
+}
