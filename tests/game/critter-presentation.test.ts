@@ -9,7 +9,7 @@ describe('critter presentation', () => {
     const { board, critters } = critterFixture();
     const tokens = critterPresentation(board, critters);
     expect(tokens.map(t => [t.id, t.initial, t.hearts])).toEqual([
-      ['roly-poly', 'P', 0], ['axolotl', 'N', 1], ['goat-kid', 'R', 1], ['tortoise', 'P', 2],
+      ['roly-poly', 'R', 0], ['axolotl', 'A', 1], ['goat-kid', 'G', 1], ['tortoise', 'T', 2],
     ]);
     const halfWidth = Math.sqrt(3) * BOARD_HEX_SIZE / 2;
     const expected = [[-halfWidth, -64.5], [halfWidth, -64.5], [3 * halfWidth, -64.5], [-2 * halfWidth, 0]];
@@ -29,6 +29,6 @@ describe('critter presentation', () => {
   it('shows three hearts for the isolated tortoise fixture', () => {
     const { board, critters } = critterFixture(true);
     expect(CRITTERS.tortoise.terrains).toContain(cellAt(board, critters[0].hex)?.terrain);
-    expect(critterPresentation(board, critters)).toMatchObject([{ id: 'tortoise', initial: 'P', hearts: 3 }]);
+    expect(critterPresentation(board, critters)).toMatchObject([{ id: 'tortoise', initial: 'T', hearts: 3 }]);
   });
 });

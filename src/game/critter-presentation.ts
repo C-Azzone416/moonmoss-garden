@@ -4,10 +4,10 @@ import { hexCenter } from './geometry';
 
 export const BOARD_HEX_SIZE = 43;
 const styles = {
-  'roly-poly': { initial: 'P', color: 0xe8c47f },
-  axolotl: { initial: 'N', color: 0xf0a8b7 },
-  'goat-kid': { initial: 'R', color: 0xeee0c8 },
-  tortoise: { initial: 'P', color: 0x8eba91 },
+  'roly-poly': { initial: 'R', color: 0xe8c47f },
+  axolotl: { initial: 'A', color: 0xf0a8b7 },
+  'goat-kid': { initial: 'G', color: 0xeee0c8 },
+  tortoise: { initial: 'T', color: 0x8eba91 },
 } as const;
 
 /** Board-local token data, derived from the same rules used for scoring. */
