@@ -8,3 +8,4 @@ export * from './hex';
 export * from './island';
 export * from './board';
 export * from './islands';
+export * from './critters';
