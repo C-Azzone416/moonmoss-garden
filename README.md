@@ -5,6 +5,7 @@ A cozy solo tile-laying puzzle. Each night you add a piece of garden to a tiny f
 Solo, 10 to 15 minutes, 9 nights a garden. Pastel paper-cut art, web first.
 
 - **Design:** [docs/design.md](docs/design.md) has the rules as built for milestone 0.1. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
+- **Process:** [docs/process.md](docs/process.md) describes the project workflow.
 - **Plan:** milestone **0.1 One island** is laid out as issues. Start from the tracking issue, #16.
 
 ## Run it

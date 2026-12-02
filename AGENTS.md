@@ -1,3 +1,0 @@
-# Project delivery policy
-
-Follow [docs/process.md](docs/process.md) for the standing delivery policy. The orchestrator plans and reviews; temporary helpers implement, with independent QA and judge approvals on the exact head and green CI verified by the orchestrator. Use Codex by default for routine development, QA, and judging, and choose Claude when its cost clearly pays off; use cross-model review for risky changes. Work from develop; never merge main yourself, and obtain explicit user go-ahead before every main merge. Do not touch user worktrees, drafts, or credentials; route user choices through Scout.
