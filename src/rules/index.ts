@@ -12,3 +12,4 @@ export * from './pods';
 export * from './critters';
 
 export * from './settling';
+export * from './game';
