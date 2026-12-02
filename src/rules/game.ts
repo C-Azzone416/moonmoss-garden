@@ -55,7 +55,7 @@ export function newGame(island: GardenIsland, seed: number | string): GameState 
   }
   const problems = validateIsland(island.shape);
   if (problems.length) throw new Error(`Invalid island shape: ${problems.join('; ')}`);
-  if (island.visitors.length < island.shape.nights) throw new Error('Visitor order must cover every night');
+  if (island.visitors.length !== island.shape.nights) throw new Error('Visitor order must contain exactly one visitor per night');
   const ids = island.visitors.map(v => v.id);
   if (new Set(ids).size !== ids.length) throw new Error('Visitor IDs must be unique');
   if (island.pods.length < island.shape.nights + 3) {
