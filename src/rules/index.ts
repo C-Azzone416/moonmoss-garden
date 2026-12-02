@@ -4,3 +4,7 @@
  * Milestone 0.1 fills this in: hex island, pods and drift, critter wishes, settling, preview, the night loop and dawn scoring.
  */
 export * from './rng';
+export * from './hex';
+export * from './island';
+export * from './board';
+export * from './islands';
