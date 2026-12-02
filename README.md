@@ -42,3 +42,5 @@ npm run build      # typecheck + production build into dist/
 PixiJS 8, TypeScript and Vite, the same toolchain as Starfin Salvage. Menus are HTML over the canvas. Web first as an installable PWA later; platform calls (saves, fullscreen) stay behind small interfaces so a desktop wrap is easy.
 
 Moonmoss Garden is an original design.
+
+For issue #8 real-phone acceptance, run `npm run dev -- --host 0.0.0.0 --port 4173` and open `http://<computer-local-IP>:4173/?board=critters` on a phone on the same network. Watch the swaying board for about 30 seconds and check for smooth motion, readable tokens and badges, clipping, and dropped frames. Use the browser's performance tools to measure frame rate. Report device model, OS, browser and version, orientation, measured FPS, and any visible stutter. Headless test artifacts are not physical-phone measurements; #8 cannot close until actual phone 60fps is confirmed.

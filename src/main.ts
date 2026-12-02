@@ -4,6 +4,7 @@ import { PALETTE } from './game/palette';
 import { createBoardView } from './game/board-view';
 import { createBoard, plant } from './rules/board';
 import { PLACEHOLDER_ISLAND } from './rules/islands';
+import type { Critter } from './rules/critters';
 import type { Terrain } from './rules/island';
 
 async function start() {
@@ -18,8 +19,18 @@ async function start() {
     if (i >= count) break;
     board = plant(board, h, { terrain: terrains[i % terrains.length], chime: i === 2 });
   }
+  const critters: Critter[] = [];
+  if (fixture === 'critters') {
+    board = createBoard(PLACEHOLDER_ISLAND);
+    const hexes = board.island.hexes.filter(h => h.q !== 0 || h.r !== 0);
+    const kinds = ['roly-poly', 'axolotl', 'goat-kid', 'tortoise'] as const;
+    for (const [i, h] of hexes.entries()) {
+      board = plant(board, h, { terrain: i === 0 ? 'moss' : i === 1 ? 'pond' : i === 2 ? 'stone' : i === 3 ? 'moonflower' : 'pond', chime: i === 2 });
+      if (i < 4) critters.push({ id: kinds[i], kind: kinds[i], hex: h });
+    }
+  }
   const moon = new Graphics().circle(0, 0, 46).fill(PALETTE.moon);
-  const island = createBoardView(board);
+  const island = createBoardView(board, critters);
   app.stage.addChild(moon, island.view);
   const layout = () => {
     const w = app.screen.width, h = app.screen.height, phone = w < 650;
