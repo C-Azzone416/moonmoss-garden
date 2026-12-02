@@ -10,3 +10,5 @@ export * from './board';
 export * from './islands';
 export * from './pods';
 export * from './critters';
+
+export * from './settling';
