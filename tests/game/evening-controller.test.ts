@@ -12,7 +12,55 @@ const island: GardenIsland = { shape: PLACEHOLDER_ISLAND,
 const start = () => eveningController(newGame(island, 42));
 const size = 40;
 
+// Compile-time contract: consumers cannot assign through the public types.
+function readonlyContract(s: ReturnType<typeof select>, g: NonNullable<ReturnType<typeof ghost>>) {
+  // @ts-expect-error controller fields are readonly
+  s.selection = null;
+  // @ts-expect-error selection fields are readonly
+  s.selection!.direction = 1;
+  // @ts-expect-error ghost placement coordinates are readonly
+  g.placement.anchor.q = 1;
+}
+void readonlyContract;
+
 describe('evening controller', () => {
+  it('owns and freezes exposed records without copying the offered pod', () => {
+    const initial = start();
+    const selected = select(initial, 1);
+    const legal = legalPlacements(selected.game.board, selected.selection!.pod)[0];
+    const point = hexCenter(legal.anchor, size);
+    const snapped = snap(selected, point, size);
+    point.x = 9999;
+    const first = ghost(snapped)!;
+    const second = ghost(snapped)!;
+    expect(first.placement.pod).toBe(initial.game.drift.pods[1]);
+    expect(first.placement.anchor).toEqual(legal.anchor);
+    expect(first.placement.anchor).not.toBe(snapped.selection!.anchor);
+    expect(first.placement.anchor).not.toBe(second.placement.anchor);
+    for (const [object, key, value] of [
+      [initial, 'game', null], [snapped, 'selection', null],
+      [snapped.selection!, 'slot', 0], [snapped.selection!, 'direction', 5],
+      [snapped.selection!.anchor!, 'q', 999], [first, 'legal', false],
+      [first.placement, 'direction', 5], [first.placement, 'pod', null],
+      [first.placement.anchor, 'q', 999],
+    ] as const) {
+      expect(Object.isFrozen(object)).toBe(true);
+      expect(Reflect.set(object, key, value)).toBe(false);
+    }
+    // Cast-based mutation must fail just like untyped JavaScript mutation.
+    expect(() => { (snapped.selection!.anchor as { q: number }).q = 999; }).toThrow();
+    expect(ghost(snapped)).toEqual(second);
+    const rotated = rotate(snapped);
+    expect(rotated.selection!.anchor).toEqual(snapped.selection!.anchor);
+    expect(rotated.selection!.anchor).not.toBe(snapped.selection!.anchor);
+    expect(snapped.selection!.direction).toBe(0);
+    const placed = place(snapped);
+    expect(Object.isFrozen(placed)).toBe(true);
+    const restored = undoPlacement(placed);
+    expect(Object.isFrozen(restored)).toBe(true);
+    expect(restored.game.drift.pods[1]).toBe(initial.game.drift.pods[1]);
+    expect(select(restored, 1).selection!.pod).toBe(initial.game.drift.pods[1]);
+  });
   it('rejects invalid actions without changing state', () => {
     const s = start();
     for (const slot of [-1, 3, 0.5, NaN]) expect(select(s, slot)).toBe(s);
