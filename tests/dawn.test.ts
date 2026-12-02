@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allHearts, dawnScore, legalPlacements, newGame, playGarden, type GardenIsland, type GameState } from '../src/rules';
+import { allHearts, createBoard, dawnScore, legalPlacements, newGame, plant, playGarden, visibleVisitors, type GardenIsland, type GameState, type Critter, type Terrain } from '../src/rules';
 
 function island(nights = 9): GardenIsland {
   return { shape: { id: 'line', name: 'Line', nights, stars: [10, 20, 30], mooring: { q: 0, r: 0 },
@@ -54,4 +54,101 @@ describe('dawn and headless play', () => {
     expect(floated.state.floated).toBe(2);
     expect(floated.score.fullMoon).toBe(0);
   });
+  it('counts below, equal and above each star threshold independently', () => {
+    const state = playGarden(island(), 3, choose).state; // 49 points
+    for (const offset of [-1, 0, 1]) {
+      const threshold = 49 + offset;
+      for (const [targets, met] of [
+        [[threshold, 100, 200], 0], [[0, threshold, 200], 1], [[0, 1, threshold], 2],
+      ] as const) {
+        const shape = { ...state.island.shape, stars: targets };
+        expect(dawnScore({ ...state, island: { ...state.island, shape } }).stars).toBe(met + (offset <= 0 ? 1 : 0));
+      }
+    }
+  });
+  it('scores representative final boards against hand-calculated oracles', () => {
+    const base = playGarden(island(), 3, choose).state;
+    // Linear board: moss 1-4, pond 5-6, moonflower 7, chime on 6.
+    let board = createBoard(base.island.shape);
+    const terrains: Terrain[] = ['moss', 'moss', 'moss', 'moss', 'pond', 'pond', 'moonflower'];
+    terrains.forEach((terrain, i) => { board = plant(board, { q: i + 1, r: 0 }, { terrain, chime: i === 5 }); });
+    const residents: Critter[] = [
+      { id: 'p', kind: 'roly-poly', hex: { q: 1, r: 0 } }, // four moss = 2
+      { id: 'n', kind: 'axolotl', hex: { q: 5, r: 0 } }, // one adjacent pond = 1
+      { id: 'g', kind: 'goat-kid', hex: { q: 6, r: 0 } }, // one nearby chime = 1
+      { id: 't', kind: 'tortoise', hex: { q: 7, r: 0 } }, // 3 - one neighbour - one chime = 1
+    ];
+    const visitors = residents.map(({ id, kind }) => ({ id, kind }));
+    const state = { ...base, board, residents, island: { ...base.island, visitors } };
+    const before = JSON.stringify({ cells: [...board.cells], residents, visitors });
+    expect([...allHearts(board, residents).values()]).toEqual([2, 1, 1, 1]);
+    expect(dawnScore(state)).toEqual({ hearts: 5, quilt: 4, fullMoon: 4, total: 13, stars: 1 });
+    expect(JSON.stringify({ cells: [...board.cells], residents, visitors })).toBe(before);
+    // Removing the connecting moss shrinks Pip's patch, so final scoring must recompute.
+    const cells = new Map(board.cells); cells.delete('2,0');
+    expect(dawnScore({ ...state, board: { ...board, cells } })).toEqual({ hearts: 3, quilt: 2, fullMoon: 0, total: 5, stars: 0 });
+    const empty = { ...state, residents: [], island: { ...state.island, visitors: [] } };
+    expect(dawnScore({ ...empty, floated: 1 })).toEqual({ hearts: 0, quilt: 4, fullMoon: 0, total: 4, stars: 0 });
+  });
+  it('cannot award full moon to duplicated, omitted, or substituted visitors', () => {
+    const state = playGarden(island(), 1, choose).state;
+    const duplicateResidents = [...state.residents];
+    duplicateResidents[0] = { ...duplicateResidents[0], id: duplicateResidents[1].id };
+    expect(dawnScore({ ...state, residents: duplicateResidents }).fullMoon).toBe(0);
+    const visitors = [...state.island.visitors]; visitors[0] = { ...visitors[1] };
+    expect(dawnScore({ ...state, island: { ...state.island, visitors } }).fullMoon).toBe(0);
+    expect(dawnScore({ ...state, residents: state.residents.slice(1) }).fullMoon).toBe(0);
+    expect(dawnScore({ ...state, residents: state.residents.map((r, i) => i ? r : { ...r, id: 'intruder' }) }).fullMoon).toBe(0);
+    expect(dawnScore({ ...state, floated: 1 }).fullMoon).toBe(0);
+  });
+  it('owns and freezes state, inputs, outputs and chooser-visible objects', () => {
+    const source = island(); const original = JSON.stringify(source);
+    const saved: Array<ReturnType<typeof choose>> = [];
+    const states: GameState[] = [];
+    const result = playGarden(source, 42, s => {
+      states.push(s);
+      expect(s.phase).toBe('evening'); expect(s.history).toEqual([]);
+      expect(visibleVisitors(s).map(v => v.id)).toEqual(source.visitors.slice(s.night - 1, s.night + 2).map(v => v.id));
+      for (const value of [s, s.island, s.island.shape, s.island.shape.hexes, s.island.shape.hexes[0],
+        s.island.visitors, s.island.visitors[0], s.island.pods, s.drift, s.drift.pods,
+        s.drift.pods[0], s.drift.pods[0].halves, s.drift.pods[0].halves[0], s.residents, s.board, s.board.cells]) {
+        expect(Object.isFrozen(value)).toBe(true);
+      }
+      expect(() => ((s.island.shape.hexes[0] as {q: number}).q = 99)).toThrow();
+      expect(() => ((s.drift.pods[0].halves[0] as {chime: boolean}).chime = true)).toThrow();
+      expect((s.board.cells as Map<string, unknown>).set).toBeUndefined();
+      s.board.cells.forEach((cell, _key, map) => {
+        expect(map).toBe(s.board.cells); expect(Object.isFrozen(cell)).toBe(true);
+        expect((map as Map<string, unknown>).clear).toBeUndefined();
+      });
+      if (saved.length) {
+        const cells = [...s.board.cells];
+        (saved[saved.length - 1].placement.anchor as {q: number}).q = 999;
+        expect([...s.board.cells]).toEqual(cells);
+      }
+      const move = choose(s); saved.push(move); return move;
+    });
+    expect(states.map(s => s.night)).toEqual([1,2,3,4,5,6,7,8,9]);
+    expect(JSON.stringify(source)).toBe(original);
+    expect(Object.isFrozen(result)).toBe(true); expect(Object.isFrozen(result.state)).toBe(true);
+    expect(Object.isFrozen(result.score)).toBe(true); expect(Object.isFrozen(result.state.residents[0].hex)).toBe(true);
+    const before = [...result.state.board.cells];
+    (saved[0].placement.anchor as {q: number}).q = 999;
+    expect([...result.state.board.cells]).toEqual(before);
+    expect(states[0].board.cells.size).toBe(1);
+    (source.shape.hexes[0] as {q: number}).q = 999;
+    (source.pods[0].halves[0] as {chime: boolean}).chime = true;
+    expect(result.state.island.shape.hexes[0].q).toBe(0);
+    expect(result.state.island.pods[0].halves[0].chime).toBe(false);
+    expect(() => ((result.score as {total: number}).total = 0)).toThrow();
+  });
+  it('rejects malformed chooser results and propagates chooser errors', () => {
+    for (const move of [undefined, null, false, {}, { driftIndex: 0 }, { driftIndex: -1 }, { driftIndex: 0.5 }]) {
+      expect(() => playGarden(island(), 1, () => move as never)).toThrow();
+    }
+    const error = new Error('chooser failure'); let count = 0;
+    expect(() => playGarden(island(), 1, () => { count++; throw error; })).toThrow(error);
+    expect(count).toBe(1);
+  });
+
 });
