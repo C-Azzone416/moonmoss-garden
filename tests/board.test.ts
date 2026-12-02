@@ -14,6 +14,7 @@ import {
   patches,
   plant,
   plantedHexes,
+  terrainAt,
   wildHexes,
 } from '../src/rules';
 import { boardFromMap } from './helpers';
@@ -41,6 +42,23 @@ describe('a fresh board', () => {
 });
 
 describe('planting', () => {
+  it('copies caller-owned cells into the board snapshot', () => {
+    const before = createBoard(PLACEHOLDER_ISLAND);
+    const h = hex(1, 0);
+    const cell: { terrain: 'moss' | 'pond'; chime: boolean } = { terrain: 'moss', chime: true };
+    const after = plant(before, h, cell);
+    cell.terrain = 'pond';
+    cell.chime = false;
+
+    expect(cellAt(after, h)).toEqual({ terrain: 'moss', chime: true });
+    expect(terrainAt(after, h)).toBe('moss');
+    expect(patches(after, 'moss')).toEqual([[h]]);
+    expect(largestPatchSize(after, 'moss')).toBe(1);
+    expect(patches(after, 'pond')).toEqual([]);
+    expect(cellAt(before, h)).toBeUndefined();
+    expect(largestPatchSize(before, 'moss')).toBe(0);
+  });
+
   it('returns a new board and leaves the old one alone', () => {
     const before = createBoard(PLACEHOLDER_ISLAND);
     const after = plant(before, hex(1, 0), { terrain: 'pond', chime: true });

@@ -21,7 +21,7 @@ export function plant(board: Board, h: Hex, cell: Cell): Board {
   if (!isOnIsland(board, h)) throw new Error(`Cannot plant ${k}: it is not on the island`);
   if (board.cells.has(k)) throw new Error(`Cannot plant ${k}: it is already planted`);
   const cells = new Map(board.cells);
-  cells.set(k, cell);
+  cells.set(k, { ...cell });
   return { island: board.island, cells };
 }
 
