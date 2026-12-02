@@ -1,9 +1,9 @@
 import { createBoard, type Board } from './board';
 import { type Critter } from './critters';
 import { type IslandShape, validateIsland } from './island';
-import { createDrift, type Drift, type Pod } from './pods';
+import { canPlaceAnywhere, createDrift, isLegalPlacement, placePod, take, type Drift, type Placement, type Pod } from './pods';
 import { hashSeed, makeRng } from './rng';
-import { type Visitor } from './settling';
+import { settle, type Visitor } from './settling';
 
 /** Complete, finite content for one garden. Visitor order is the order of arrival. */
 export interface GardenIsland {
@@ -64,9 +64,17 @@ export function newGame(island: GardenIsland, seed: number | string): GameState 
   const owned = snapshotIsland(island);
   const seedValue = hashSeed(seed);
   const initial = createBoard(owned.shape);
-  // Expose no Map mutators; values and the backing map remain private to this state.
-  const cells = initial.cells;
-  const board: Board = Object.freeze({ island: owned.shape, cells: Object.freeze({
+  const board = freezeBoard(initial);
+  const dealt = createDrift(owned.pods, makeRng(seedValue));
+  const drift: Drift = Object.freeze({ pods: Object.freeze(dealt.pods), bag: Object.freeze(dealt.bag) });
+  return Object.freeze({ island: owned, board, residents: Object.freeze([]), night: 1, drift,
+    phase: 'evening', floated: 0, history: Object.freeze([]), seed: seedValue });
+}
+
+/** Copy every cell and hide the mutable backing map, including from forEach. */
+function freezeBoard(source: Board): Board {
+  const cells = new Map([...source.cells].map(([key, cell]) => [key, Object.freeze({ ...cell })]));
+  const board: Board = Object.freeze({ island: source.island, cells: Object.freeze({
     get size() { return cells.size; }, has: cells.has.bind(cells), get: cells.get.bind(cells),
     entries: cells.entries.bind(cells), keys: cells.keys.bind(cells), values: cells.values.bind(cells),
     [Symbol.iterator]: cells[Symbol.iterator].bind(cells),
@@ -74,9 +82,35 @@ export function newGame(island: GardenIsland, seed: number | string): GameState 
       cells.forEach((value, key) => callback.call(thisArg, value, key, board.cells));
     },
   }) });
-  Object.freeze(cells.get([...cells.keys()][0])!);
-  const dealt = createDrift(owned.pods, makeRng(seedValue));
-  const drift: Drift = Object.freeze({ pods: Object.freeze(dealt.pods), bag: Object.freeze(dealt.bag) });
-  return Object.freeze({ island: owned, board, residents: Object.freeze([]), night: 1, drift,
-    phase: 'evening', floated: 0, history: Object.freeze([]), seed: seedValue });
+  return board;
+}
+
+/** placement.pod must be the exact offered object, obtainable from state.drift.pods[index]. */
+export function plant(state: GameState, driftIndex: number, placement: Placement): GameState {
+  if (state.phase !== 'evening') throw new Error('Not evening');
+  if (state.history.length) throw new Error('Already planted tonight');
+  if (!Number.isInteger(driftIndex) || driftIndex < 0 || driftIndex > 2) throw new Error('Invalid drift index');
+  if (!placement || placement.pod !== state.drift.pods[driftIndex]) throw new Error('Pod is not the selected offer');
+  if (!isLegalPlacement(state.board, placement)) throw new Error('Illegal pod placement');
+  const board = freezeBoard(placePod(state.board, placement));
+  const drawn = take(state.drift, driftIndex, makeRng(hashSeed(state.seed, state.night)));
+  const drift: Drift = Object.freeze({ pods: Object.freeze(drawn.pods), bag: Object.freeze(drawn.bag) });
+  const snapshot = Object.freeze({ board: state.board, drift: state.drift });
+  return Object.freeze({ ...state, board, drift, history: Object.freeze([snapshot]) });
+}
+
+export function undo(state: GameState): GameState {
+  if (state.phase !== 'evening' || !state.history.length) throw new Error('Nothing to undo');
+  const snapshot = state.history[0];
+  return Object.freeze({ ...state, board: snapshot.board, drift: snapshot.drift, history: Object.freeze([]) });
+}
+
+export function endEvening(state: GameState): GameState {
+  if (state.phase !== 'evening') throw new Error('Not evening');
+  if (!state.history.length && canPlaceAnywhere(state.board)) throw new Error('Must plant before nightfall');
+  const result = settle(state.board, state.residents, state.island.visitors[state.night - 1]);
+  const residents = Object.freeze(result.critters.map(c => Object.freeze({ ...c, hex: Object.freeze({ ...c.hex }) })));
+  const last = state.night === state.island.shape.nights;
+  return Object.freeze({ ...state, residents, floated: state.floated + ('floated' in result ? 1 : 0),
+    night: last ? state.night : state.night + 1, phase: last ? 'dawn' : 'evening', history: Object.freeze([]) });
 }
