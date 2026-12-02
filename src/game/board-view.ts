@@ -1,0 +1,52 @@
+import { Container, Graphics } from 'pixi.js';
+import { cellAt, isOnIsland, type Board } from '../rules/board';
+import { hexKey } from '../rules/hex';
+import { hexCenter, hexCorners, pixelHex } from './geometry';
+import { PALETTE } from './palette';
+
+const SIZE = 43;
+
+/** Board-local coordinates make pointer mapping independent of the scene transform. */
+export function createBoardView(board: Board) {
+  const view = new Container();
+  const centers = board.island.hexes.map(h => hexCenter(h, SIZE));
+  const minX = Math.min(...centers.map(p => p.x)) - SIZE;
+  const maxX = Math.max(...centers.map(p => p.x)) + SIZE;
+  const minY = Math.min(...centers.map(p => p.y)) - SIZE;
+  const maxY = Math.max(...centers.map(p => p.y)) + SIZE;
+  const threads = new Graphics().moveTo(minX + 35, minY).lineTo(minX + 35, minY - 160)
+    .moveTo(maxX - 35, minY).lineTo(maxX - 35, minY - 160)
+    .stroke({ color: PALETTE.ink, alpha: 0.35, width: 1.5 });
+  view.addChild(threads);
+  for (const h of board.island.hexes) {
+    const p = hexCenter(h, SIZE), cell = cellAt(board, h);
+    const tile = new Container();
+    tile.position.set(p.x, p.y);
+    const shadow = new Graphics().poly(hexCorners(SIZE - 1)).fill({ color: PALETTE.ink, alpha: 0.16 });
+    shadow.position.set(3, 5);
+    const paper = new Graphics().poly(hexCorners(SIZE - 2)).fill(cell ? PALETTE[cell.terrain] : PALETTE.cream);
+    const mark = new Graphics();
+    if (cell?.terrain === 'moss') mark.moveTo(-8, 5).lineTo(-4, -5).lineTo(0, 5).lineTo(5, -7).lineTo(8, 5);
+    if (cell?.terrain === 'pond') mark.moveTo(-11, -3).quadraticCurveTo(-5, -8, 0, -3).quadraticCurveTo(5, 2, 11, -3).moveTo(-9, 5).quadraticCurveTo(0, 0, 9, 5);
+    if (cell?.terrain === 'moonflower') mark.circle(0, 0, 3).circle(-7, 0, 2).circle(7, 0, 2).circle(0, -7, 2).circle(0, 7, 2);
+    if (cell?.terrain === 'stone') mark.ellipse(0, 0, 10, 6).moveTo(-4, 0).lineTo(4, 0);
+    mark.stroke({ color: PALETTE.ink, alpha: 0.5, width: 1.5 });
+    if (cell?.chime) mark.moveTo(13, -19).lineTo(13, -9).moveTo(9, -13).lineTo(17, -13).stroke({ color: PALETTE.ink, width: 2 });
+    tile.addChild(shadow, paper, mark);
+    view.addChild(tile);
+  }
+  const highlight = new Graphics().poly(hexCorners(SIZE - 3)).stroke({ color: PALETTE.ink, width: 3, alpha: 0.7 });
+  highlight.visible = false;
+  view.addChild(highlight);
+  return {
+    view, bounds: { minX, maxX, minY, maxY },
+    hover(global: { x: number; y: number } | null) {
+      if (!global) { highlight.visible = false; return; }
+      const local = view.toLocal(global);
+      const h = pixelHex(local.x, local.y, SIZE);
+      highlight.visible = isOnIsland(board, h);
+      if (highlight.visible) highlight.position.copyFrom(hexCenter(h, SIZE));
+      return highlight.visible ? hexKey(h) : undefined;
+    },
+  };
+}
