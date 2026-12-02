@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 test('board fixtures and hover evidence', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  for (const fixture of ['default', 'empty', 'full', 'critters']) {
+  for (const fixture of ['default', 'empty', 'full', 'critters', 'critters-three']) {
     await page.goto(fixture === 'default' ? '/' : `/?board=${fixture}`);
     const canvas = page.locator('canvas');
     await expect(canvas).toBeVisible();
@@ -49,4 +49,12 @@ test('HEADLESS phone frame sampler', async ({ page, browserName }, testInfo) => 
   const average = intervals.reduce((a, b) => a + b, 0) / intervals.length;
   const evidence = { label: 'HEADLESS evidence', engine: browserName, viewport: page.viewportSize(), sampleDurationMs: intervals.reduce((a, b) => a + b, 0), sampleCount: intervals.length, averageMs: average, medianMs: sorted[Math.floor(sorted.length / 2)], p95Ms: sorted[Math.floor(sorted.length * 0.95)], derivedFps: 1000 / average };
   await writeFile(testInfo.outputPath('headless-performance.json'), JSON.stringify(evidence, null, 2));
+});
+
+
+test('dev FPS readout is opt-in and updates', async ({ page }) => {
+  await page.goto('/?board=critters&perf=1');
+  await expect(page.getByLabel('Approximate live FPS')).toHaveText(/Approx\. live FPS: \d+/, { timeout: 10000 });
+  await page.goto('/?board=critters');
+  await expect(page.getByLabel('Approximate live FPS')).toHaveCount(0);
 });
