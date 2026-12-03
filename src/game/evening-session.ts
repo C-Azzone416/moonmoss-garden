@@ -28,7 +28,8 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     return { x: (e.clientX - rect.left) * screen.width / rect.width,
       y: (e.clientY - rect.top) * screen.height / rect.height };
   }
-  function move(e: PointerEvent) { change(board.snap(state, point(e))); }
+  function accepts(e: PointerEvent) { return activePointer === null ? e.pointerType === 'mouse' : e.pointerId === activePointer; }
+  function move(e: PointerEvent) { if (accepts(e)) change(board.snap(state, point(e))); }
   function down(e: PointerEvent) {
     if (e.button !== 0 || activePointer !== null) return;
     activePointer = e.pointerId;
@@ -45,7 +46,10 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     placedSlot = slot;
     change(next, 'Pod planted. Undo is available.');
   }
-  function clear() { activePointer = null; change(board.snap(state, null)); }
+  function clear(e: PointerEvent) {
+    if (!accepts(e)) return;
+    activePointer = null; change(board.snap(state, null));
+  }
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointerup', up);
