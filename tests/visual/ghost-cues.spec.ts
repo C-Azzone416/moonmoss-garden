@@ -10,7 +10,7 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
     const board = createBoardView(base.game.board);
     const terrains = ['moss', 'pond', 'moonflower', 'stone'];
     const signatures: string[] = [];
-    let chimeAddsDrawing = true, halvesMatch = true, illegalDiffers = true;
+    let chimeAddsDrawing = true, secondChimeAddsDrawing = true, halvesMatch = true, illegalDiffers = true;
     const instructions = (graphics: any) => JSON.stringify(graphics.context.instructions, (key, value) => key === "texture" || key === "uid" || key === "style" ? undefined : value);
     for (const terrain of terrains) {
       const half = { terrain, chime: false };
@@ -25,13 +25,18 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
       const withChime = { ...state, selection: { ...state.selection, pod: { id: 'controlled', halves: [{ ...half, chime: true }, half] } } };
       board.update(withChime);
       chimeAddsDrawing &&= instructions((board.view.children[1] as any).children[0].children[1]) !== mark;
+      const withSecondChime = { ...state, selection: { ...state.selection, pod: { id: 'controlled', halves: [half, { ...half, chime: true }] } } };
+      board.update(withSecondChime);
+      const secondChimeOverlay = board.view.children[1] as any;
+      secondChimeAddsDrawing &&= instructions(secondChimeOverlay.children[1].children[1]) !== mark
+        && instructions(secondChimeOverlay.children[0].children[1]) === mark;
       board.update({ ...state, selection: { ...state.selection, anchor: { q: 0, r: 0 } } });
       illegalDiffers &&= instructions((board.view.children[1] as any).children[0].children[0]) !== legalShape;
     }
     board.view.destroy({ children: true });
-    return { unique: new Set(signatures).size, chimeAddsDrawing, halvesMatch, illegalDiffers };
+    return { unique: new Set(signatures).size, chimeAddsDrawing, secondChimeAddsDrawing, halvesMatch, illegalDiffers };
   });
-  expect(result).toEqual({ unique: 4, chimeAddsDrawing: true, halvesMatch: true, illegalDiffers: true });
+  expect(result).toEqual({ unique: 4, chimeAddsDrawing: true, secondChimeAddsDrawing: true, halvesMatch: true, illegalDiffers: true });
 });
 
 test('ghost screenshots', async ({ page }, testInfo) => {
