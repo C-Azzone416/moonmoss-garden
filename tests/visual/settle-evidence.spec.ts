@@ -30,7 +30,9 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
     const island = new Set(initial.game.board.island.hexes.map((h: any) => hexKey(h)));
     const legal = legalPlacements(initial.game.board, initial.game.drift.pods[1]).filter((p: any) => p.direction === 0);
     const edge = (h: any) => neighbours(h).some((n: any) => !island.has(hexKey(n)));
-    const placement = legal.find((p: any) => edge(p.anchor) || edge(neighbour(p.anchor, 0))) ?? legal.at(-1);
+    const placement = legal.find((p: any) => edge(p.anchor) || edge(neighbour(p.anchor, 0)));
+    if (!placement) throw new Error("No legal edge placement");
+    const isEdge = edge(placement.anchor) || edge(neighbour(placement.anchor, 0));
     const expected = [hexKey(placement.anchor), hexKey(neighbour(placement.anchor, 0))];
     let settled: string[] = [];
     let time = 0, callback = () => {}, requests = 0, cancels = 0, reduced = false;
@@ -52,9 +54,12 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
     };
     const snapshot = () => {
       const tiles = board.view.children[0].children.slice(1, 1 + initial.game.board.island.hexes.length);
-      return { expected, settled, transformExpected: transform, targets: targets.map(t => t.destroyed ? null : [t.alpha, t.scale.x, t.scale.y]), others: tiles.filter((t: any) => !targets.includes(t)).every((t: any) => t.alpha === 1 && t.scale.x === 1 && t.scale.y === 1), transform: [board.view.x, board.view.y, board.view.scale.x, board.view.scale.y], requests, cancels, cells: [...session.state.game.board.cells.keys()].sort(), history: session.state.game.history.length };
+      const tileViews = [placement.anchor, neighbour(placement.anchor, 0)].map((h: any) => tiles[initial.game.board.island.hexes.findIndex((v: any) => v.q === h.q && v.r === h.r)]);
+      const boardRect = [board.view.x + b.minX * board.view.scale.x, board.view.y + b.minY * board.view.scale.y, board.view.x + b.maxX * board.view.scale.x, board.view.y + b.maxY * board.view.scale.y];
+      const tileRects = tileViews.map((t: any) => { const r = t.getBounds(); return [r.minX, r.minY, r.maxX, r.maxY]; });
+      return { isEdge, boardRect, tileRects, viewport: [app.screen.width, app.screen.height], expected, settled, transformExpected: transform, targets: targets.map(t => t.destroyed ? null : [t.alpha, t.scale.x, t.scale.y]), others: tiles.filter((t: any) => !targets.includes(t)).every((t: any) => t.alpha === 1 && t.scale.x === 1 && t.scale.y === 1), transform: [board.view.x, board.view.y, board.view.scale.x, board.view.scale.y], requests, cancels, cells: [...session.state.game.board.cells.keys()].sort(), history: session.state.game.history.length };
     };
-    (window as any).evidence = { place, snapshot, tick: (t: number) => { time = t; callback(); }, stale: () => callback(), undo: () => (session.element.querySelector('.undo') as HTMLButtonElement).click(), reduced: () => { reduced = true; }, normal: () => { reduced = false; time = 0; }, destroy: () => session.destroy(), destroyApp: () => app.destroy(true, { children: true }) };
+    (window as any).evidence = { place, snapshot, render: () => app.renderer.render(app.stage), tick: (t: number) => { time = t; callback(); }, stale: () => callback(), undo: () => (session.element.querySelector('.undo') as HTMLButtonElement).click(), reduced: () => { reduced = true; }, normal: () => { reduced = false; time = 0; }, destroy: () => session.destroy(), destroyApp: () => app.destroy(true, { children: true }) };
   });
   const run = (action: string) => page.evaluate(a => (window as any).evidence[a](), action);
   const snapshot = () => page.evaluate(() => (window as any).evidence.snapshot());
@@ -65,8 +70,14 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
     for (const t of s.targets) { expect(t[0]).toBeCloseTo(alpha); expect(t[1]).toBeCloseTo(scale); expect(t[2]).toBeCloseTo(scale); }
     expect(s.others).toBe(true); expect(s.transform).toEqual(s.transformExpected); expect(s.settled).toEqual(s.expected);
   };
-  const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
-  const initialCells = (await snapshot()).cells;
+  const shot = async (name: string) => { await run('render'); await page.screenshot({ path: testInfo.outputPath(`${name}.png`) }); };
+  const initial = await snapshot();
+  expect(initial.isEdge).toBe(true);
+  for (const rect of [initial.boardRect, ...initial.tileRects]) {
+    expect(rect[0]).toBeGreaterThanOrEqual(5); expect(rect[1]).toBeGreaterThanOrEqual(5);
+    expect(rect[2]).toBeLessThanOrEqual(initial.viewport[0] - 5); expect(rect[3]).toBeLessThanOrEqual(initial.viewport[1] - 5);
+  }
+  const initialCells = initial.cells;
   await run('place'); expect((await snapshot()).history).toBe(1);
   await check(0.5, 0.85); await shot('settle-start');
   await tick(50); await check(0.75, 0.925); await shot('settle-mid');
