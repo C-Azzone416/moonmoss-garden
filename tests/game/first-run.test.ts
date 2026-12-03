@@ -7,17 +7,22 @@ import { endEvening } from '../../src/rules/game';
 
 describe('first-run routing', () => {
   const route = (search: string, dev = true) => resolveRoute(search, dev, EVENING_FIXTURE_STATES);
-  it('opens the real game on the plain URL and keeps explicit debug routes in DEV', () => {
-    expect(route('')).toEqual({ kind: 'play' });
-    expect(route('?evening=play')).toEqual({ kind: 'play' });
-    expect(route('?perf=1')).toEqual({ kind: 'play' });
-    expect(route('?board=critters')).toEqual({ kind: 'board', fixture: 'critters' });
-    expect(route('?evening=legal')).toEqual({ kind: 'evening', fixture: 'legal' });
-    expect(route('?evening=bogus')).toEqual({ kind: 'play' });
+  const START = { kind: 'play', autostart: false };
+  it('opens Start Garden for the plain URL and every ungated query or hash', () => {
+    for (const dev of [true, false]) for (const search of ['', '?evening=play', '?evening=legal', '?board=critters', '?board=full', '?perf=1', '?debug=0&evening=play', '?debug=true&board=critters', '?x=1&evening=legal&board=critters', '#evening=play', '?evening=play#debug=1']) {
+      expect(route(search, dev)).toEqual(START);
+    }
   });
-  it('ignores debug params in production builds', () => {
-    expect(route('?board=full', false)).toEqual({ kind: 'play' });
-    expect(route('?evening=legal', false)).toEqual({ kind: 'play' });
+  it('keeps debug fixtures in DEV behind ?debug=1', () => {
+    expect(route('?debug=1&evening=play')).toEqual({ kind: 'play', autostart: true });
+    expect(route('?debug=1&board=critters')).toEqual({ kind: 'board', fixture: 'critters' });
+    expect(route('?debug=1&evening=legal')).toEqual({ kind: 'evening', fixture: 'legal' });
+    expect(route('?debug=1&evening=bogus')).toEqual(START);
+    expect(route('?debug=1')).toEqual(START);
+    expect(route('?debug=1&perf=1')).toEqual(START);
+  });
+  it('ignores debug=1 in production builds', () => {
+    for (const search of ['?debug=1', '?debug=1&evening=play', '?debug=1&evening=legal', '?debug=1&board=critters']) expect(route(search, false)).toEqual(START);
   });
 });
 

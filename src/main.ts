@@ -19,7 +19,7 @@ async function start() {
   await app.init({ background: PALETTE.sky, resizeTo: window, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
   document.getElementById('stage')!.appendChild(app.canvas);
   let board = createBoard(PLACEHOLDER_ISLAND);
-  const route = resolveRoute(location.search, import.meta.env.DEV, EVENING_FIXTURE_STATES);
+  const route = resolveRoute(import.meta.env.DEV ? location.search : '', import.meta.env.DEV, EVENING_FIXTURE_STATES);
   const fixture = route.kind === 'board' ? route.fixture : null;
   const terrains: Terrain[] = ['moss', 'pond', 'moonflower', 'stone'];
   const count = fixture === 'empty' ? 0 : fixture === 'full' ? Infinity : 7;
@@ -48,8 +48,8 @@ async function start() {
     run = mountPlayRun(app, app.stage, overlay, startRun);
     island = run.island;
   };
-  // DEV-only `?evening=play` skips the Start screen for focused session tests.
-  if (play && import.meta.env.DEV && new URLSearchParams(location.search).get('evening') === 'play') {
+  // DEV-only `?debug=1&evening=play` skips the Start screen for focused session tests.
+  if (route.kind === 'play' && route.autostart && import.meta.env.DEV) {
     startRun();
     window.addEventListener('pagehide', () => run?.destroy(), { once: true });
   } else if (play) {
@@ -57,7 +57,8 @@ async function start() {
     overlay.append(start.element);
     start.button.focus();
     window.addEventListener('pagehide', () => { start.destroy(); run?.destroy(); }, { once: true });
-  } else {
+  } else if (import.meta.env.DEV) {
+    // Development fixtures: compiled out of production builds.
     const view = createBoardView(board, critters);
     app.stage.addChild(view.view);
     island = view;
@@ -94,7 +95,7 @@ async function start() {
   app.canvas.addEventListener('pointerleave', () => { pointer = null; });
   // This readout measures ticker cadence over a rolling one-second window, only in dev builds.
   let fps: HTMLElement | undefined;
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('perf') === '1') {
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('debug') === '1' && new URLSearchParams(location.search).get('perf') === '1') {
     fps = document.createElement('output');
     fps.setAttribute('aria-label', 'Approximate live FPS');
     Object.assign(fps.style, { position: 'fixed', top: '8px', left: '8px', padding: '6px 10px', background: '#fffdf8', color: '#2e2a40', font: 'bold 14px sans-serif', borderRadius: '6px', zIndex: '10' });

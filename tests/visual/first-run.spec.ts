@@ -43,11 +43,11 @@ test('plain URL is the labeled, playable game', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('explicit debug routes still work', async ({ page }) => {
-  await page.goto('/?evening=legal');
+test('explicit debug routes still work behind debug=1', async ({ page }) => {
+  await page.goto('/?debug=1&evening=legal');
   await expect(page.locator('.fixture-label')).toHaveAttribute('data-fixture', 'legal');
   await expect(page.locator('.first-run-shell')).toHaveCount(0);
-  await page.goto('/?evening=play');
+  await page.goto('/?debug=1&evening=play');
   await expect(page.locator('.pod-card')).toHaveCount(3);
 });
 
