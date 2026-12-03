@@ -85,7 +85,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       content.view.destroy({ children: true });
       content = buildBoardView(state.game.board, critters);
       view.addChildAt(content.view, 0);
-      overlay.removeChildren().forEach(child => child.destroy());
+      overlay.removeChildren().forEach(child => child.destroy({ children: true }));
       const candidate = ghost(state);
       if (!candidate) return;
       const { anchor, direction, pod } = candidate.placement;

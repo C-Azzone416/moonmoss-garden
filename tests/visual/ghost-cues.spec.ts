@@ -39,6 +39,39 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
   expect(result).toEqual({ unique: 4, chimeAddsDrawing: true, secondChimeAddsDrawing: true, halvesMatch: true, illegalDiffers: true });
 });
 
+test('ghost redraw and clear destroy old graphics recursively', async ({ page }) => {
+  await page.goto('/?evening=legal');
+  const result = await page.evaluate(async () => {
+    const f = '/src/game/evening-fixture.ts', b = '/src/game/board-view.ts';
+    const { eveningFixture } = await import(/* @vite-ignore */ f);
+    const { createBoardView } = await import(/* @vite-ignore */ b);
+    const legal = eveningFixture('legal', 40), clear = eveningFixture('selected', 40);
+    const board = createBoardView(legal.game.board);
+    const overlay = board.view.children[1];
+    const capture = () => overlay.children.flatMap((half: any) => [half, ...half.children]);
+    let destroyed = true, currentIntact = true;
+    board.update(legal);
+    for (let i = 0; i < 3; i++) {
+      const old = capture();
+      currentIntact &&= old.length === 6 && old.every((item: any) => !item.destroyed);
+      board.update(legal);
+      destroyed &&= old.every((item: any) => item.destroyed);
+      currentIntact &&= board.view.children.length === 2 && board.view.children[1] === overlay && capture().length === 6;
+    }
+    const old = capture();
+    board.update(clear);
+    destroyed &&= old.every((item: any) => item.destroyed);
+    currentIntact &&= overlay.children.length === 0 && board.view.children[1] === overlay && !overlay.destroyed;
+    board.update(clear);
+    currentIntact &&= overlay.children.length === 0 && board.view.children[1] === overlay;
+    board.update(legal);
+    currentIntact &&= capture().length === 6 && capture().every((item: any) => !item.destroyed);
+    board.view.destroy({ children: true });
+    return { destroyed, currentIntact };
+  });
+  expect(result).toEqual({ destroyed: true, currentIntact: true });
+});
+
 test('ghost screenshots', async ({ page }, testInfo) => {
   for (const fixture of ['legal', 'illegal', 'chime', 'edge']) {
     await page.goto(`/?evening=${fixture}`);
