@@ -28,17 +28,18 @@ export function planNightfall(state: GameState): NightfallPlan {
   return Object.freeze({ finalState, visitor, residents });
 }
 
-export interface MotionClock {
-  request(callback: (time: number) => void): unknown;
-  cancel(handle: unknown): void;
+/** Requests return a non-null handle which is passed back to cancel. */
+export interface MotionClock<Handle extends number | object = number | object> {
+  request(callback: (time: number) => void): Handle;
+  cancel(handle: Handle): void;
   now(): number;
 }
 export interface MotionFrame { readonly plan: NightfallPlan; readonly progress: number }
 
 /** Disposing or starting another run invalidates even callbacks already queued by the clock. */
-export function createNightfallDriver(clock: MotionClock, render: (frame: MotionFrame) => void) {
+export function createNightfallDriver<Handle extends number | object>(clock: MotionClock<Handle>, render: (frame: MotionFrame) => void) {
   let generation = 0;
-  let pending: unknown;
+  let pending: Handle | undefined;
   let disposed = false;
   let active: NightfallPlan | undefined;
   function cancel() {

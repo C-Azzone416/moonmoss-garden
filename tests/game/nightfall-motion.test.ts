@@ -2,6 +2,10 @@ import { expect, it } from 'vitest';
 import { createNightfallDriver, planNightfall, type MotionClock } from '../../src/game/nightfall-motion';
 import { newGame, plantEvening, legalPlacements, preview, endEvening, type GardenIsland } from '../../src/rules';
 
+// @ts-expect-error A clock must return a cancellable handle.
+const invalidRequest: MotionClock['request'] = () => undefined;
+void invalidRequest;
+
 const island: GardenIsland = { shape: { id: 'x', name: 'x', nights: 3, stars: [1, 2, 3], mooring: { q: 0, r: 0 }, hexes: [0, 1, 2, 3, 4].map(q => ({ q, r: 0 })) },
   visitors: [0, 1, 2].map(i => ({ id: String(i), kind: i === 1 ? 'goat-kid' : 'tortoise' })),
   pods: Array.from({ length: 6 }, (_, i) => ({ id: String(i), halves: [{ terrain: 'moss', chime: false }, { terrain: 'moss', chime: false }] })) };
