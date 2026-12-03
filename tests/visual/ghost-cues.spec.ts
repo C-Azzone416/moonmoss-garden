@@ -10,8 +10,13 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
     const board = createBoardView(base.game.board);
     const terrains = ['moss', 'pond', 'moonflower', 'stone'];
     const signatures: string[] = [];
-    let chimeAddsDrawing = true, secondChimeAddsDrawing = true, halvesMatch = true, illegalDiffers = true;
+    let chimeAddsDrawing = true, secondChimeAddsDrawing = true, halvesMatch = true, legalityCross = true;
     const instructions = (graphics: any) => JSON.stringify(graphics.context.instructions, (key, value) => key === "texture" || key === "uid" || key === "style" ? undefined : value);
+    const hasCross = (shape: any) => shape.context.instructions.some((instruction: any) =>
+      JSON.stringify(instruction.data.path.instructions) === JSON.stringify([
+        { action: 'moveTo', data: [-19, -19] }, { action: 'lineTo', data: [19, 19] },
+        { action: 'moveTo', data: [19, -19] }, { action: 'lineTo', data: [-19, 19] },
+      ]));
     for (const terrain of terrains) {
       const half = { terrain, chime: false };
       const state = { ...base, selection: { ...base.selection!, pod: { id: 'controlled', halves: [half, half] } } };
@@ -21,7 +26,7 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
       const mark = instructions(first.children[1]);
       signatures.push(mark);
       halvesMatch &&= mark === instructions(second.children[1]) && first.children[1].context.instructions.some((i: any) => i.data.path.instructions.length > 0);
-      const legalShape = instructions(first.children[0]);
+      legalityCross &&= overlay.children.every((half: any) => !hasCross(half.children[0]));
       const withChime = { ...state, selection: { ...state.selection, pod: { id: 'controlled', halves: [{ ...half, chime: true }, half] } } };
       board.update(withChime);
       chimeAddsDrawing &&= instructions((board.view.children[1] as any).children[0].children[1]) !== mark;
@@ -31,12 +36,12 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
       secondChimeAddsDrawing &&= instructions(secondChimeOverlay.children[1].children[1]) !== mark
         && instructions(secondChimeOverlay.children[0].children[1]) === mark;
       board.update({ ...state, selection: { ...state.selection, anchor: { q: 0, r: 0 } } });
-      illegalDiffers &&= instructions((board.view.children[1] as any).children[0].children[0]) !== legalShape;
+      legalityCross &&= (board.view.children[1] as any).children.every((half: any) => hasCross(half.children[0]));
     }
     board.view.destroy({ children: true });
-    return { unique: new Set(signatures).size, chimeAddsDrawing, secondChimeAddsDrawing, halvesMatch, illegalDiffers };
+    return { unique: new Set(signatures).size, chimeAddsDrawing, secondChimeAddsDrawing, halvesMatch, legalityCross };
   });
-  expect(result).toEqual({ unique: 4, chimeAddsDrawing: true, secondChimeAddsDrawing: true, halvesMatch: true, illegalDiffers: true });
+  expect(result).toEqual({ unique: 4, chimeAddsDrawing: true, secondChimeAddsDrawing: true, halvesMatch: true, legalityCross: true });
 });
 
 test('ghost redraw and clear destroy old graphics recursively', async ({ page }) => {
