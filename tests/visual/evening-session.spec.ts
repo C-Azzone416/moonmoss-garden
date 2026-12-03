@@ -17,8 +17,14 @@ test('session maps pointer events, preserves game ownership, and tears down', as
     canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 300, right: 410, bottom: 320, x: 10, y: 20, toJSON() {} });
     const board = createBoardView(initial.game.board);
     board.view.position.set(120, 80); board.view.scale.set(2);
-    let redraws = 0;
-    const countedBoard = { snap: board.snap, update(state: typeof initial) { redraws++; board.update(state); } };
+    let redraws = 0, cancels = 0;
+    const settled: Array<readonly [{ q: number; r: number }, { q: number; r: number }]> = [];
+    const order: string[] = [];
+    const countedBoard = { snap: board.snap, settle(hexes: typeof settled[number]) {
+      settled.push(hexes); order.push('settle');
+      const handle = board.settle(hexes, { reducedMotion: true });
+      return { cancel() { cancels++; order.push('cancel'); handle.cancel(); } };
+    }, update(state: typeof initial) { order.push('update'); redraws++; board.update(state); } };
     const session = createEveningSession(initial, canvas, { width: 800, height: 600 }, countedBoard);
     document.body.append(session.element);
     const card = () => (session.element.querySelector('[data-slot="1"]') as HTMLButtonElement);
@@ -48,18 +54,25 @@ test('session maps pointer events, preserves game ownership, and tears down', as
     const illegal = session.state === illegalBefore && session.state.game === original && session.element.textContent!.includes('Cannot plant here');
     event('pointerdown', x, y, 'touch'); event('pointerup', x, y, 'touch');
     const planted = session.state.game !== original && session.state.game.history.length === 1;
+    const settleCorrect = settled.length === 1 && settled[0][0].q === legal.anchor.q && settled[0][0].r === legal.anchor.r && settled[0][1].q === legal.anchor.q + 1 && settled[0][1].r === legal.anchor.r;
+    order.length = 0;
+    (session.element.querySelector('.undo') as HTMLButtonElement).click();
+    const cancelledBeforeUpdate = order.join(',') === 'cancel,update' && cancels === 1;
     (session.element.querySelector('.undo') as HTMLButtonElement).click();
     const undone = session.state.game.board === original.board && session.state.game.drift === original.drift && session.state.selection?.slot === 1 && session.state.selection.pod === pod;
-    session.destroy();
+    event('pointerdown', x, y, 'touch'); event('pointerup', x, y, 'touch');
+    order.length = 0;
+    session.destroy(); session.destroy();
+    const destroyCancelled = order.join(',') === 'cancel' && cancels === 2;
     const next = createEveningSession(initial, canvas, { width: 800, height: 600 }, board);
     document.body.append(next.element);
     (next.element.querySelector('[data-slot="1"]') as HTMLButtonElement).click();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
-    const remount = next.state.selection?.direction === 1 && session.state.selection?.direction === 0;
+    const remount = next.state.selection?.direction === 1 && session.state.selection === null;
     next.destroy(); canvas.remove(); board.view.destroy({ children: true });
-    return { unselectedNoRedraw, selectedRedraw, sameHexNoRedraw, mapped, left, cancelled, illegal, planted, undone, remount };
+    return { unselectedNoRedraw, selectedRedraw, sameHexNoRedraw, mapped, left, cancelled, illegal, planted, undone, remount, settleCorrect, cancelledBeforeUpdate, destroyCancelled };
   });
-  expect(result).toEqual({ unselectedNoRedraw: true, selectedRedraw: true, sameHexNoRedraw: true, mapped: true, left: true, cancelled: true, illegal: true, planted: true, undone: true, remount: true });
+  expect(result).toEqual({ unselectedNoRedraw: true, selectedRedraw: true, sameHexNoRedraw: true, mapped: true, left: true, cancelled: true, illegal: true, planted: true, undone: true, remount: true, settleCorrect: true, cancelledBeforeUpdate: true, destroyCancelled: true });
 });
 
 test('only the active pointer controls placement and cancellation', async ({ page }) => {
