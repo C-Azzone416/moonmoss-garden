@@ -1,5 +1,5 @@
 import type { EveningController } from './evening-controller';
-import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
+import { CHIME_MARK, DAWN_HINT, TERRAIN_MARKS } from './drift-tray';
 
 export const CRITTER_CUE = 'Pip likes big connected Moss. Nib likes Pond neighbors. Pebble lives on Moss or Moonflower and wants space and no nearby chime. Ringo lives anywhere and likes nearby chimes.';
 export const GOAL = 'Add a piece each night, then see which critters settle.';
@@ -10,9 +10,10 @@ export function nightLabel(state: EveningController) {
   return phase === 'dawn' ? `Night ${night} of ${island.shape.nights} · Dawn` : `Night ${night} of ${island.shape.nights}`;
 }
 
-/** The hint follows the player's progress through tonight and hides once the garden reaches dawn. */
+/** The hint follows the player's progress through tonight and states the terminal result at dawn. */
 export function firstRunHint(state: EveningController): string | null {
   const { game, selection } = state;
+  if (game.phase === 'dawn') return DAWN_HINT;
   if (game.phase !== 'evening') return null;
   if (game.history.length) return 'Planted. Press Nightfall to see who settles, or Undo to try again.';
   if (selection) return 'Now move over the island and click or tap an open spot. Rotate to turn the pod.';

@@ -107,6 +107,25 @@ test('multi-night play: cards lock after planting, unlock on Undo and Nightfall'
     if (night < 2) { await expect(page.locator('.night-counter')).toHaveText(`Night ${night + 2} of 3`); await expectOpen(); await expect(page.locator('.hint')).toHaveText('Choose a pod below for tonight.'); }
   }
   await expect(page.locator('.night-counter')).toContainText('Dawn');
+  await expect(page.locator('.drift-status')).toHaveText('Garden complete—dawn has arrived.');
+  await expect(tray).toHaveAttribute('data-phase', 'dawn');
+  for (let i = 0; i < 3; i++) {
+    await expect(cards.nth(i)).toBeDisabled();
+    await expect(cards.nth(i)).toHaveAttribute('aria-label', /Unavailable: the garden is complete at dawn\./);
+    await expect(cards.nth(i)).toHaveAttribute('aria-pressed', 'false');
+  }
+  await expect(page.getByRole('button', { name: 'Rotate' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Skip animations:/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Nightfall' })).toBeHidden();
+  // Clicks and keys cannot select a pod or change the terminal status.
+  for (let i = 0; i < 3; i++) await cards.nth(i).dispatchEvent('click');
+  await page.keyboard.press('r');
+  await expect(tray).toHaveAttribute('data-selected', 'none');
+  await expect(page.locator('.drift-status')).toHaveText('Garden complete—dawn has arrived.');
+  await expect(page.locator('.hint')).toHaveText('Dawn has arrived. Your garden is complete.');
+  await expect(page.locator('.drift-title')).toHaveText('Garden complete');
+  await expect(page.locator('.drift-title')).not.toContainText('Evening');
 });
 
 test('plain URL shows the critter cue', async ({ page }) => {

@@ -37,6 +37,6 @@ describe('first-run shell state', () => {
     expect(firstRunHint(eveningFixture('placed', 40))).toMatch(/Nightfall/);
     const next = eveningController(endEvening(eveningFixture('placed', 40).game));
     expect(firstRunHint(next)).toBe('Choose a pod below for tonight.');
-    expect(firstRunHint({ ...next, game: { ...next.game, phase: 'dawn' } })).toBeNull();
+    expect(firstRunHint({ ...next, game: { ...next.game, phase: 'dawn' } })).toBe('Dawn has arrived. Your garden is complete.');
   });
 });

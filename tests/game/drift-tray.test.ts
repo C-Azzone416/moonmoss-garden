@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eveningFixture } from '../../src/game/evening-fixture';
 import { rotate, select } from '../../src/game/evening-controller';
-import { CHIME_MARK, LOCKED_STATUS, TERRAIN_MARKS, helpsCue, trayPresentation } from '../../src/game/drift-tray';
+import { CHIME_MARK, DAWN_HEADING, DAWN_HINT, DAWN_STATUS, LOCKED_STATUS, TERRAIN_MARKS, helpsCue, trayPresentation } from '../../src/game/drift-tray';
 
 describe('drift tray presentation', () => {
   it('reflects the live three-pod offer and controller selection and rotation', () => {
@@ -55,5 +55,23 @@ describe('drift tray presentation', () => {
     expect(placed.status).toMatch(/Nightfall.*Undo/);
     expect(placed.offers.every(o => o.label.includes('Unavailable'))).toBe(true);
     expect(trayPresentation(eveningFixture('undone', 40)).locked).toBe(false);
+  });
+
+  it('presents dawn as terminal: every pod unavailable, no selection, explicit status', () => {
+    const base = eveningFixture('initial', 40);
+    const dawn = { ...base, selection: null, game: { ...base.game, phase: 'dawn' as const } };
+    const model = trayPresentation(dawn);
+    expect(model.dawn).toBe(true);
+    expect(model.locked).toBe(false);
+    expect(model.status).toBe(DAWN_STATUS);
+    expect(DAWN_HEADING).toBe('Garden complete');
+    expect(DAWN_HINT).toBe('Dawn has arrived. Your garden is complete.');
+    expect(DAWN_STATUS).toBe('Garden complete—dawn has arrived.');
+    expect(model.offers.every(o => !o.selected && o.angle === 0 && o.label.includes('Unavailable: the garden is complete at dawn.'))).toBe(true);
+    expect(model.offers.every(o => !o.label.includes("planted"))).toBe(true);
+    // A stale selection at dawn must not render as selected or rotated.
+    const stale = trayPresentation({ ...dawn, selection: { slot: 1, pod: dawn.game.drift.pods[1], direction: 2, anchor: null } });
+    expect(stale.offers.some(o => o.selected || o.angle !== 0)).toBe(false);
+    expect(stale.status).toBe(DAWN_STATUS);
   });
 });
