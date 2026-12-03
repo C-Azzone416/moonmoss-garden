@@ -20,7 +20,7 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
       const first = overlay.children[0], second = overlay.children[1];
       const mark = instructions(first.children[1]);
       signatures.push(mark);
-      halvesMatch &&= mark === instructions(second.children[1]) && mark !== '[]';
+      halvesMatch &&= mark === instructions(second.children[1]) && first.children[1].context.instructions.some((i: any) => i.data.path.instructions.length > 0);
       const legalShape = instructions(first.children[0]);
       const withChime = { ...state, selection: { ...state.selection, pod: { id: 'controlled', halves: [{ ...half, chime: true }, half] } } };
       board.update(withChime);
