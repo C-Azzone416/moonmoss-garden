@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 
 test('settle evidence through a real session', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
+  await page.locator('#stage canvas').waitFor();
   await page.evaluate(async () => {
     const pixiPath = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/pixi__js.js'))!;
     const fixturePath = '/src/game/evening-fixture.ts', boardPath = '/src/game/board-view.ts';
@@ -12,17 +15,29 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
     const { createBoardView } = await import(/* @vite-ignore */ boardPath);
     const { createEveningSession } = await import(/* @vite-ignore */ sessionPath);
     const { legalPlacements } = await import(/* @vite-ignore */ podsPath);
+    const hexPath = '/src/rules/hex.ts';
+    const { neighbour, neighbours, hexKey } = await import(/* @vite-ignore */ hexPath);
     const { hexCenter } = await import(/* @vite-ignore */ geometryPath);
     document.body.replaceChildren();
     const app = new Application();
-    await app.init({ width: 600, height: 600, background: 0xf6f0e5, preference: 'webgl' });
+    await app.init({ width: innerWidth, height: innerHeight, background: 0xf6f0e5, preference: 'webgl' });
     document.body.append(app.canvas);
     const initial = eveningFixture('initial', 40), board = createBoardView(initial.game.board);
-    board.view.position.set(300, 300); board.view.scale.set(0.8); app.stage.addChild(board.view);
+    const b = board.bounds, phone = innerWidth < 650;
+    const scale = Math.min((phone ? innerWidth * 0.88 : innerWidth * 0.62) / (b.maxX - b.minX), (phone ? innerHeight * 0.43 : innerHeight * 0.57) / (b.maxY - b.minY), 1.25);
+    board.view.position.set((phone ? innerWidth * 0.5 : innerWidth * 0.37) - (b.minX + b.maxX) / 2 * scale, (phone ? innerHeight * 0.31 : innerHeight * 0.43) - (b.minY + b.maxY) / 2 * scale); board.view.scale.set(scale); app.stage.addChild(board.view);
+    const transform = [board.view.x, board.view.y, scale, scale];
+    const island = new Set(initial.game.board.island.hexes.map((h: any) => hexKey(h)));
+    const legal = legalPlacements(initial.game.board, initial.game.drift.pods[1]).filter((p: any) => p.direction === 0);
+    const edge = (h: any) => neighbours(h).some((n: any) => !island.has(hexKey(n)));
+    const placement = legal.find((p: any) => edge(p.anchor) || edge(neighbour(p.anchor, 0))) ?? legal.at(-1);
+    const expected = [hexKey(placement.anchor), hexKey(neighbour(placement.anchor, 0))];
+    let settled: string[] = [];
     let time = 0, callback = () => {}, requests = 0, cancels = 0, reduced = false;
     const clock = { now: () => time, request: (cb: () => void) => { callback = cb; requests++; return requests; }, cancel: () => { cancels++; } };
     let targets: any[] = [];
     const wrapped = { snap: board.snap, update: board.update, settle(hexes: any) {
+      settled = hexes.map(hexKey);
       const tiles = board.view.children[0].children.slice(1, 1 + initial.game.board.island.hexes.length);
       targets = hexes.map((h: any) => tiles[initial.game.board.island.hexes.findIndex((v: any) => v.q === h.q && v.r === h.r)]);
       return board.settle(hexes, { clock, duration: 100, reducedMotion: reduced });
@@ -31,16 +46,15 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
     document.body.append(session.element);
     const place = () => {
       (session.element.querySelector('[data-slot="1"]') as HTMLButtonElement).click();
-      const legal = legalPlacements(session.state.game.board, session.state.game.drift.pods[1]).filter((p: any) => p.direction === 0).at(-1);
-      const p = hexCenter(legal.anchor, 40), rect = app.canvas.getBoundingClientRect();
-      const x = rect.left + (300 + p.x * 0.8) * rect.width / 600, y = rect.top + (300 + p.y * 0.8) * rect.height / 600;
+      const p = hexCenter(placement.anchor, 40), rect = app.canvas.getBoundingClientRect();
+      const x = rect.left + (board.view.x + p.x * scale) * rect.width / app.screen.width, y = rect.top + (board.view.y + p.y * scale) * rect.height / app.screen.height;
       for (const type of ['pointerdown', 'pointerup']) app.canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0 }));
     };
     const snapshot = () => {
       const tiles = board.view.children[0].children.slice(1, 1 + initial.game.board.island.hexes.length);
-      return { targets: targets.map(t => t.destroyed ? null : [t.alpha, t.scale.x, t.scale.y]), others: tiles.filter((t: any) => !targets.includes(t)).every((t: any) => t.alpha === 1 && t.scale.x === 1 && t.scale.y === 1), transform: [board.view.x, board.view.y, board.view.scale.x, board.view.scale.y], requests, cancels, cells: [...session.state.game.board.cells.keys()].sort(), history: session.state.game.history.length };
+      return { expected, settled, transformExpected: transform, targets: targets.map(t => t.destroyed ? null : [t.alpha, t.scale.x, t.scale.y]), others: tiles.filter((t: any) => !targets.includes(t)).every((t: any) => t.alpha === 1 && t.scale.x === 1 && t.scale.y === 1), transform: [board.view.x, board.view.y, board.view.scale.x, board.view.scale.y], requests, cancels, cells: [...session.state.game.board.cells.keys()].sort(), history: session.state.game.history.length };
     };
-    (window as any).evidence = { place, snapshot, tick: (t: number) => { time = t; callback(); }, stale: () => callback(), undo: () => (session.element.querySelector('.undo') as HTMLButtonElement).click(), reduced: () => { reduced = true; }, normal: () => { reduced = false; time = 0; }, destroy: () => session.destroy() };
+    (window as any).evidence = { place, snapshot, tick: (t: number) => { time = t; callback(); }, stale: () => callback(), undo: () => (session.element.querySelector('.undo') as HTMLButtonElement).click(), reduced: () => { reduced = true; }, normal: () => { reduced = false; time = 0; }, destroy: () => session.destroy(), destroyApp: () => app.destroy(true, { children: true }) };
   });
   const run = (action: string) => page.evaluate(a => (window as any).evidence[a](), action);
   const snapshot = () => page.evaluate(() => (window as any).evidence.snapshot());
@@ -49,7 +63,7 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
     const s = await snapshot();
     expect(s.targets).toHaveLength(2);
     for (const t of s.targets) { expect(t[0]).toBeCloseTo(alpha); expect(t[1]).toBeCloseTo(scale); expect(t[2]).toBeCloseTo(scale); }
-    expect(s.others).toBe(true); expect(s.transform).toEqual([300, 300, 0.8, 0.8]);
+    expect(s.others).toBe(true); expect(s.transform).toEqual(s.transformExpected); expect(s.settled).toEqual(s.expected);
   };
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   const initialCells = (await snapshot()).cells;
@@ -66,4 +80,9 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
   await run('stale'); expect(await snapshot()).toEqual(undone); await shot('settle-undo');
   await run('place'); const beforeDestroy = await snapshot(); await run('destroy'); await run('stale');
   const afterDestroy = await snapshot(); expect(afterDestroy.cancels).toBeGreaterThan(beforeDestroy.cancels); expect(afterDestroy.targets).toEqual([[1, 1, 1], [1, 1, 1]]); expect(afterDestroy.requests).toBe(beforeDestroy.requests);
+  await run('destroyApp');
+  const fsPath = 'node:fs/promises';
+  const { stat } = await import(fsPath);
+  for (const name of ['settle-start', 'settle-mid', 'settle-final', 'settle-reduced-motion', 'settle-undo']) expect((await stat(testInfo.outputPath(`${name}.png`))).size).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
 });
