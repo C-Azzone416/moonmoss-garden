@@ -1,4 +1,5 @@
 import { ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
+import { neighbour, type Hex } from '../rules/hex';
 import { createDriftTray } from './drift-tray';
 
 /** Owns the controller and all listeners for one mounted play session. */
@@ -6,8 +7,12 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   screen: { width: number; height: number }, board: {
     snap(state: EveningController, point: { x: number; y: number } | null): EveningController;
     update(state: EveningController): void;
+    settle(hexes: readonly [Hex, Hex]): { cancel(): void };
   }) {
   let state = initial;
+  let activeSettle: { cancel(): void } | undefined;
+  let destroyed = false;
+  function cancelSettle() { activeSettle?.cancel(); activeSettle = undefined; }
   let placedSlot: number | null = null;
   let activePointer: number | null = null;
   const tray = createDriftTray(state, next => change(next), () => {
@@ -18,6 +23,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   });
   function change(next: EveningController, message?: string) {
     if (next === state && !message) return;
+    cancelSettle();
     state = next;
     board.update(state);
     tray.update(state, message);
@@ -45,6 +51,8 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (next === state) { tray.update(state, 'Cannot plant here. Choose an open place on the island.'); return; }
     placedSlot = slot;
     change(next, 'Pod planted. Undo is available.');
+    const { anchor, direction } = candidate.placement;
+    activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
   }
   function clear(e: PointerEvent) {
     if (!accepts(e)) return;
@@ -57,6 +65,9 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   canvas.addEventListener('pointercancel', clear);
   board.update(state);
   return { element: tray.element, get state() { return state; }, destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    cancelSettle();
     canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointerleave', clear);
     canvas.removeEventListener('pointercancel', clear); tray.destroy();
