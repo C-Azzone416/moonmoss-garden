@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('session maps pointer events, preserves game ownership, and tears down', async ({ page }) => {
-  await page.goto('/?evening=play');
+  await page.goto('/?debug=1&evening=play');
   const result = await page.evaluate(async () => {
     const fixturePath = '/src/game/evening-fixture.ts', sessionPath = '/src/game/evening-session.ts';
     const boardPath = '/src/game/board-view.ts', geometryPath = '/src/game/geometry.ts';
@@ -82,7 +82,7 @@ test('session maps pointer events, preserves game ownership, and tears down', as
 });
 
 test('only the active pointer controls placement and cancellation', async ({ page }) => {
-  await page.goto('/?evening=play');
+  await page.goto('/?debug=1&evening=play');
   const result = await page.evaluate(async () => {
     const f = '/src/game/evening-fixture.ts', s = '/src/game/evening-session.ts', b = '/src/game/board-view.ts';
     const g = '/src/game/geometry.ts', p = '/src/rules/pods.ts';
@@ -124,7 +124,7 @@ test('only the active pointer controls placement and cancellation', async ({ pag
 });
 
 test('nightfall commits once, skips, and invalidates destroyed runs', async ({ page }) => {
-  await page.goto('/?evening=play');
+  await page.goto('/?debug=1&evening=play');
   const result = await page.evaluate(async () => {
     const f = '/src/game/evening-fixture.ts', s = '/src/game/evening-session.ts', b = '/src/game/board-view.ts', m = '/src/game/nightfall-motion.ts';
     const { eveningFixture } = await import(/* @vite-ignore */ f);
@@ -165,7 +165,7 @@ test('nightfall commits once, skips, and invalidates destroyed runs', async ({ p
 });
 
 test('normal, reduced-motion and selected skip paths reach the same result', async ({ page }) => {
-  await page.goto('/?evening=play');
+  await page.goto('/?debug=1&evening=play');
   const result = await page.evaluate(async () => {
     const f = '/src/game/evening-fixture.ts', s = '/src/game/evening-session.ts', b = '/src/game/board-view.ts', m = '/src/game/nightfall-motion.ts';
     const { eveningFixture } = await import(/* @vite-ignore */ f);
@@ -195,7 +195,7 @@ test('normal, reduced-motion and selected skip paths reach the same result', asy
 });
 
 test('float-away is announced through the live status', async ({ page }) => {
-  await page.goto('/?evening=play');
+  await page.goto('/?debug=1&evening=play');
   const result = await page.evaluate(async () => {
     const f = '/src/game/evening-fixture.ts', s = '/src/game/evening-session.ts', b = '/src/game/board-view.ts', m = '/src/game/nightfall-motion.ts';
     const { eveningFixture } = await import(/* @vite-ignore */ f);

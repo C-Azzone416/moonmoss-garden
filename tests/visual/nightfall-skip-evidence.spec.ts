@@ -8,7 +8,7 @@ test('skip and reduced motion gallery', async ({ page }, info) => {
   const snap = () => page.evaluate(() => (window as any).nightfallEvidence.snapshot());
   const run = (action: string) => page.evaluate(a => (window as any).nightfallEvidence[a](), action);
   const setup = async (reduced = false) => {
-    await page.goto('/?evening=play');
+    await page.goto('/?debug=1&evening=play');
     await page.locator('#stage canvas').waitFor();
     await setupNightfallEvidence(page, 'settled', reduced);
   };

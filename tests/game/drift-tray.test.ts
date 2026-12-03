@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eveningFixture } from '../../src/game/evening-fixture';
 import { rotate, select } from '../../src/game/evening-controller';
-import { CHIME_MARK, TERRAIN_MARKS, trayPresentation } from '../../src/game/drift-tray';
+import { CHIME_MARK, DAWN_HEADING, DAWN_HINT, DAWN_STATUS, LOCKED_STATUS, TERRAIN_MARKS, helpsCue, trayPresentation } from '../../src/game/drift-tray';
 
 describe('drift tray presentation', () => {
   it('reflects the live three-pod offer and controller selection and rotation', () => {
@@ -34,5 +34,44 @@ describe('drift tray presentation', () => {
       expect(model.offers[2].angle).toBe(-((direction % 6) * 60) || 0);
       expect(model.offers.map(p => p.id)).toEqual(first.offers.map(p => p.id));
     }
+  });
+
+  it('derives a deduplicated Helps cue from each pod and keeps it in the accessible label', () => {
+    expect(helpsCue([{ terrain: 'moss', chime: false }, { terrain: 'moss', chime: false }])).toBe('Helps Pip, Pebble');
+    expect(helpsCue([{ terrain: 'moss', chime: false }, { terrain: 'moonflower', chime: false }])).toBe('Helps Pip, Pebble');
+    expect(helpsCue([{ terrain: 'stone', chime: false }, { terrain: 'pond', chime: true }])).toBe('Helps Ringo, Nib');
+    expect(helpsCue([{ terrain: 'pond', chime: false }, { terrain: 'moonflower', chime: false }])).toBe('Helps Nib, Pebble');
+    expect(helpsCue([{ terrain: 'stone', chime: true }, { terrain: 'moss', chime: false }])).toBe('Helps Ringo, Pip, Pebble');
+    for (const offer of trayPresentation(eveningFixture('initial', 40)).offers) expect(offer.label).toContain(offer.helps);
+  });
+
+  it('locks the offers with an explicit next-action status once tonight is planted', () => {
+    const open = trayPresentation(eveningFixture('selected', 40));
+    expect(open.locked).toBe(false);
+    expect(open.status).not.toBe(LOCKED_STATUS);
+    const placed = trayPresentation(eveningFixture('placed', 40));
+    expect(placed.locked).toBe(true);
+    expect(placed.status).toBe(LOCKED_STATUS);
+    expect(placed.status).toMatch(/Nightfall.*Undo/);
+    expect(placed.offers.every(o => o.label.includes('Unavailable'))).toBe(true);
+    expect(trayPresentation(eveningFixture('undone', 40)).locked).toBe(false);
+  });
+
+  it('presents dawn as terminal: every pod unavailable, no selection, explicit status', () => {
+    const base = eveningFixture('initial', 40);
+    const dawn = { ...base, selection: null, game: { ...base.game, phase: 'dawn' as const } };
+    const model = trayPresentation(dawn);
+    expect(model.dawn).toBe(true);
+    expect(model.locked).toBe(false);
+    expect(model.status).toBe(DAWN_STATUS);
+    expect(DAWN_HEADING).toBe('Garden complete');
+    expect(DAWN_HINT).toBe('Dawn has arrived. Your garden is complete.');
+    expect(DAWN_STATUS).toBe('Garden complete—dawn has arrived.');
+    expect(model.offers.every(o => !o.selected && o.angle === 0 && o.label.includes('Unavailable: the garden is complete at dawn.'))).toBe(true);
+    expect(model.offers.every(o => !o.label.includes("planted"))).toBe(true);
+    // A stale selection at dawn must not render as selected or rotated.
+    const stale = trayPresentation({ ...dawn, selection: { slot: 1, pod: dawn.game.drift.pods[1], direction: 2, anchor: null } });
+    expect(stale.offers.some(o => o.selected || o.angle !== 0)).toBe(false);
+    expect(stale.status).toBe(DAWN_STATUS);
   });
 });

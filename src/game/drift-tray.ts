@@ -10,19 +10,35 @@ export const TERRAIN_MARKS: Record<string, string> = {
   stone: 'M6 18 Q6 12 16 12 Q26 12 26 18 Q26 24 16 24 Q6 24 6 18 M12 18 H20',
 };
 
+export const LOCKED_STATUS = 'Pod planted. This night is complete—choose Nightfall to see who settles, or Undo to try again.';
+export const DAWN_STATUS = 'Garden complete—dawn has arrived.';
+export const DAWN_HEADING = 'Garden complete';
+export const DAWN_HINT = 'Dawn has arrived. Your garden is complete.';
+const HELPS: Record<string, readonly string[]> = { moss: ['Pip', 'Pebble'], pond: ['Nib'], moonflower: ['Pebble'], stone: ['Ringo'] };
+
+/** Which critters a pod's halves help, by name, without promising a score before placement. */
+export function helpsCue(halves: readonly { terrain: string; chime: boolean }[]): string {
+  const names = new Set(halves.flatMap(half => [...HELPS[half.terrain], ...(half.chime ? ['Ringo'] : [])]));
+  return `Helps ${[...names].join(', ')}`;
+}
+
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
   const slot = state.selection?.slot ?? null;
   const direction = state.selection?.direction ?? null;
+  const locked = state.game.history.length > 0;
+  const dawn = state.game.phase === 'dawn';
+  const reason = dawn ? 'the garden is complete at dawn' : 'tonight\'s pod is planted';
   return {
-    slot, direction,
+    slot, direction, locked, dawn,
     offers: state.game.drift.pods.map((pod, i) => ({
-      id: pod.id, selected: slot === i,
+      id: pod.id, selected: slot === i && !dawn,
       halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
-      angle: slot === i && direction ? -direction * 60 : 0,
-      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}`,
+      angle: slot === i && direction && !dawn ? -direction * 60 : 0,
+      helps: helpsCue(pod.halves),
+      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}. ${helpsCue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
     })),
-    status: slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
+    status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
 }
 
@@ -30,30 +46,37 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   let state = initial;
   const tray = document.createElement('section');
   tray.className = 'drift-tray';
-  tray.setAttribute('aria-label', 'Development drift tray');
-  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><button type="button" class="nightfall" hidden>Nightfall</button><button type="button" class="skip-motion" aria-pressed="false">Skip animations: off</button><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
+  tray.setAttribute('aria-label', 'Pod tray');
+  tray.innerHTML = '<div class="drift-heading"><div><strong class="drift-title">Evening drift</strong><small>Press R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><button type="button" class="nightfall" hidden>Nightfall</button><button type="button" class="skip-motion" aria-pressed="false">Skip animations: off</button><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
   const offers = tray.querySelector<HTMLElement>('.drift-offers')!;
   const status = tray.querySelector<HTMLOutputElement>('.drift-status')!;
   const undoButton = tray.querySelector<HTMLButtonElement>('.undo')!;
   const rotateButton = tray.querySelector<HTMLButtonElement>('.rotate')!;
   const nightfallButton = tray.querySelector<HTMLButtonElement>('.nightfall')!;
   const skipButton = tray.querySelector<HTMLButtonElement>('.skip-motion')!;
-  let busy = false, skipping = false;
+  let busy = false, skipping = false, wasLocked = false;
   function render() {
     const model = trayPresentation(state);
     tray.dataset.selected = model.slot === null ? 'none' : String(model.slot);
     tray.dataset.direction = model.direction === null ? 'none' : String(model.direction);
     tray.dataset.offers = JSON.stringify(model.offers.map(offer => offer.id));
     status.textContent = model.status;
-    rotateButton.disabled = busy || model.slot === null;
+    tray.dataset.locked = String(model.locked);
+    tray.dataset.phase = state.game.phase;
+    tray.querySelector('.drift-title')!.textContent = model.dawn ? DAWN_HEADING : 'Evening drift';
+    rotateButton.disabled = busy || model.slot === null || model.dawn;
+    skipButton.disabled = model.dawn;
     undoButton.disabled = busy;
     nightfallButton.hidden = !state.game.history.length;
     nightfallButton.disabled = busy;
     undoButton.hidden = !state.game.history.length;
+    nightfallButton.classList.toggle('primary', model.locked);
+    const justLocked = model.locked && !wasLocked;
+    wasLocked = model.locked;
     const focusedSlot = (document.activeElement as HTMLElement | null)?.dataset.slot;
     offers.replaceChildren(...model.offers.map((offer, i) => {
       const button = document.createElement('button');
-      button.type = 'button'; button.className = 'pod-card'; button.disabled = busy;
+      button.type = 'button'; button.className = 'pod-card'; button.disabled = busy || model.locked || model.dawn;
       button.dataset.slot = String(i); button.dataset.podId = offer.id;
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
@@ -62,11 +85,12 @@ export function createDriftTray(initial: EveningController, update: (state: Even
         const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
         tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/><text x="23" y="10">${half.chime ? CHIME_MARK : ''}</text></svg>`; pair.appendChild(tile);
       }
-      const name = document.createElement('span'); name.textContent = `Pod ${i + 1}`;
-      button.append(pair, name); button.addEventListener('click', () => change(select(state, i)));
+      const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.helps;
+      button.append(pair, name); button.addEventListener('click', () => { const next = select(state, i); if (next !== state) change(next); });
       return button;
     }));
-    if (focusedSlot !== undefined) offers.querySelector<HTMLButtonElement>(`[data-slot="${focusedSlot}"]`)?.focus();
+    if (justLocked && !busy) nightfallButton.focus();
+    else if (focusedSlot !== undefined && !model.locked && !model.dawn) offers.querySelector<HTMLButtonElement>(`[data-slot="${focusedSlot}"]`)?.focus();
   }
   function change(next: EveningController) { state = next; render(); update(state); }
   function turn() { if (!busy && state.selection) change(rotate(state)); }
@@ -81,6 +105,6 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   nightfallButton.addEventListener('click', () => { if (!busy) nightfall(); });
   skipButton.addEventListener('click', () => { skipping = !skipping; skipButton.setAttribute('aria-pressed', String(skipping)); skipButton.textContent = `Skip animations: ${skipping ? 'on' : 'off'}`; skip(skipping); });
   render();
-  return { element: tray, setBusy(value: boolean) { busy = value; render(); }, update(next: EveningController, message?: string) { state = next; render(); if (message) status.textContent = message; },
+  return { element: tray, setBusy(value: boolean) { busy = value; render(); }, update(next: EveningController, message?: string) { state = next; render(); if (message && !trayPresentation(next).dawn) status.textContent = message; },
     destroy() { window.removeEventListener('keydown', keydown); window.removeEventListener('contextmenu', contextmenu); tray.remove(); } };
 }

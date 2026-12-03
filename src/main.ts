@@ -1,11 +1,13 @@
-import { Application, Graphics } from 'pixi.js';
+import { Application, Graphics, type Container } from 'pixi.js';
 import './style.css';
 import { PALETTE } from './game/palette';
 import { critterFixture } from './game/critter-fixtures';
 import { createBoardView } from './game/board-view';
 import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from './game/evening-fixture';
 import { ghost } from './game/evening-controller';
-import { createEveningSession } from './game/evening-session';
+import { resolveRoute } from './game/route';
+import { mountPlayRun } from './game/play-run';
+import { createStartScreen } from './game/start-screen';
 import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
 import { PLACEHOLDER_ISLAND } from './rules/islands';
@@ -17,7 +19,8 @@ async function start() {
   await app.init({ background: PALETTE.sky, resizeTo: window, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
   document.getElementById('stage')!.appendChild(app.canvas);
   let board = createBoard(PLACEHOLDER_ISLAND);
-  const fixture = import.meta.env.DEV ? new URLSearchParams(location.search).get('board') : null;
+  const route = resolveRoute(import.meta.env.DEV ? location.search : '', import.meta.env.DEV, EVENING_FIXTURE_STATES);
+  const fixture = route.kind === 'board' ? route.fixture : null;
   const terrains: Terrain[] = ['moss', 'pond', 'moonflower', 'stone'];
   const count = fixture === 'empty' ? 0 : fixture === 'full' ? Infinity : 7;
   for (const [i, h] of board.island.hexes.filter(h => h.q !== 0 || h.r !== 0).entries()) {
@@ -30,33 +33,52 @@ async function start() {
     board = fixed.board;
     critters.push(...fixed.critters);
   }
-  const fixtureName = import.meta.env.DEV ? new URLSearchParams(location.search).get('evening') : null;
-  const play = fixtureName === 'play';
-  const evening = play ? eveningFixture('initial', BOARD_HEX_SIZE) : fixtureName && EVENING_FIXTURE_STATES.includes(fixtureName as EveningFixtureState)
-    ? eveningFixture(fixtureName as EveningFixtureState, BOARD_HEX_SIZE) : null;
+  const play = route.kind === 'play';
+  const fixtureName = route.kind === 'evening' ? route.fixture : null;
+  const evening = fixtureName ? eveningFixture(fixtureName as EveningFixtureState, BOARD_HEX_SIZE) : null;
   if (evening) board = evening.game.board;
   const moon = new Graphics().circle(0, 0, 46).fill(PALETTE.moon);
-  const island = createBoardView(board, critters);
-  app.stage.addChild(moon, island.view);
-  if (play && evening) {
-    const session = createEveningSession(evening, app.canvas, app.screen, island);
-    document.getElementById('overlay')!.appendChild(session.element);
-    window.addEventListener('pagehide', () => session.destroy(), { once: true });
-  } else if (evening) {
-    island.update(evening);
-    const label = document.createElement('output');
-    label.className = 'fixture-label';
-    label.setAttribute('aria-label', 'Development evening fixture');
-    label.dataset.fixture = fixtureName!;
-    label.dataset.ghost = ghost(evening) ? (ghost(evening)!.legal ? 'legal' : 'illegal') : 'none';
-    label.dataset.selected = String(evening.selection?.slot ?? 'none');
-    label.dataset.placed = String(evening.game.history.length > 0);
-    label.textContent = `Development fixture: ${fixtureName} (board only)`;
-    document.getElementById('overlay')!.appendChild(label);
+  app.stage.addChild(moon);
+  const overlay = document.getElementById('overlay')!;
+  // The play route mounts runs on demand; other routes show one static development board.
+  let island: { view: Container; bounds: { minX: number; maxX: number; minY: number; maxY: number }; hover(p: { x: number; y: number } | null): unknown } | null = null;
+  let run: ReturnType<typeof mountPlayRun> | null = null;
+  const startRun = () => {
+    run?.destroy();
+    run = mountPlayRun(app, app.stage, overlay, startRun);
+    island = run.island;
+  };
+  // DEV-only `?debug=1&evening=play` skips the Start screen for focused session tests.
+  if (route.kind === 'play' && route.autostart && import.meta.env.DEV) {
+    startRun();
+    window.addEventListener('pagehide', () => run?.destroy(), { once: true });
+  } else if (play) {
+    const start = createStartScreen(startRun);
+    overlay.append(start.element);
+    start.button.focus();
+    window.addEventListener('pagehide', () => { start.destroy(); run?.destroy(); }, { once: true });
+  } else if (import.meta.env.DEV) {
+    // Development fixtures: compiled out of production builds.
+    const view = createBoardView(board, critters);
+    app.stage.addChild(view.view);
+    island = view;
+    if (evening) {
+      view.update(evening);
+      const label = document.createElement('output');
+      label.className = 'fixture-label';
+      label.setAttribute('aria-label', 'Development evening fixture');
+      label.dataset.fixture = fixtureName!;
+      label.dataset.ghost = ghost(evening) ? (ghost(evening)!.legal ? 'legal' : 'illegal') : 'none';
+      label.dataset.selected = String(evening.selection?.slot ?? 'none');
+      label.dataset.placed = String(evening.game.history.length > 0);
+      label.textContent = `Development fixture: ${fixtureName} (board only)`;
+      overlay.appendChild(label);
+    }
   }
   const layout = () => {
     const w = app.screen.width, h = app.screen.height, phone = w < 650;
     moon.position.set(w * 0.86, h * 0.12);
+    if (play || !island) return; // A mounted run fits its own board.
     const b = island.bounds;
     const width = b.maxX - b.minX, height = b.maxY - b.minY;
     const scale = Math.min((phone ? w * 0.88 : w * 0.62) / width, (phone ? h * 0.43 : h * 0.57) / height, 1.25);
@@ -73,7 +95,7 @@ async function start() {
   app.canvas.addEventListener('pointerleave', () => { pointer = null; });
   // This readout measures ticker cadence over a rolling one-second window, only in dev builds.
   let fps: HTMLElement | undefined;
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('perf') === '1') {
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('debug') === '1' && new URLSearchParams(location.search).get('perf') === '1') {
     fps = document.createElement('output');
     fps.setAttribute('aria-label', 'Approximate live FPS');
     Object.assign(fps.style, { position: 'fixed', top: '8px', left: '8px', padding: '6px 10px', background: '#fffdf8', color: '#2e2a40', font: 'bold 14px sans-serif', borderRadius: '6px', zIndex: '10' });
@@ -92,7 +114,8 @@ async function start() {
       }
     }
     t += tick.deltaMS / 1000;
-    island.view.rotation = evening ? 0 : Math.sin(t * 0.8) * 0.02;
+    if (!island) return;
+    island.view.rotation = evening || play ? 0 : Math.sin(t * 0.8) * 0.02;
     island.hover(pointer);
   });
 }

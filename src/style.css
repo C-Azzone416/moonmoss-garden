@@ -81,3 +81,77 @@ body {
 #stage canvas { touch-action: none; }
 
 .drift-tray .nightfall, .drift-tray .skip-motion { min-height: 44px; margin: 8px 8px 0 0; }
+
+/* First-run shell: title, goal, night counter, hint and legend sit above the island. */
+.first-run-shell {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  width: min(760px, calc(100% - 24px)); box-sizing: border-box; padding: 10px 16px;
+  text-align: center; background: #fffdf8d9; border: 2px solid var(--ink); border-radius: 16px;
+}
+.first-run-shell h1 { margin: 0; font: 600 26px var(--font-display); }
+.shell-top { display: flex; align-items: baseline; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.night-counter { font-weight: 700; font-size: 16px; padding: 2px 10px; border-radius: 999px; background: var(--moon); border: 2px solid var(--ink); }
+.first-run-shell p { margin: 4px 0 0; font-size: 16px; }
+.first-run-shell .hint { font-weight: 700; color: #7a2f26; }
+.first-run-shell .hint[hidden] { display: none; }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .pod-half { width: 26px; height: 29px; }
+.legend .pod-half.stone { background: var(--stone); }
+.chime-key { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--chime); border: 1.5px solid var(--ink); font-size: 13px; }
+@media (max-width: 650px) {
+  .first-run-shell { top: 6px; padding: 6px 10px; }
+  .first-run-shell h1 { font-size: 20px; }
+  .first-run-shell p { font-size: 14px; margin-top: 2px; }
+  .legend { gap: 2px 10px; margin-top: 4px; font-size: 12px; }
+  .legend .pod-half { width: 20px; height: 22px; }
+  .night-counter { font-size: 14px; }
+}
+/* Large desktops: enlarge the HTML shell so it keeps pace with the scaled island. */
+@media (min-width: 1800px) { .first-run-shell, .drift-tray, .play-panels, .start-screen { zoom: 1.5; } }
+
+/* Tonight's pod is planted: cards are unavailable and Nightfall is the next step. */
+.pod-card:disabled { opacity: .45; cursor: default; }
+.pod-name { display: flex; flex-direction: column; align-items: flex-start; }
+.pod-name small { font-size: 12px; }
+.drift-tray .nightfall.primary { background: var(--ink); color: var(--cream); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 22px; font-weight: 700; }
+.first-run-shell .critter-cue { font-size: 13px; }
+@media (max-width: 650px) {
+  .pod-name { align-items: center; text-align: center; }
+  .pod-name small { font-size: 11px; }
+  .first-run-shell .critter-cue { font-size: 11px; line-height: 1.25; }
+  .drift-tray .nightfall.primary { color: var(--cream); }
+}
+
+/* Start screen: the plain URL's first view. */
+.start-screen {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(520px, calc(100% - 48px)); box-sizing: border-box; padding: 32px 28px;
+  text-align: center; background: var(--cream); border: 2px solid var(--ink); border-radius: 20px;
+  box-shadow: 0 7px 0 #2e2a4033;
+}
+.start-screen h1 { margin: 0; font: 600 40px var(--font-display); }
+.start-screen p { margin: 12px 0 22px; font-size: 18px; }
+.start-screen button {
+  min-height: 48px; padding: 10px 28px; font: 600 20px var(--font-display); color: var(--cream);
+  background: var(--ink); border: 2px solid var(--ink); border-radius: 12px; cursor: pointer;
+}
+.start-screen button:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
+
+/* Desktop play: status and visitors sit in a left column beside the island. */
+.play-panels {
+  position: absolute; top: 10px; left: 10px; bottom: 10px; width: 250px;
+  display: flex; flex-direction: column; gap: 10px; overflow: auto; font-size: 14px;
+}
+.play-panels > section { box-sizing: border-box; border: 2px solid var(--ink); border-radius: 14px; background: var(--cream); padding: 10px 12px; }
+.play-panels h2 { margin: 0 0 4px; font: 600 18px var(--font-display); }
+.play-panels h3 { margin: 6px 0 2px; font-size: 14px; }
+.play-panels p { margin: 3px 0; }
+.play-panels ol { margin: 0; padding: 0; list-style: none; }
+.play-panels .game-hud ul { margin: 6px 0; font-size: 13px; }
+.play-panels .game-hud button { min-height: 44px; margin-top: 6px; font: 600 16px var(--font-display); color: var(--cream); background: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
+.play-panels [hidden] { display: none; }
+/* Leave room for the left column on desktop. */
+@media (min-width: 651px) {
+  .play-panels ~ .drift-tray { left: calc(50% + 135px); width: min(640px, calc(100% - 300px)); }
+}

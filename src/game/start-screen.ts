@@ -1,0 +1,20 @@
+export const START_GOAL = 'Plant one pod each night for three nights, then see how happy your critters are at dawn.';
+
+/** The plain URL's first screen: title, one-line goal and a single Start button. */
+export function createStartScreen(onStart: () => void) {
+  const element = document.createElement('section');
+  element.className = 'start-screen';
+  element.setAttribute('aria-label', 'Start');
+  const title = document.createElement('h1');
+  title.textContent = 'Moonmoss Garden';
+  const goal = document.createElement('p');
+  goal.textContent = START_GOAL;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Start Garden';
+  const start = () => { destroy(); onStart(); };
+  button.addEventListener('click', start);
+  element.append(title, goal, button);
+  function destroy() { button.removeEventListener('click', start); element.remove(); }
+  return { element, button, destroy };
+}

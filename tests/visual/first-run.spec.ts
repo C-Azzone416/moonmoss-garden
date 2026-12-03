@@ -1,0 +1,142 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// v1 is desktop-only (docs/decisions.md).
+const VIEWPORTS = [{ width: 2722, height: 1534 }, { width: 1280, height: 800 }];
+
+/** The plain URL opens on the Start screen; the game mounts after Start Garden. */
+async function startGarden(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start Garden' }).click();
+}
+
+test('plain URL is the labeled, playable game', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await startGarden(page);
+  await expect(page.getByRole('heading', { name: 'Moonmoss Garden' })).toBeVisible();
+  await expect(page.getByText('Add a piece each night, then see which critters settle.', { exact: true })).toBeVisible();
+  await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
+  await expect(page.locator('.hint')).toHaveText('First: choose a pod below.');
+  await expect(page.locator('.legend li')).toHaveText(['Moss', 'Pond', 'Moonflower', 'Stone', /Chime/]);
+  await expect(page.locator('.pod-card')).toHaveCount(3);
+  await expect(page.locator('.drift-tray')).toHaveAttribute('aria-label', 'Pod tray');
+  await expect(page.locator('body')).not.toContainText('Development fixture');
+  // Keyboard: focus a pod, activate it, rotate with R.
+  await page.locator('.pod-card').nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.hint')).toContainText('open spot');
+  await page.keyboard.press('r');
+  await expect(page.locator('.drift-status')).toContainText('Direction 2 of 6');
+  // Touch/click placement on the island: scan board for a legal drop, then Nightfall updates the counter.
+  const canvas = (await page.locator('canvas').boundingBox())!;
+  let planted = false;
+  for (let y = 0.2; y < 0.8 && !planted; y += 0.05) for (let x = 0.2; x < 0.8 && !planted; x += 0.05) {
+    await page.mouse.move(canvas.x + canvas.width * x, canvas.y + canvas.height * y);
+    await page.mouse.down(); await page.mouse.up();
+    planted = (await page.locator('.hint').textContent())!.includes('Planted');
+  }
+  expect(planted).toBe(true);
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  await page.getByRole('button', { name: 'Nightfall' }).click();
+  await expect(page.locator('.night-counter')).toHaveText('Night 2 of 3');
+  await expect(page.locator('.hint')).toHaveText('Choose a pod below for tonight.');
+  expect(errors).toEqual([]);
+});
+
+test('explicit debug routes still work behind debug=1', async ({ page }) => {
+  await page.goto('/?debug=1&evening=legal');
+  await expect(page.locator('.fixture-label')).toHaveAttribute('data-fixture', 'legal');
+  await expect(page.locator('.first-run-shell')).toHaveCount(0);
+  await page.goto('/?debug=1&evening=play');
+  await expect(page.locator('.pod-card')).toHaveCount(3);
+});
+
+for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+  await page.setViewportSize(viewport);
+  await startGarden(page);
+  await expect(page.locator('.pod-card')).toHaveCount(3);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    const rect = (s: string) => { const b = document.querySelector(s)!.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
+    return { w: innerWidth, h: innerHeight, shell: rect('.first-run-shell'), tray: rect('.drift-tray') };
+  });
+  for (const box of [r.shell, r.tray]) {
+    expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(r.w);
+    expect(box.top).toBeGreaterThanOrEqual(0); expect(box.bottom).toBeLessThanOrEqual(r.h);
+  }
+  expect(r.shell.bottom).toBeLessThanOrEqual(r.tray.top);
+  // Board pixels (non-sky) must appear in the gap between shell and tray.
+  const shot = await page.screenshot({ clip: { x: 0, y: Math.ceil(r.shell.bottom), width: r.w, height: Math.floor(r.tray.top - r.shell.bottom) } });
+  expect(shot.length).toBeGreaterThan(2000);
+});
+
+// One pod per night is intentional; after planting, the cards must be visibly unavailable, not silently inert.
+test('multi-night play: cards lock after planting, unlock on Undo and Nightfall', async ({ page }) => {
+  await startGarden(page);
+  const cards = page.locator('.pod-card');
+  const tray = page.locator('.drift-tray');
+  const plantPod = async (slot: number, pointerType: 'mouse' | 'touch') => {
+    await cards.nth(slot).click();
+    const done = await page.evaluate(async (type) => {
+      const canvas = document.querySelector('canvas')!, rect = canvas.getBoundingClientRect();
+      const tray = document.querySelector('.drift-tray') as HTMLElement;
+      for (let y = 0.2; y < 0.8; y += 0.05) for (let x = 0.2; x < 0.8; x += 0.05) {
+        const init = { clientX: rect.left + rect.width * x, clientY: rect.top + rect.height * y, pointerId: 9, pointerType: type, button: 0, bubbles: true };
+        canvas.dispatchEvent(new PointerEvent('pointermove', init));
+        canvas.dispatchEvent(new PointerEvent('pointerdown', init));
+        canvas.dispatchEvent(new PointerEvent('pointerup', init));
+        if (tray.dataset.locked === 'true') return true;
+      }
+      return false;
+    }, pointerType);
+    expect(done).toBe(true);
+  };
+  const expectLocked = async () => {
+    for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toBeDisabled();
+    await expect(page.locator('.drift-status')).toHaveText('Pod planted. This night is complete—choose Nightfall to see who settles, or Undo to try again.');
+    await expect(page.getByRole('button', { name: 'Nightfall' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Nightfall' })).toHaveClass(/primary/);
+  };
+  const expectOpen = async () => { for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toBeEnabled(); await expect(tray).toHaveAttribute('data-locked', 'false'); };
+  await expectOpen();
+  for (const c of await cards.all()) await expect(c).toContainText(/Helps /);
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  const plan: Array<['mouse' | 'touch', number]> = [['mouse', 0], ['touch', 1], ['mouse', 2]];
+  for (const [night, [type, slot]] of plan.entries()) {
+    await expect(page.locator('.night-counter')).toHaveText(`Night ${night + 1} of 3`);
+    await plantPod(slot, type);
+    await expectLocked();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expectOpen();
+    await plantPod(slot, type);
+    await expectLocked();
+    await page.getByRole('button', { name: 'Nightfall' }).click();
+    if (night < 2) { await expect(page.locator('.night-counter')).toHaveText(`Night ${night + 2} of 3`); await expectOpen(); await expect(page.locator('.hint')).toHaveText('Choose a pod below for tonight.'); }
+  }
+  await expect(page.locator('.night-counter')).toContainText('Dawn');
+  await expect(page.locator('.drift-status')).toHaveText('Garden complete—dawn has arrived.');
+  await expect(tray).toHaveAttribute('data-phase', 'dawn');
+  for (let i = 0; i < 3; i++) {
+    await expect(cards.nth(i)).toBeDisabled();
+    await expect(cards.nth(i)).toHaveAttribute('aria-label', /Unavailable: the garden is complete at dawn\./);
+    await expect(cards.nth(i)).toHaveAttribute('aria-pressed', 'false');
+  }
+  await expect(page.getByRole('button', { name: 'Rotate' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Skip animations:/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Nightfall' })).toBeHidden();
+  // Clicks and keys cannot select a pod or change the terminal status.
+  for (let i = 0; i < 3; i++) await cards.nth(i).dispatchEvent('click');
+  await page.keyboard.press('r');
+  await expect(tray).toHaveAttribute('data-selected', 'none');
+  await expect(page.locator('.drift-status')).toHaveText('Garden complete—dawn has arrived.');
+  await expect(page.locator('.hint')).toHaveText('Dawn has arrived. Your garden is complete.');
+  await expect(page.locator('.drift-title')).toHaveText('Garden complete');
+  await expect(page.locator('.drift-title')).not.toContainText('Evening');
+});
+
+test('plain URL shows the critter cue', async ({ page }) => {
+  await startGarden(page);
+  await expect(page.locator('.critter-cue')).toContainText('Pip likes big connected Moss');
+  await expect(page.locator('.critter-cue')).toContainText('Ringo lives anywhere and likes nearby chimes');
+});

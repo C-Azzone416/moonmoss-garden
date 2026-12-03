@@ -5,7 +5,7 @@ import { setupNightfallEvidence } from './nightfall-evidence-harness';
 test('integrated forced-float nightfall gallery', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/?evening=play');
+  await page.goto('/?debug=1&evening=play');
   await page.locator('#stage canvas').waitFor();
   await setupNightfallEvidence(page, 'float');
   const snap = () => page.evaluate(() => (window as any).nightfallEvidence.snapshot());
