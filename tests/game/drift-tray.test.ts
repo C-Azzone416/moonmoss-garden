@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eveningFixture } from '../../src/game/evening-fixture';
 import { rotate, select } from '../../src/game/evening-controller';
-import { CHIME_MARK, DAWN_HEADING, DAWN_HINT, DAWN_STATUS, LOCKED_STATUS, TERRAIN_MARKS, helpsCue, trayPresentation } from '../../src/game/drift-tray';
+import { CHIME_MARK, DAWN_HEADING, DAWN_HINT, DAWN_STATUS, LOCKED_STATUS, TERRAIN_MARKS, helpsCue, trayControls, trayPresentation } from '../../src/game/drift-tray';
 
 describe('drift tray presentation', () => {
   it('reflects the live three-pod offer and controller selection and rotation', () => {
@@ -73,5 +73,20 @@ describe('drift tray presentation', () => {
     const stale = trayPresentation({ ...dawn, selection: { slot: 1, pod: dawn.game.drift.pods[1], direction: 2, anchor: null } });
     expect(stale.offers.some(o => o.selected || o.angle !== 0)).toBe(false);
     expect(stale.status).toBe(DAWN_STATUS);
+  });
+});
+
+describe('drift tray controls', () => {
+  it('removes Rotate and Skip animations at dawn, with Undo and Nightfall hidden too', () => {
+    const evening = eveningFixture('initial', 40);
+    expect(trayControls(evening)).toMatchObject({ rotate: { hidden: false, disabled: true }, skip: { hidden: false, disabled: false }, rotateHint: { hidden: false }, undo: { hidden: true }, nightfall: { hidden: true } });
+    expect(trayControls(select(evening, 0)).rotate).toEqual({ hidden: false, disabled: false });
+    const placed = eveningFixture('placed', 40);
+    expect(trayControls(placed)).toMatchObject({ undo: { hidden: false }, nightfall: { hidden: false } });
+    const dawn = { ...evening, game: { ...evening.game, phase: 'dawn' as const } };
+    expect(trayControls(dawn)).toEqual({
+      rotate: { hidden: true, disabled: true }, rotateHint: { hidden: true }, skip: { hidden: true, disabled: true },
+      undo: { hidden: true, disabled: false }, nightfall: { hidden: true, disabled: false },
+    });
   });
 });

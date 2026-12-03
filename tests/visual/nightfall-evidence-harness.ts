@@ -56,8 +56,9 @@ export async function setupNightfallEvidence(page: Page, fixture: 'settled' | 'f
       const token = overlay?.children[0], badge = overlay?.children[1];
       const rect = { minX: board.view.x + bounds.minX * scale, minY: board.view.y + bounds.minY * scale, maxX: board.view.x + bounds.maxX * scale, maxY: board.view.y + bounds.maxY * scale };
       const target = (hex: any) => { const pt = hexCenter(hex, 43); return [pt.x, pt.y]; };
-      const rendered = (board.view.children[0] as any).children.filter((n: any) => n.children?.length === 4 && typeof n.children[3].text === 'string' && n.children[3].text.startsWith('♥'))
-        .map((n: any) => ({ x: n.x, y: n.y, hearts: n.children[3].text }));
+      // Board tokens are critter art plus a heart badge (paper, text), labelled by kind.
+      const rendered = (board.view.children[0] as any).children.filter((n: any) => typeof n.label === 'string' && n.label.startsWith('critter:'))
+        .map((n: any) => ({ x: n.x, y: n.y, hearts: n.children[1].children[1].text }));
       const expected = session.state.game.residents.map((r: any) => ({ ...hexCenter(r.hex, 43), hearts: `♥ ${allHearts(session.state.game.board, session.state.game.residents).get(r.id)}` }));
       return { rendered, expected, plan: { visitor: plan.visitor, residents: plan.residents }, target: plan.visitor.path.map(target),
         token: token && [token.x, token.y, token.alpha, token.scale.x, token.scale.y],

@@ -45,10 +45,17 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
     await expect(page.locator('.night-counter')).toHaveCount(1);
     await expect(hud).toContainText('Hearts: 0');
-    await expect(hud).toContainText('R = Roly-poly (Pip)');
-    await expect(hud).toContainText('At dawn: total hearts + your largest Moss patch = score. Stars at 2 / 4 / 6 points.');
+    // Critter key: icons with accessible names, names beside them, and no letter initials.
+    const key = hud.getByRole('list', { name: 'Critter key' });
+    await expect(key.getByRole('img')).toHaveCount(4);
+    for (const label of ['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']) await expect(key.getByRole('img', { name: label })).toBeVisible();
+    await expect(key).toContainText('Pip (Roly-poly) Lives on Moss. +1 heart per 2 hexes in its moss patch, up to 3.');
+    await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
+    await expect(hud).toContainText('Dawn score = all hearts + size of your biggest moss patch, +4 Full Moon if all 3 visitors settle and keep a heart. Stars at 2 / 4 / 6.');
     await expect(hud.getByRole('button', { name: 'Restart' })).toBeHidden();
     await expect(visitors).toContainText('Tonight: Pip (Roly-poly)');
+    await expect(visitors.getByRole('img', { name: 'Pip the roly-poly' })).toBeVisible();
+    await expect(visitors.getByRole('img', { name: 'Nib the axolotl' })).toBeVisible();
     // One R press rotates exactly once: no duplicated window listeners.
     await page.locator('.pod-card').first().click();
     await page.keyboard.press('r');
@@ -65,7 +72,8 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
       await page.locator('.pod-card').first().click();
       await plantSelected(page);
       await page.getByRole('button', { name: 'Nightfall' }).click();
-      await expect(visitors).toContainText(/settled with \d hearts?\.|floated away/);
+      await expect(visitors).toContainText(/settled with \d hearts? because|floated away/);
+      await expect(visitors).toContainText(/Would have helped: |No pod on offer that night could|the most hearts a critter can have/);
     }
     await expect(page.locator('.night-counter')).toHaveText('Night 3 of 3 · Dawn');
     await expect(hud).toHaveAttribute('data-phase', 'dawn');
@@ -73,7 +81,11 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     const total = Number((await hud.getByText(/^Total: \d+$/).textContent())!.split(': ')[1]);
     const stars = [2, 4, 6].filter(t => total >= t).length;
     await expect(hud).toContainText(`Stars: ${stars} of 3`);
-    await expect(hud).toContainText(new RegExp(`= ${total}\\.`));
+    await expect(hud).toContainText(new RegExp(`Score ${total} = \\d+ hearts? \\+ \\d+ for your biggest moss patch`));
+    await expect(hud.locator('.dawn-tip')).toBeVisible();
+    // Dawn: Rotate and Skip animations are removed, not just disabled; Undo and Nightfall stay hidden.
+    for (const name of ['Rotate', 'Undo', 'Nightfall', /Skip animations/]) await expect(page.locator('.drift-tray').getByRole('button', { name })).toHaveCount(0);
+    await expect(page.locator('.drift-tray .rotate-hint')).toBeHidden();
     return total;
   };
   const first = await play();

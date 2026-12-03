@@ -121,8 +121,10 @@ test('multi-night play: cards lock after planting, unlock on Undo and Nightfall'
     await expect(cards.nth(i)).toHaveAttribute('aria-label', /Unavailable: the garden is complete at dawn\./);
     await expect(cards.nth(i)).toHaveAttribute('aria-pressed', 'false');
   }
-  await expect(page.getByRole('button', { name: 'Rotate' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: /Skip animations:/ })).toBeDisabled();
+  // Rotate and Skip animations are removed at dawn, not merely disabled.
+  await expect(page.locator('.drift-tray .rotate')).toBeHidden();
+  await expect(page.locator('.drift-tray .skip-motion')).toBeHidden();
+  await expect(page.locator('.drift-tray .rotate-hint')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Nightfall' })).toBeHidden();
   // Clicks and keys cannot select a pod or change the terminal status.
