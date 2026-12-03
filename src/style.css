@@ -58,17 +58,21 @@ body {
 .drift-heading small { display: block; font-size: 12px; }
 .drift-tray button { color: var(--ink); font: inherit; cursor: pointer; }
 .drift-tray button:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
-.rotate { padding: 8px 18px; border: 2px solid var(--ink); border-radius: 10px; background: var(--moon); }
+.rotate { min-width: 44px; min-height: 44px; padding: 8px 18px; border: 2px solid var(--ink); border-radius: 10px; background: var(--moon); }
 .rotate:disabled { opacity: .5; cursor: default; }
 .drift-offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
-.pod-card { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 68px; border: 2px solid #aaa1a0; border-radius: 12px; background: #fffdf8; }
+.pod-card { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 78px; border: 2px solid #aaa1a0; border-radius: 12px; background: #fffdf8; }
 .pod-card[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); background: var(--moon); }
-.pod-pair { display: flex; }
+.pod-pair { display: flex; flex: 0 0 auto; }
 .pod-half { display: grid; place-items: center; width: 32px; height: 36px; background: var(--stone); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.pod-half svg { width: 100%; height: 100%; overflow: visible; }
+.pod-half path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pod-half text { fill: var(--ink); font-size: 9px; }
 .pod-half + .pod-half { margin-left: -2px; }
 .pod-half.moss { background: var(--moss); } .pod-half.pond { background: var(--pond); } .pod-half.moonflower { background: var(--moonflower); }
 .drift-status { display: block; margin-top: 10px; font-size: 14px; }
 @media (max-width: 650px) {
   .drift-tray { bottom: 8px; width: calc(100% - 20px); padding: 12px; }
   .pod-card { flex-direction: column; gap: 2px; font-size: 13px !important; }
+  .pod-pair { margin: 15px 0; }
 }

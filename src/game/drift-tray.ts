@@ -1,5 +1,15 @@
 import { rotate, select, type EveningController } from './evening-controller';
 
+export const CHIME_MARK = '✦';
+
+// SVG paths echo the board's terrain vocabulary; the chime remains a separate mark.
+export const TERRAIN_MARKS: Record<string, string> = {
+  moss: 'M8 23 L12 12 L16 23 L21 10 L24 23',
+  pond: 'M6 14 Q11 9 16 14 T26 14 M8 22 Q16 17 24 22',
+  moonflower: 'M16 11 a2 2 0 1 0 0.01 0 M9 17 a2 2 0 1 0 0.01 0 M23 17 a2 2 0 1 0 0.01 0 M16 23 a2 2 0 1 0 0.01 0 M16 17 a3 3 0 1 0 0.01 0',
+  stone: 'M6 18 Q6 12 16 12 Q26 12 26 18 Q26 24 16 24 Q6 24 6 18 M12 18 H20',
+};
+
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
   const slot = state.selection?.slot ?? null;
@@ -8,10 +18,11 @@ export function trayPresentation(state: EveningController) {
     slot, direction,
     offers: state.game.drift.pods.map((pod, i) => ({
       id: pod.id, selected: slot === i,
-      halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime })),
+      halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
+      angle: slot === i && direction ? -direction * 60 : 0,
       label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}`,
     })),
-    status: slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction} of 5.`,
+    status: slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
 }
 
@@ -20,7 +31,7 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   const tray = document.createElement('section');
   tray.className = 'drift-tray';
   tray.setAttribute('aria-label', 'Development drift tray');
-  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · selection and rotation only</small></div><button type="button" class="rotate">Rotate</button></div><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
+  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · selection and rotation only · R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button></div><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
   const offers = tray.querySelector<HTMLElement>('.drift-offers')!;
   const status = tray.querySelector<HTMLOutputElement>('.drift-status')!;
   const rotateButton = tray.querySelector<HTMLButtonElement>('.rotate')!;
@@ -38,10 +49,10 @@ export function createDriftTray(initial: EveningController, update: (state: Even
       button.dataset.slot = String(i); button.dataset.podId = offer.id;
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
-      const pair = document.createElement('span'); pair.className = 'pod-pair'; pair.setAttribute('aria-hidden', 'true');
+      const pair = document.createElement('span'); pair.className = 'pod-pair'; pair.setAttribute('aria-hidden', 'true'); pair.style.transform = `rotate(${offer.angle}deg)`;
       for (const half of offer.halves) {
         const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
-        tile.textContent = half.chime ? '✦' : ''; pair.appendChild(tile);
+        tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/><text x="23" y="10">${half.chime ? CHIME_MARK : ''}</text></svg>`; pair.appendChild(tile);
       }
       const name = document.createElement('span'); name.textContent = `Pod ${i + 1}`;
       button.append(pair, name); button.addEventListener('click', () => change(select(state, i)));
