@@ -27,6 +27,10 @@ test('skip and reduced motion gallery', async ({ page }, info) => {
     expect(state.final).toBe(true); expect(state.children).toBe(2); expect(state.requests).toBe(requests);
     expect(state.cells).toEqual(before.cells);
     expect(state.residents).toEqual([{ id: 'resident', kind: 'tortoise', hex: { q: 0, r: 0 } }, { id: 'visitor-0', kind: 'goat-kid', hex: { q: 0, r: -1 } }]);
+    expect(state.rendered).toHaveLength(2); expect(state.rendered).toEqual(state.expected);
+    const visitor = state.rendered[1], resident = state.rendered[0];
+    expect([visitor.x, visitor.y]).toEqual(state.target.at(-1));
+    expect(resident.hearts).not.toBe(before.rendered[0].hearts); expect(resident.hearts).toBe(`♥ ${state.hearts.find(([id]: any) => id === 'resident')![1]}`);
     await run('stale'); expect(await snap()).toEqual(state);
     const hash = await run('render'); await run('stale'); expect(await run('render')).toEqual(hash);
   };
