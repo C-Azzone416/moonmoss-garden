@@ -17,17 +17,17 @@ vi.stubGlobal('document', { createElement: () => new ElementStub() });
 afterEach(() => vi.clearAllMocks());
 
 describe('game HUD', () => {
-  it('updates the three-night counter, heart total, legend, and message', () => {
+  it('updates the garden heading, heart total, legend, and message', () => {
     const state = eveningFixture('initial', 40).game;
     const hud = createGameHud(state, () => {});
     const [heading, hearts, , , message, legend] = (hud.element as unknown as ElementStub).children;
-    expect(heading.textContent).toBe('Night 1 of 3');
+    expect(heading.textContent).toBe('Your garden');
     expect(hearts.textContent).toBe('Hearts: 0');
     expect(legend.children.map(item => item.textContent)).toEqual([
       'R = Roly-poly (Pip)', 'A = Axolotl (Nib)', 'G = Goat kid (Ringo)', 'T = Tortoise (Pebble)',
     ]);
     hud.update({ ...state, night: 3, residents: [{ id: 't', kind: 'tortoise', hex: { q: 0, r: 0 } }] }, '<hello>');
-    expect(heading.textContent).toBe('Night 3 of 3');
+    expect(heading.textContent).toBe('Your garden');
     expect(hearts.textContent).toBe('Hearts: 3');
     expect(message.textContent).toBe('<hello>');
     hud.update(state);

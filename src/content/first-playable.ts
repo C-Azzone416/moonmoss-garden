@@ -1,13 +1,13 @@
 import { hex, withinRange, type GardenIsland } from '../rules';
 
-/** A fixed starting seed for the first playable garden. Star targets are provisional. */
+/** A fixed starting seed for the first playable garden. Star targets [2, 4, 6] are provisional, taken from a bounded sample whose best total was 6. */
 export const FIRST_PLAYABLE_SEED = 2026;
 
 export const FIRST_PLAYABLE_ISLAND: GardenIsland = {
   shape: {
     id: 'moonmoss-garden', name: 'Moonmoss Garden',
     hexes: withinRange(hex(0, 0), 3), mooring: hex(0, 0),
-    nights: 3, stars: [10, 20, 30],
+    nights: 3, stars: [2, 4, 6],
   },
   visitors: [
     { id: 'pip', kind: 'roly-poly' },

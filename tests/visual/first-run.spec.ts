@@ -1,11 +1,18 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-const VIEWPORTS = [{ width: 2722, height: 1534 }, { width: 1280, height: 800 }, { width: 390, height: 844 }];
+// v1 is desktop-only (docs/decisions.md).
+const VIEWPORTS = [{ width: 2722, height: 1534 }, { width: 1280, height: 800 }];
+
+/** The plain URL opens on the Start screen; the game mounts after Start Garden. */
+async function startGarden(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start Garden' }).click();
+}
 
 test('plain URL is the labeled, playable game', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/');
+  await startGarden(page);
   await expect(page.getByRole('heading', { name: 'Moonmoss Garden' })).toBeVisible();
   await expect(page.getByText('Add a piece each night, then see which critters settle.', { exact: true })).toBeVisible();
   await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
@@ -46,7 +53,7 @@ test('explicit debug routes still work', async ({ page }) => {
 
 for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at ${viewport.width}x${viewport.height}`, async ({ page }) => {
   await page.setViewportSize(viewport);
-  await page.goto('/');
+  await startGarden(page);
   await expect(page.locator('.pod-card')).toHaveCount(3);
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
@@ -65,7 +72,7 @@ for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at 
 
 // One pod per night is intentional; after planting, the cards must be visibly unavailable, not silently inert.
 test('multi-night play: cards lock after planting, unlock on Undo and Nightfall', async ({ page }) => {
-  await page.goto('/');
+  await startGarden(page);
   const cards = page.locator('.pod-card');
   const tray = page.locator('.drift-tray');
   const plantPod = async (slot: number, pointerType: 'mouse' | 'touch') => {
@@ -129,7 +136,7 @@ test('multi-night play: cards lock after planting, unlock on Undo and Nightfall'
 });
 
 test('plain URL shows the critter cue', async ({ page }) => {
-  await page.goto('/');
+  await startGarden(page);
   await expect(page.locator('.critter-cue')).toContainText('Pip likes big connected Moss');
   await expect(page.locator('.critter-cue')).toContainText('Ringo lives anywhere and likes nearby chimes');
 });

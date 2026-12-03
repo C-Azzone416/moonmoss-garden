@@ -13,7 +13,9 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     update(state: EveningController): void;
     settle(hexes: readonly [Hex, Hex]): { cancel(): void };
     addNightfallOverlay?(view: Container): void;
-  }, options: { clock?: MotionClock<number>; reducedMotion?: () => boolean } = {}) {
+  }, options: { clock?: MotionClock<number>; reducedMotion?: () => boolean;
+    /** Called after every authoritative state change (and once at mount) so other views can follow the rules state. */
+    onChange?: (state: EveningController, message?: string) => void } = {}) {
   let state = initial;
   let activeSettle: { cancel(): void } | undefined;
   let destroyed = false, animating = false, skipping = false;
@@ -27,6 +29,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
       overlay?.destroy(); overlay = undefined; animating = false; placedSlot = null;
       state = eveningController(frame.plan.finalState);
       board.update(state); shell.update(state); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
+      if (!destroyed) options.onChange?.(state, message);
     } else if (message) tray.update(state, message);
   });
   function nightfall() {
@@ -51,6 +54,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     board.update(state);
     shell.update(state);
     tray.update(state, message);
+    options.onChange?.(state, message);
   }
   function point(e: PointerEvent) {
     const rect = canvas.getBoundingClientRect();
@@ -88,6 +92,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   canvas.addEventListener('pointerleave', clear);
   canvas.addEventListener('pointercancel', clear);
   board.update(state);
+  options.onChange?.(state);
   return { element: tray.element, shell: shell.element, get state() { return state; }, destroy() {
     if (destroyed) return;
     destroyed = true;

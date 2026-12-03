@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_PLAYABLE_ISLAND as island, FIRST_PLAYABLE_SEED as seed } from '../src/content/first-playable';
-import { dawnScore, isIslandEdge, legalPlacements, newGame, playGarden, validateIsland, type GameState } from '../src/rules';
+import { allHearts, dawnScore, endEvening, isIslandEdge, largestPatchSize, plantEvening, legalPlacements, newGame, playGarden, validateIsland, type GameState } from '../src/rules';
 
 function firstLegal(state: GameState) {
   for (let driftIndex = 0; driftIndex < state.drift.pods.length; driftIndex++) {
@@ -47,5 +47,18 @@ describe('first playable content', () => {
       });
       expect(run.state.phase).toBe('dawn');
     }
+  });
+
+  it('has honest star targets: a small beam search reaches every target', () => {
+    expect(island.shape.stars).toEqual([2, 4, 6]);
+    const moves = (s: GameState) => s.drift.pods.flatMap((pod, i) => legalPlacements(s.board, pod).map(p => [i, p] as const));
+    const value = (s: GameState) => [...allHearts(s.board, s.residents).values()].reduce((a, b) => a + b, 0) * 2 + largestPatchSize(s.board, 'moss') + s.residents.length * 3;
+    let beam = [newGame(island, seed)];
+    while (beam[0].night < island.shape.nights) {
+      beam = beam.flatMap(s => moves(s).map(([i, p]) => endEvening(plantEvening(s, i, p)))).sort((a, b) => value(b) - value(a)).slice(0, 30);
+    }
+    const totals = new Set(beam.flatMap(s => moves(s).map(([i, p]) => dawnScore(endEvening(plantEvening(s, i, p))).total)));
+    for (const target of island.shape.stars) expect([...totals].some(t => t >= target)).toBe(true);
+    expect(Math.max(...totals)).toBeGreaterThanOrEqual(6);
   });
 });

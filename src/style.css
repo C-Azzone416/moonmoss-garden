@@ -122,3 +122,36 @@ body {
   .first-run-shell .critter-cue { font-size: 11px; line-height: 1.25; }
   .drift-tray .nightfall.primary { color: var(--cream); }
 }
+
+/* Start screen: the plain URL's first view. */
+.start-screen {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(520px, calc(100% - 48px)); box-sizing: border-box; padding: 32px 28px;
+  text-align: center; background: var(--cream); border: 2px solid var(--ink); border-radius: 20px;
+  box-shadow: 0 7px 0 #2e2a4033;
+}
+.start-screen h1 { margin: 0; font: 600 40px var(--font-display); }
+.start-screen p { margin: 12px 0 22px; font-size: 18px; }
+.start-screen button {
+  min-height: 48px; padding: 10px 28px; font: 600 20px var(--font-display); color: var(--cream);
+  background: var(--ink); border: 2px solid var(--ink); border-radius: 12px; cursor: pointer;
+}
+.start-screen button:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
+
+/* Desktop play: status and visitors sit in a left column beside the island. */
+.play-panels {
+  position: absolute; top: 10px; left: 10px; bottom: 10px; width: 250px;
+  display: flex; flex-direction: column; gap: 10px; overflow: auto; font-size: 14px;
+}
+.play-panels > section { box-sizing: border-box; border: 2px solid var(--ink); border-radius: 14px; background: var(--cream); padding: 10px 12px; }
+.play-panels h2 { margin: 0 0 4px; font: 600 18px var(--font-display); }
+.play-panels h3 { margin: 6px 0 2px; font-size: 14px; }
+.play-panels p { margin: 3px 0; }
+.play-panels ol { margin: 0; padding: 0; list-style: none; }
+.play-panels .game-hud ul { margin: 6px 0; font-size: 13px; }
+.play-panels .game-hud button { min-height: 44px; margin-top: 6px; font: 600 16px var(--font-display); color: var(--cream); background: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
+.play-panels [hidden] { display: none; }
+/* Leave room for the left column on desktop. */
+@media (min-width: 651px) {
+  .play-panels ~ .drift-tray { left: calc(50% + 135px); width: min(640px, calc(100% - 300px)); }
+}
