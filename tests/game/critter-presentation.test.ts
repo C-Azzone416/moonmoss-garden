@@ -5,12 +5,14 @@ import { cellAt } from '../../src/rules/board';
 import { CRITTERS } from '../../src/rules/critters';
 
 describe('critter presentation', () => {
-  it('maps valid fixed placements to initials, board-local centers and rules hearts', () => {
+  it('maps valid fixed placements to critter art kinds, accessible names, board-local centers and rules hearts', () => {
     const { board, critters } = critterFixture();
     const tokens = critterPresentation(board, critters);
-    expect(tokens.map(t => [t.id, t.initial, t.hearts])).toEqual([
-      ['roly-poly', 'R', 0], ['axolotl', 'A', 1], ['goat-kid', 'G', 1], ['tortoise', 'T', 2],
+    expect(tokens.map(t => [t.id, t.kind, t.label, t.hearts])).toEqual([
+      ['roly-poly', 'roly-poly', 'Pip the roly-poly', 0], ['axolotl', 'axolotl', 'Nib the axolotl', 1],
+      ['goat-kid', 'goat-kid', 'Ringo the goat kid', 1], ['tortoise', 'tortoise', 'Pebble the tortoise', 2],
     ]);
+    expect(tokens.every(t => !('initial' in t))).toBe(true);
     const halfWidth = Math.sqrt(3) * BOARD_HEX_SIZE / 2;
     const expected = [[-halfWidth, -64.5], [halfWidth, -64.5], [3 * halfWidth, -64.5], [-2 * halfWidth, 0]];
     tokens.forEach((token, i) => {
@@ -29,6 +31,6 @@ describe('critter presentation', () => {
   it('shows three hearts for the isolated tortoise fixture', () => {
     const { board, critters } = critterFixture(true);
     expect(CRITTERS.tortoise.terrains).toContain(cellAt(board, critters[0].hex)?.terrain);
-    expect(critterPresentation(board, critters)).toMatchObject([{ id: 'tortoise', initial: 'T', hearts: 3 }]);
+    expect(critterPresentation(board, critters)).toMatchObject([{ id: 'tortoise', kind: 'tortoise', hearts: 3 }]);
   });
 });

@@ -148,10 +148,22 @@ body {
 .play-panels h3 { margin: 6px 0 2px; font-size: 14px; }
 .play-panels p { margin: 3px 0; }
 .play-panels ol { margin: 0; padding: 0; list-style: none; }
-.play-panels .game-hud ul { margin: 6px 0; font-size: 13px; }
+
 .play-panels .game-hud button { min-height: 44px; margin-top: 6px; font: 600 16px var(--font-display); color: var(--cream); background: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
 .play-panels [hidden] { display: none; }
 /* Leave room for the left column on desktop. */
 @media (min-width: 651px) {
   .play-panels ~ .drift-tray { left: calc(50% + 135px); width: min(640px, calc(100% - 300px)); }
 }
+
+/* Critter icons: the same paper-cut drawings as the board tokens. */
+.critter-icon { display: inline-grid; flex: 0 0 auto; width: 34px; height: 34px; }
+.critter-icon svg { width: 100%; height: 100%; display: block; }
+.critter-key { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.3; }
+.critter-key li { display: flex; align-items: flex-start; gap: 7px; }
+.critter-key .critter-icon { width: 30px; height: 30px; }
+.visitor-entry { display: flex; align-items: flex-start; gap: 8px; }
+.visitor-entry .critter-icon { width: 40px; height: 40px; margin-top: 4px; }
+.play-panels .dawn-tip { font-weight: 700; color: #7a2f26; }
+.play-panels .score-explanation { font-size: 12.5px; }
+.drift-tray [hidden] { display: none !important; }

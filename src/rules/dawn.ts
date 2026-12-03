@@ -12,6 +12,9 @@ export interface DawnScore {
   readonly stars: number;
 }
 
+/** Bonus points when every scheduled visitor settles and still has a heart at dawn. */
+export const FULL_MOON_BONUS = 4;
+
 export function dawnScore(state: GameState): DawnScore {
   if (state.phase !== 'dawn') throw new Error('Cannot score before dawn');
   const scores = allHearts(state.board, state.residents);
@@ -20,7 +23,7 @@ export function dawnScore(state: GameState): DawnScore {
   const ids = new Set(state.residents.map(r => r.id));
   const fullMoon = state.floated === 0 && ids.size === scheduled.length &&
     state.residents.length === scheduled.length && new Set(scheduled.map(v => v.id)).size === scheduled.length &&
-    scheduled.every(v => state.residents.some(r => r.id === v.id && r.kind === v.kind && (scores.get(r.id) ?? 0) > 0)) ? 4 : 0;
+    scheduled.every(v => state.residents.some(r => r.id === v.id && r.kind === v.kind && (scores.get(r.id) ?? 0) > 0)) ? FULL_MOON_BONUS : 0;
   const quilt = largestPatchSize(state.board, 'moss');
   const total = hearts + quilt + fullMoon;
   const stars = state.island.shape.stars.filter(target => total >= target).length;

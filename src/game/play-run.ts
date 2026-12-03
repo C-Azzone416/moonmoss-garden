@@ -1,34 +1,29 @@
 import type { Application, Container } from 'pixi.js';
 import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../content/first-playable';
-import { allHearts, CRITTERS } from '../rules/critters';
-import { dawnScore } from '../rules/dawn';
+import { largestPatchSize } from '../rules/board';
+import { placePod } from '../rules/pods';
 import { newGame, type GameState } from '../rules/game';
-import { preview, type Preview } from '../rules/preview';
+import { preview } from '../rules/preview';
+import { arrivalReason } from './heart-reasons';
 import { createBoardView } from './board-view';
 import { eveningController, ghost, type EveningController } from './evening-controller';
 import { createEveningSession } from './evening-session';
 import { createGameHud } from './game-hud';
-import { createVisitorPanel, plantedMessage } from './visitor-panel';
+import { createVisitorPanel, plantedMessage, type PanelPreview } from './visitor-panel';
 
 /** The hover preview for a legal, unplanted ghost; rules decide everything. */
-function livePreview(state: EveningController): Preview | null {
+function livePreview(state: EveningController): PanelPreview | null {
   const candidate = ghost(state);
   if (!candidate?.legal || !state.selection || state.game.history.length) return null;
-  return preview(state.game, state.selection.slot, candidate.placement);
+  const result = preview(state.game, state.selection.slot, candidate.placement);
+  const moss = { before: largestPatchSize(state.game.board, 'moss'), after: largestPatchSize(placePod(state.game.board, candidate.placement), 'moss') };
+  return { ...result, moss };
 }
 
+/** After Nightfall: who arrived, why they have their hearts, and one change that would have helped. */
 function arrival(before: GameState, after: GameState): string {
-  const visitor = before.island.visitors[before.night - 1];
-  const name = CRITTERS[visitor.kind].nickname;
-  const resident = after.residents.find(c => c.id === visitor.id);
-  if (!resident) return `${name} found nowhere it liked and floated away.`;
-  const hearts = allHearts(after.board, after.residents).get(resident.id) ?? 0;
-  return `${name} settled with ${hearts} ${hearts === 1 ? 'heart' : 'hearts'}.`;
-}
-
-function scoreLine(game: GameState): string {
-  const s = dawnScore(game);
-  return `Critter hearts ${s.hearts} + largest Moss patch ${s.quilt}${s.fullMoon ? ` + Full Moon ${s.fullMoon}` : ''} = ${s.total}. Stars at ${game.island.shape.stars.join(', ')}.`;
+  const { reason, tip } = arrivalReason(before, after);
+  return `${reason}\n${tip}`;
 }
 
 /**
@@ -53,7 +48,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
         // Nightfall moved the rules on: report who arrived, from the authoritative residents.
         if (game.night !== lastGame.night || game.phase !== lastGame.phase) report = arrival(lastGame, game);
         else report = game.history.length ? plantedMessage(game) : undefined;
-        hud.update(game, game.phase === 'dawn' ? scoreLine(game) : undefined);
+        hud.update(game);
       }
       lastGame = game;
       visitors.update(game, livePreview(state), report);

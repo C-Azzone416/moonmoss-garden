@@ -1,13 +1,41 @@
 import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
-import { dawnScore } from '../rules/dawn';
+import { dawnScore, FULL_MOON_BONUS, type DawnScore } from '../rules/dawn';
 import type { GameState } from '../rules/game';
+import { createCritterIcon } from './critter-art';
+import { HEART_RULES, heartsText, keyLine, livesText } from './heart-reasons';
 import './game-hud.css';
 
-const LEGEND: ReadonlyArray<readonly [string, CritterKind]> = [
-  ['R', 'roly-poly'], ['A', 'axolotl'], ['G', 'goat-kid'], ['T', 'tortoise'],
-];
+export const KEY_ORDER: readonly CritterKind[] = ['roly-poly', 'axolotl', 'goat-kid', 'tortoise'];
 
-/** Standalone game status and final score. The caller owns placement in the page. */
+/** How the dawn score is built, before it happens. Every number comes from the rules. */
+export function scoreExplanation(state: GameState): string {
+  return `Dawn score = all hearts + size of your biggest moss patch, +${FULL_MOON_BONUS} Full Moon if all ${state.island.visitors.length} visitors settle and keep a heart. Stars at ${state.island.shape.stars.join(' / ')}.`;
+}
+
+/** The plain Dawn sentence, e.g. "Score 4 = 1 heart + 3 for your biggest moss patch." */
+export function scoreSentence(score: DawnScore): string {
+  return `Score ${score.total} = ${heartsText(score.hearts)} + ${score.quilt} for your biggest moss patch${score.fullMoon ? ` + ${score.fullMoon} Full Moon bonus` : ''}.`;
+}
+
+/** One actionable line toward the next star, using the run's actual score and residents. */
+export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): string {
+  const stars = state.island.shape.stars;
+  if (score.stars >= stars.length) return 'All 3 stars! Restart to try a different garden.';
+  const need = stars[score.stars] - score.total;
+  const lead = `Tip: ${need} more ${need === 1 ? 'point' : 'points'} for the next star.`;
+  if (!score.fullMoon) {
+    const hearts = allHearts(state.board, state.residents);
+    const sad = state.island.visitors.filter(v => !hearts.get(v.id));
+    if (sad.length) {
+      const names = sad.map(v => CRITTERS[v.kind].nickname);
+      const first = sad[0].kind;
+      return `${lead} Give ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} a heart for the +${FULL_MOON_BONUS} Full Moon bonus. ${CRITTERS[first].nickname} ${livesText(first)}; ${HEART_RULES[first].gives}`;
+    }
+  }
+  return `${lead} Plant Moss pods touching one big moss patch: each hex is +1 point, and Pip gets +1 heart per 2 hexes.`;
+}
+
+/** Standalone game status, critter key and final score. The caller owns placement in the page. */
 export function createGameHud(initial: GameState, onRestart: () => void) {
   const element = document.createElement('section');
   element.className = 'game-hud';
@@ -18,19 +46,30 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
   const stars = document.createElement('p');
   const message = document.createElement('p');
   message.setAttribute('aria-live', 'polite');
-  const legend = document.createElement('ul');
-  legend.setAttribute('aria-label', 'Critter legend');
-  for (const [initial, kind] of LEGEND) {
-    const item = document.createElement('li');
-    item.textContent = `${initial} = ${CRITTERS[kind].name} (${CRITTERS[kind].nickname})`;
-    legend.append(item);
-  }
+  const tip = document.createElement('p');
+  tip.className = 'dawn-tip';
   const explanation = document.createElement('p');
+  explanation.className = 'score-explanation';
+  const key = document.createElement('ul');
+  key.className = 'critter-key';
+  key.setAttribute('aria-label', 'Critter key');
+  for (const kind of KEY_ORDER) {
+    const item = document.createElement('li');
+    item.dataset.kind = kind;
+    const text = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = `${CRITTERS[kind].nickname} (${CRITTERS[kind].name})`;
+    const line = document.createElement('span');
+    line.textContent = ` ${keyLine(kind)}`;
+    text.append(name, line);
+    item.append(createCritterIcon(kind), text);
+    key.append(item);
+  }
   const restart = document.createElement('button');
   restart.type = 'button';
   restart.textContent = 'Restart';
   restart.addEventListener('click', onRestart);
-  element.append(heading, hearts, total, stars, message, legend, explanation, restart);
+  element.append(heading, hearts, total, stars, message, tip, explanation, key, restart);
 
   function update(state: GameState, notice?: string) {
     const complete = state.phase === 'dawn';
@@ -43,9 +82,12 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
     hearts.textContent = `Hearts: ${heartTotal}`;
     total.textContent = score ? `Total: ${score.total}` : '';
     stars.textContent = score ? `Stars: ${score.stars} of 3` : '';
-    message.textContent = notice ?? '';
-    explanation.textContent = `At dawn: total hearts + your largest Moss patch = score. Stars at ${state.island.shape.stars.join(' / ')} points.`;
-    total.hidden = stars.hidden = restart.hidden = !complete;
+    message.textContent = notice ?? (score ? scoreSentence(score) : '');
+    tip.textContent = score ? dawnTip(state, score) : '';
+    explanation.textContent = scoreExplanation(state);
+    total.hidden = stars.hidden = restart.hidden = tip.hidden = !complete;
+    // At dawn the score sentence and tip replace the explanation, keeping the column within 720px.
+    explanation.hidden = complete;
   }
   function destroy() {
     restart.removeEventListener('click', onRestart);

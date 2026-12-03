@@ -1,6 +1,8 @@
 import { visibleVisitors, type GameState } from '../rules/game';
-import { CRITTERS, type CritterKind } from '../rules/critters';
+import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { type Preview } from '../rules/preview';
+import { createCritterIcon, critterLabel } from './critter-art';
+import { heartsText } from './heart-reasons';
 
 const wishes: Record<CritterKind, string> = {
   'roly-poly': 'Wishes for a large patch of moss.',
@@ -14,43 +16,53 @@ export function plantedMessage(state: GameState): string {
   return `Pod planted. Press Nightfall to see if ${CRITTERS[state.island.visitors[state.night - 1].kind].nickname} settles.`;
 }
 
+/** A rules preview plus the biggest moss patch before and after, for the score half of dawn. */
+export type PanelPreview = Preview & { readonly moss?: { readonly before: number; readonly after: number } };
+
+const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+const change = (before: number, after: number) => after === before ? `${before} (no change)` : `${before} → ${after} (${signed(after - before)})`;
+
 /** Text-only presentation data, also useful to non-DOM consumers. */
-export function visitorPanelContent(state: GameState, preview?: Preview | null, message?: string) {
+export function visitorPanelContent(state: GameState, preview?: PanelPreview | null, message?: string) {
   const visitors = state.phase === 'dawn' ? [] : visibleVisitors(state).slice(0, 2);
   const entries = visitors.map(visitor => ({
+    critter: visitor.kind,
     name: CRITTERS[visitor.kind].nickname,
     kind: CRITTERS[visitor.kind].name,
-    initial: CRITTERS[visitor.kind].nickname[0],
+    label: critterLabel(visitor.kind),
     wish: wishes[visitor.kind],
   }));
   const details: string[] = [];
-  if (message) details.push(message);
+  if (message) details.push(...message.split('\n'));
   if (preview && entries.length) {
+    // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
+    details.push('If you plant here, after tonight:');
     const v = preview.visitor;
     details.push(v.status === 'settled'
-      ? `${entries[0].name} would settle here with ${v.hearts} ${v.hearts === 1 ? 'heart' : 'hearts'}.`
+      ? `${entries[0].name} would settle here with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
-    details.push(`Total hearts: ${preview.total.before} → ${preview.total.after}.`);
-    for (const change of preview.residents) {
-      const resident = state.residents.find(c => c.id === change.id);
-      const name = resident ? CRITTERS[resident.kind].nickname : change.id;
-      const delta = change.after - change.before;
-      if (delta) details.push(`${name} would ${delta > 0 ? 'gain' : 'lose'} ${Math.abs(delta)} ${Math.abs(delta) === 1 ? 'heart' : 'hearts'} (${change.before} → ${change.after}).`);
+    const now = allHearts(state.board, state.residents);
+    for (const resident of state.residents) {
+      const before = now.get(resident.id)!;
+      const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
+      details.push(`${CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
     }
+    details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
+    if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
   } else if (entries.length && !message) {
     details.push('Place a pod to preview tonight.');
   }
   return { entries, details };
 }
 
-export function createVisitorPanel(initial: GameState, preview?: Preview | null): {
+export function createVisitorPanel(initial: GameState, preview?: PanelPreview | null): {
   element: HTMLElement;
-  update(state: GameState, preview?: Preview | null, message?: string): void;
+  update(state: GameState, preview?: PanelPreview | null, message?: string): void;
   destroy(): void;
 } {
   const element = document.createElement('section');
   element.setAttribute('aria-label', 'Visitors');
-  const update = (state: GameState, nextPreview?: Preview | null, message?: string) => {
+  const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
     const { entries, details } = visitorPanelContent(state, nextPreview, message);
     element.replaceChildren();
     const heading = document.createElement('h2');
@@ -60,11 +72,15 @@ export function createVisitorPanel(initial: GameState, preview?: Preview | null)
       const list = document.createElement('ol');
       entries.forEach((entry, index) => {
         const item = document.createElement('li');
+        item.className = 'visitor-entry';
+        item.dataset.kind = entry.critter;
         const title = document.createElement('h3');
         title.textContent = `${index === 0 ? 'Tonight' : 'Coming up'}: ${entry.name} (${entry.kind})`;
         const wish = document.createElement('p');
         wish.textContent = entry.wish;
-        item.append(title, wish);
+        const text = document.createElement('div');
+        text.append(title, wish);
+        item.append(createCritterIcon(entry.critter), text);
         list.append(item);
       });
       element.append(list);

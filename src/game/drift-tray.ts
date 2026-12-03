@@ -42,18 +42,32 @@ export function trayPresentation(state: EveningController) {
   };
 }
 
+/** Which tray controls exist right now. At dawn Rotate and Skip animations are removed, not just disabled. */
+export function trayControls(state: EveningController, busy = false) {
+  const dawn = state.game.phase === 'dawn';
+  const planted = state.game.history.length > 0;
+  return {
+    rotate: { hidden: dawn, disabled: busy || !state.selection || dawn },
+    rotateHint: { hidden: dawn },
+    skip: { hidden: dawn, disabled: dawn },
+    undo: { hidden: !planted, disabled: busy },
+    nightfall: { hidden: !planted, disabled: busy },
+  };
+}
+
 export function createDriftTray(initial: EveningController, update: (state: EveningController) => void, undo: () => void, nightfall: () => void = () => {}, skip: (enabled: boolean) => void = () => {}) {
   let state = initial;
   const tray = document.createElement('section');
   tray.className = 'drift-tray';
   tray.setAttribute('aria-label', 'Pod tray');
-  tray.innerHTML = '<div class="drift-heading"><div><strong class="drift-title">Evening drift</strong><small>Press R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><button type="button" class="nightfall" hidden>Nightfall</button><button type="button" class="skip-motion" aria-pressed="false">Skip animations: off</button><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
+  tray.innerHTML = '<div class="drift-heading"><div><strong class="drift-title">Evening drift</strong><small class="rotate-hint">Press R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><button type="button" class="nightfall" hidden>Nightfall</button><button type="button" class="skip-motion" aria-pressed="false">Skip animations: off</button><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
   const offers = tray.querySelector<HTMLElement>('.drift-offers')!;
   const status = tray.querySelector<HTMLOutputElement>('.drift-status')!;
   const undoButton = tray.querySelector<HTMLButtonElement>('.undo')!;
   const rotateButton = tray.querySelector<HTMLButtonElement>('.rotate')!;
   const nightfallButton = tray.querySelector<HTMLButtonElement>('.nightfall')!;
   const skipButton = tray.querySelector<HTMLButtonElement>('.skip-motion')!;
+  const rotateHint = tray.querySelector<HTMLElement>('.rotate-hint')!;
   let busy = false, skipping = false, wasLocked = false;
   function render() {
     const model = trayPresentation(state);
@@ -64,12 +78,11 @@ export function createDriftTray(initial: EveningController, update: (state: Even
     tray.dataset.locked = String(model.locked);
     tray.dataset.phase = state.game.phase;
     tray.querySelector('.drift-title')!.textContent = model.dawn ? DAWN_HEADING : 'Evening drift';
-    rotateButton.disabled = busy || model.slot === null || model.dawn;
-    skipButton.disabled = model.dawn;
-    undoButton.disabled = busy;
-    nightfallButton.hidden = !state.game.history.length;
-    nightfallButton.disabled = busy;
-    undoButton.hidden = !state.game.history.length;
+    const controls = trayControls(state, busy);
+    for (const [button, control] of [[rotateButton, controls.rotate], [skipButton, controls.skip], [undoButton, controls.undo], [nightfallButton, controls.nightfall]] as const) {
+      button.hidden = control.hidden; button.disabled = control.disabled;
+    }
+    rotateHint.hidden = controls.rotateHint.hidden;
     nightfallButton.classList.toggle('primary', model.locked);
     const justLocked = model.locked && !wasLocked;
     wasLocked = model.locked;
