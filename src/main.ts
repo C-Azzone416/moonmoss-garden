@@ -5,6 +5,7 @@ import { critterFixture } from './game/critter-fixtures';
 import { createBoardView } from './game/board-view';
 import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from './game/evening-fixture';
 import { ghost } from './game/evening-controller';
+import { createDriftTray } from './game/drift-tray';
 import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
 import { PLACEHOLDER_ISLAND } from './rules/islands';
@@ -30,13 +31,17 @@ async function start() {
     critters.push(...fixed.critters);
   }
   const fixtureName = import.meta.env.DEV ? new URLSearchParams(location.search).get('evening') : null;
-  const evening = fixtureName && EVENING_FIXTURE_STATES.includes(fixtureName as EveningFixtureState)
+  const play = fixtureName === 'play';
+  const evening = play ? eveningFixture('initial', BOARD_HEX_SIZE) : fixtureName && EVENING_FIXTURE_STATES.includes(fixtureName as EveningFixtureState)
     ? eveningFixture(fixtureName as EveningFixtureState, BOARD_HEX_SIZE) : null;
   if (evening) board = evening.game.board;
   const moon = new Graphics().circle(0, 0, 46).fill(PALETTE.moon);
   const island = createBoardView(board, critters);
   app.stage.addChild(moon, island.view);
-  if (evening) {
+  if (play && evening) {
+    island.update(evening);
+    document.getElementById('overlay')!.appendChild(createDriftTray(evening, state => island.update(state)));
+  } else if (evening) {
     island.update(evening);
     const label = document.createElement('output');
     label.className = 'fixture-label';
