@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { cellAt, isOnIsland, type Board } from '../rules/board';
 import type { Critter } from '../rules/critters';
 import { BOARD_HEX_SIZE, critterPresentation } from './critter-presentation';
-import { hexKey, neighbour } from '../rules/hex';
+import { hexKey, neighbour, type Hex } from '../rules/hex';
 import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
@@ -32,6 +32,7 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
     .moveTo(maxX - 35, minY).lineTo(maxX - 35, minY - 160)
     .stroke({ color: PALETTE.ink, alpha: 0.35, width: 1.5 });
   view.addChild(threads);
+  const tiles = new Map<string, Container>();
   for (const h of board.island.hexes) {
     const p = hexCenter(h, SIZE), cell = cellAt(board, h);
     const tile = new Container();
@@ -42,6 +43,7 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
     const mark = terrainMark(cell);
     tile.addChild(shadow, paper, mark);
     view.addChild(tile);
+    tiles.set(hexKey(h), tile);
   }
   for (const critter of critterPresentation(board, critters)) {
     const token = new Container();
@@ -58,7 +60,7 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
   highlight.visible = false;
   view.addChild(highlight);
   return {
-    view, bounds: { minX, maxX, minY, maxY },
+    view, tiles, bounds: { minX, maxX, minY, maxY },
     hover(global: { x: number; y: number } | null) {
       if (!global) { highlight.visible = false; return; }
       const local = view.toLocal(global);
@@ -70,20 +72,37 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
   };
 }
 
+export interface SettleClock {
+  now(): number;
+  request(callback: () => void): number;
+  cancel(id: number): void;
+}
+
+const browserClock: SettleClock = {
+  now: () => performance.now(),
+  request: callback => requestAnimationFrame(callback),
+  cancel: id => cancelAnimationFrame(id),
+};
+
 /** Keep the outer transform stable while replacing board content after a transition. */
 export function createBoardView(board: Board, critters: readonly Critter[] = []) {
   const view = new Container();
+  let currentBoard = board;
+  const cellAtBoard = (key: string) => currentBoard.cells.has(key);
   let content = buildBoardView(board, critters);
   view.addChild(content.view);
   const overlay = new Container();
   view.addChild(overlay);
+  let active: { cancel(): void } | undefined;
   return {
     view, bounds: content.bounds,
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
     update(state: EveningController) {
+      active?.cancel();
       view.removeChild(content.view);
       content.view.destroy({ children: true });
-      content = buildBoardView(state.game.board, critters);
+      currentBoard = state.game.board;
+      content = buildBoardView(currentBoard, critters);
       view.addChildAt(content.view, 0);
       overlay.removeChildren().forEach(child => child.destroy({ children: true }));
       const candidate = ghost(state);
@@ -101,6 +120,40 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
         half.addChild(shape, terrainMark(pod.halves[i]));
         overlay.addChild(half);
       }
+    },
+    /** Animate exactly two occupied board hexes. Call after updating the board. */
+    settle(hexes: readonly [Hex, Hex], options: { clock?: SettleClock; reducedMotion?: boolean; duration?: number } = {}) {
+      const keys = hexes.map(hexKey);
+      const tiles = keys.map(key => content.tiles.get(key));
+      if (keys[0] === keys[1] || tiles.some((tile, i) => !tile || !cellAtBoard(keys[i]))) {
+        throw new Error('Settle requires two distinct occupied board hexes');
+      }
+      active?.cancel();
+      const targets = tiles as [Container, Container];
+      const clock = options.clock ?? browserClock;
+      const duration = options.duration ?? 300;
+      const reduced = options.reducedMotion ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      let stopped = false, request: number | undefined;
+      const finish = () => { for (const tile of targets) { tile.alpha = 1; tile.scale.set(1); } };
+      const handle = { cancel() {
+        if (stopped) return;
+        stopped = true;
+        if (request !== undefined) clock.cancel(request);
+        finish();
+        if (active === handle) active = undefined;
+      }, dispose() { handle.cancel(); } };
+      active = handle;
+      if (reduced || duration <= 0) { handle.cancel(); return handle; }
+      const start = clock.now();
+      const frame = () => {
+        if (stopped) return;
+        const progress = Math.max(0, Math.min(1, (clock.now() - start) / duration));
+        for (const tile of targets) { tile.alpha = 0.5 + progress * 0.5; tile.scale.set(0.85 + progress * 0.15); }
+        if (progress === 1) handle.cancel();
+        else request = clock.request(frame);
+      };
+      frame();
+      return handle;
     },
     snap(state: EveningController, global: { x: number; y: number } | null) {
       return snap(state, global && view.toLocal(global), SIZE);
