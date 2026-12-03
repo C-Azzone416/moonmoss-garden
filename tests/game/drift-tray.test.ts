@@ -37,9 +37,11 @@ describe('drift tray presentation', () => {
   });
 
   it('derives a deduplicated Helps cue from each pod and keeps it in the accessible label', () => {
-    expect(helpsCue([{ terrain: 'moss', chime: false }, { terrain: 'moss', chime: false }])).toBe('Helps Pip');
+    expect(helpsCue([{ terrain: 'moss', chime: false }, { terrain: 'moss', chime: false }])).toBe('Helps Pip, Pebble');
+    expect(helpsCue([{ terrain: 'moss', chime: false }, { terrain: 'moonflower', chime: false }])).toBe('Helps Pip, Pebble');
+    expect(helpsCue([{ terrain: 'stone', chime: false }, { terrain: 'pond', chime: true }])).toBe('Helps Ringo, Nib');
     expect(helpsCue([{ terrain: 'pond', chime: false }, { terrain: 'moonflower', chime: false }])).toBe('Helps Nib, Pebble');
-    expect(helpsCue([{ terrain: 'stone', chime: true }, { terrain: 'moss', chime: false }])).toBe('Helps Ringo, Pip');
+    expect(helpsCue([{ terrain: 'stone', chime: true }, { terrain: 'moss', chime: false }])).toBe('Helps Ringo, Pip, Pebble');
     for (const offer of trayPresentation(eveningFixture('initial', 40)).offers) expect(offer.label).toContain(offer.helps);
   });
 

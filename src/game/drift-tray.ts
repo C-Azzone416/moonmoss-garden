@@ -11,11 +11,11 @@ export const TERRAIN_MARKS: Record<string, string> = {
 };
 
 export const LOCKED_STATUS = 'Pod planted. This night is complete—choose Nightfall to see who settles, or Undo to try again.';
-const HELPS: Record<string, string> = { moss: 'Pip', pond: 'Nib', moonflower: 'Pebble', stone: 'Ringo' };
+const HELPS: Record<string, readonly string[]> = { moss: ['Pip', 'Pebble'], pond: ['Nib'], moonflower: ['Pebble'], stone: ['Ringo'] };
 
 /** Which critters a pod's halves help, by name, without promising a score before placement. */
 export function helpsCue(halves: readonly { terrain: string; chime: boolean }[]): string {
-  const names = new Set(halves.flatMap(half => [HELPS[half.terrain], ...(half.chime ? ['Ringo'] : [])]));
+  const names = new Set(halves.flatMap(half => [...HELPS[half.terrain], ...(half.chime ? ['Ringo'] : [])]));
   return `Helps ${[...names].join(', ')}`;
 }
 
