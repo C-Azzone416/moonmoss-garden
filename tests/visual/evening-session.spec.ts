@@ -20,9 +20,14 @@ test('session maps pointer events, preserves game ownership, and tears down', as
     let redraws = 0, cancels = 0;
     const settled: Array<readonly [{ q: number; r: number }, { q: number; r: number }]> = [];
     const order: string[] = [];
+    let stale: (() => void) | undefined, targets: any[] = [], restoredBeforeRebuild = false;
+    const clock = { now: () => 0, request(callback: () => void) { stale = callback; return 1; }, cancel() {} };
     const countedBoard = { snap: board.snap, settle(hexes: typeof settled[number]) {
       settled.push(hexes); order.push('settle');
-      const handle = board.settle(hexes, { reducedMotion: true });
+      const handle = board.settle(hexes, { clock });
+      targets = board.view.children[0].children.filter((tile: any) => tile.alpha === 0.5);
+      let restored = 0;
+      for (const tile of targets) { const destroy = tile.destroy.bind(tile); tile.destroy = (...args: any[]) => { if (tile.alpha === 1 && tile.scale.x === 1 && tile.scale.y === 1) restored++; restoredBeforeRebuild = restored === 2; destroy(...args); }; }
       return { cancel() { cancels++; order.push('cancel'); handle.cancel(); } };
     }, update(state: typeof initial) { order.push('update'); redraws++; board.update(state); } };
     const session = createEveningSession(initial, canvas, { width: 800, height: 600 }, countedBoard);
@@ -57,13 +62,14 @@ test('session maps pointer events, preserves game ownership, and tears down', as
     const settleCorrect = settled.length === 1 && settled[0][0].q === legal.anchor.q && settled[0][0].r === legal.anchor.r && settled[0][1].q === legal.anchor.q + 1 && settled[0][1].r === legal.anchor.r;
     order.length = 0;
     (session.element.querySelector('.undo') as HTMLButtonElement).click();
-    const cancelledBeforeUpdate = order.join(',') === 'cancel,update' && cancels === 1;
+    stale?.();
+    const cancelledBeforeUpdate = order.join(',') === 'update' && cancels === 0 && restoredBeforeRebuild;
     (session.element.querySelector('.undo') as HTMLButtonElement).click();
     const undone = session.state.game.board === original.board && session.state.game.drift === original.drift && session.state.selection?.slot === 1 && session.state.selection.pod === pod;
     event('pointerdown', x, y, 'touch'); event('pointerup', x, y, 'touch');
     order.length = 0;
     session.destroy(); session.destroy();
-    const destroyCancelled = order.join(',') === 'cancel' && cancels === 2;
+    const destroyCancelled = order.join(',') === 'cancel' && cancels === 1;
     const next = createEveningSession(initial, canvas, { width: 800, height: 600 }, board);
     document.body.append(next.element);
     (next.element.querySelector('[data-slot="1"]') as HTMLButtonElement).click();
