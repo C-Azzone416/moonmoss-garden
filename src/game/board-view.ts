@@ -98,6 +98,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
     view, bounds: content.bounds,
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
     update(state: EveningController) {
+      // Updates own cancellation so settling tiles finish before content is rebuilt.
       active?.cancel();
       view.removeChild(content.view);
       content.view.destroy({ children: true });

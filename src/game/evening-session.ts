@@ -23,7 +23,6 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   });
   function change(next: EveningController, message?: string) {
     if (next === state && !message) return;
-    cancelSettle();
     state = next;
     board.update(state);
     tray.update(state, message);
