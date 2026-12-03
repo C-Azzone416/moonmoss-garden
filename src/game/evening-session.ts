@@ -1,6 +1,9 @@
-import { ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
+import { eveningController, ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
 import { neighbour, type Hex } from '../rules/hex';
 import { createDriftTray } from './drift-tray';
+import { createNightfallDriver, planNightfall, type MotionClock } from './nightfall-motion';
+import { createNightfallOverlay } from './nightfall-overlay';
+import type { Container } from 'pixi.js';
 
 /** Owns the controller and all listeners for one mounted play session. */
 export function createEveningSession(initial: EveningController, canvas: HTMLCanvasElement,
@@ -8,10 +11,29 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     snap(state: EveningController, point: { x: number; y: number } | null): EveningController;
     update(state: EveningController): void;
     settle(hexes: readonly [Hex, Hex]): { cancel(): void };
-  }) {
+    addNightfallOverlay?(view: Container): void;
+  }, options: { clock?: MotionClock<number>; reducedMotion?: () => boolean } = {}) {
   let state = initial;
   let activeSettle: { cancel(): void } | undefined;
-  let destroyed = false;
+  let destroyed = false, animating = false, skipping = false;
+  let overlay: ReturnType<typeof createNightfallOverlay> | undefined;
+  const clock = options.clock ?? { now: () => performance.now(), request: (cb: FrameRequestCallback) => requestAnimationFrame(cb), cancel: (id: number) => cancelAnimationFrame(id) };
+  const driver = createNightfallDriver(clock, frame => {
+    if (destroyed || !animating) return;
+    const message = overlay?.render(frame)?.message;
+    if (frame.progress === 1) {
+      overlay?.destroy(); overlay = undefined; animating = false; placedSlot = null;
+      state = eveningController(frame.plan.finalState);
+      board.update(state); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
+    } else if (message) tray.update(state, message);
+  });
+  function nightfall() {
+    if (destroyed || animating || !state.game.history.length) return;
+    const plan = planNightfall(state.game);
+    cancelSettle(); activePointer = null; animating = true; tray.setBusy(true);
+    overlay = createNightfallOverlay(state.game.residents); board.addNightfallOverlay?.(overlay.view);
+    driver.start(plan, skipping || (options.reducedMotion?.() ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)));
+  }
   function cancelSettle() { activeSettle?.cancel(); activeSettle = undefined; }
   let placedSlot: number | null = null;
   let activePointer: number | null = null;
@@ -20,7 +42,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (restored === state || placedSlot === null) return;
     change(select(restored, placedSlot), 'Placement undone. Choose where to plant.');
     placedSlot = null;
-  });
+  }, nightfall, enabled => { skipping = enabled; if (enabled) driver.skip(); });
   function change(next: EveningController, message?: string) {
     if (next === state && !message) return;
     state = next;
@@ -34,14 +56,14 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
       y: (e.clientY - rect.top) * screen.height / rect.height };
   }
   function accepts(e: PointerEvent) { return activePointer === null ? e.pointerType === 'mouse' : e.pointerId === activePointer; }
-  function move(e: PointerEvent) { if (accepts(e)) change(board.snap(state, point(e))); }
+  function move(e: PointerEvent) { if (!animating && accepts(e)) change(board.snap(state, point(e))); }
   function down(e: PointerEvent) {
-    if (e.button !== 0 || activePointer !== null) return;
+    if (animating || e.button !== 0 || activePointer !== null) return;
     activePointer = e.pointerId;
     move(e);
   }
   function up(e: PointerEvent) {
-    if (activePointer !== e.pointerId) return;
+    if (animating || activePointer !== e.pointerId) return;
     activePointer = null;
     const candidate = ghost(state);
     if (!candidate) return;
@@ -54,7 +76,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
   }
   function clear(e: PointerEvent) {
-    if (!accepts(e)) return;
+    if (animating || !accepts(e)) return;
     activePointer = null; change(board.snap(state, null));
   }
   canvas.addEventListener('pointermove', move);
@@ -66,7 +88,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   return { element: tray.element, get state() { return state; }, destroy() {
     if (destroyed) return;
     destroyed = true;
-    cancelSettle();
+    cancelSettle(); driver.dispose(); overlay?.destroy(); overlay = undefined;
     canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointerleave', clear);
     canvas.removeEventListener('pointercancel', clear); tray.destroy();

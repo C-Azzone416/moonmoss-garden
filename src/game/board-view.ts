@@ -96,6 +96,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
   let active: { cancel(): void } | undefined;
   return {
     view, bounds: content.bounds,
+    addNightfallOverlay(child: Container) { view.addChild(child); },
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
     update(state: EveningController) {
       // Updates own cancellation so settling tiles finish before content is rebuilt.
@@ -103,7 +104,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       view.removeChild(content.view);
       content.view.destroy({ children: true });
       currentBoard = state.game.board;
-      content = buildBoardView(currentBoard, critters);
+      content = buildBoardView(currentBoard, state.game.residents);
       view.addChildAt(content.view, 0);
       overlay.removeChildren().forEach(child => child.destroy({ children: true }));
       const candidate = ghost(state);
