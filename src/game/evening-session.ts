@@ -17,6 +17,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     placedSlot = null;
   });
   function change(next: EveningController, message?: string) {
+    if (next === state && !message) return;
     state = next;
     board.update(state);
     tray.update(state, message);
