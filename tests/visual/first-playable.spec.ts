@@ -2,27 +2,40 @@ import { test, expect, type Page } from '@playwright/test';
 
 const VIEWPORTS = [{ width: 1280, height: 720 }, { width: 2722, height: 1534 }];
 
-/** Sweep the board outward from the island centre with real mouse input until tonight's pod plants. */
-async function plantSelected(page: Page) {
-  const tray = page.locator('.drift-tray');
-  const area = await page.evaluate(() => {
-    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-    return { left: r('.play-panels').right, right: innerWidth, top: r('.first-run-shell').bottom, bottom: r('.drift-tray').top };
-  });
-  const cx = (area.left + area.right) / 2, cy = (area.top + area.bottom) / 2;
-  const step = Math.max(12, (area.bottom - area.top) / 40);
-  const points: Array<[number, number]> = [];
-  for (let y = area.top + step; y < area.bottom; y += step) for (let x = area.left + step; x < area.right; x += step) points.push([x, y]);
-  points.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
-  for (const [x, y] of points) {
-    await page.mouse.move(x, y);
-    const panel = (await page.locator('.visitor-panel').textContent())!;
-    if (!panel.includes('would')) continue;
-    expect(panel).not.toMatch(/\(-?\d+, -?\d+\)/); // no axial coordinates in player copy
-    await page.mouse.down(); await page.mouse.up();
-    if (await tray.getAttribute('data-locked') === 'true') return;
-  }
-  throw new Error('No legal placement found');
+// Certified Level 1 route, also exercised by first-playable-route.test.ts.
+const ROUTE = [
+  { slot: 2, anchor: { q: 0, r: -2 }, direction: 5 },
+  { slot: 0, anchor: { q: 1, r: -2 }, direction: 0 },
+  { slot: 1, anchor: { q: -1, r: -1 }, direction: 4 },
+] as const;
+
+async function plantSelected(page: Page, step: typeof ROUTE[number]) {
+  await page.locator('.pod-card').nth(step.slot).click();
+  for (let i = 0; i < step.direction; i++) await page.keyboard.press('r');
+  const point = await page.evaluate(async anchor => {
+    const contentPath = '/src/content/first-playable.ts', boardPath = '/src/game/board-view.ts';
+    const rulesPath = '/src/rules/game.ts', geometryPath = '/src/game/geometry.ts';
+    const { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } = await import(/* @vite-ignore */ contentPath);
+    const { createBoardView } = await import(/* @vite-ignore */ boardPath);
+    const { newGame } = await import(/* @vite-ignore */ rulesPath);
+    const { hexCenter } = await import(/* @vite-ignore */ geometryPath);
+    const board = createBoardView(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED).board);
+    const b = board.bounds;
+    board.view.destroy({ children: true });
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const left = rect('.play-panels').right + 16, right = innerWidth - 16;
+    const top = rect('.first-run-shell').bottom + 12, bottom = rect('.drift-tray').top - 12;
+    const scale = Math.max(0.2, Math.min((right - left) / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY), 3));
+    const p = hexCenter(anchor, 40);
+    return { x: (left + right) / 2 + (p.x - (b.minX + b.maxX) / 2) * scale,
+      y: (top + bottom) / 2 + (p.y - (b.minY + b.maxY) / 2) * scale };
+  }, step.anchor);
+  await page.mouse.move(point.x, point.y);
+  const visitors = page.locator('.visitor-panel');
+  await expect(visitors).toContainText('would');
+  await expect(visitors).not.toHaveText(/\(-?\d+, -?\d+\)/);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
 }
 
 for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn → Restart at ${viewport.width}x${viewport.height}`, async ({ page, browserName }) => {
@@ -62,15 +75,13 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(page.locator('.drift-status')).toHaveText('Pod 1 selected. Direction 2 of 6.');
     for (let night = 1; night <= 3; night++) {
       await expect(page.locator('.night-counter')).toHaveText(`Night ${night} of 3`);
-      if (night > 1) await page.locator('.pod-card').first().click();
-      await plantSelected(page);
+      await plantSelected(page, ROUTE[night - 1]);
       await expect(visitors).toContainText('Pod planted. Press Nightfall to see if');
       await expect(visitors).not.toContainText('Place a pod to preview');
       // Undo then replant proves Undo is wired into the same run.
       await page.getByRole('button', { name: 'Undo' }).click();
       await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
-      await page.locator('.pod-card').first().click();
-      await plantSelected(page);
+      await plantSelected(page, ROUTE[night - 1]);
       await page.getByRole('button', { name: 'Nightfall' }).click();
       await expect(visitors).toContainText(/settled with \d hearts? because|floated away/);
       await expect(visitors).toContainText(/Would have helped: |No pod on offer that night could|the most hearts a critter can have/);
@@ -89,6 +100,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     return total;
   };
   const first = await play();
+  expect(first).toBe(9);
   await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
   await hud.getByRole('button', { name: 'Restart' }).click();
   await expect(page.locator('.drift-tray')).toHaveCount(1);
