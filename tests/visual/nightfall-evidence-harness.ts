@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 
 /** Sets up the deterministic real-Pixi nightfall gallery in the browser. */
-export async function setupNightfallEvidence(page: Page, fixture: 'settled' | 'float' = 'settled') {
-  await page.evaluate(async fixture => {
+export async function setupNightfallEvidence(page: Page, fixture: 'settled' | 'float' = 'settled', reducedMotion = false) {
+  await page.evaluate(async ({ fixture, reducedMotion }) => {
     const pixiPath = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/pixi__js.js'))!;
     const { Application, Graphics } = await import(/* @vite-ignore */ pixiPath);
     const f = '/src/game/evening-fixture.ts', b = '/src/game/board-view.ts', s = '/src/game/evening-session.ts';
@@ -48,7 +48,7 @@ export async function setupNightfallEvidence(page: Page, fixture: 'settled' | 'f
     let now = 0; const callbacks: Array<(t: number) => void> = [];
     let cancelled = 0;
     const clock = { now: () => now, request: (cb: (t: number) => void) => (callbacks.push(cb), callbacks.length), cancel: () => { cancelled++; } };
-    const session = createEveningSession(initial, app.canvas, app.screen, board, { clock, reducedMotion: () => false });
+    const session = createEveningSession(initial, app.canvas, app.screen, board, { clock, reducedMotion: () => reducedMotion });
     document.querySelector('#overlay')!.appendChild(session.element);
     const serialize = (value: unknown) => JSON.stringify(value, (_key, item) => item instanceof Map ? [...item.entries()] : item);
     const snapshot = () => {
@@ -69,5 +69,5 @@ export async function setupNightfallEvidence(page: Page, fixture: 'settled' | 'f
       stale: () => callbacks.forEach(cb => cb(1000)), render: () => { app.renderer.render(app.stage); const pixels = app.renderer.extract.pixels(app.stage).pixels; let hash = 2166136261, colors = new Set<number>(); for (let i = 0; i < pixels.length; i += 4) { const color = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]; colors.add(color); hash = Math.imul(hash ^ color, 16777619); } return { hash, colors: colors.size }; },
       destroy: () => { session.destroy(); app.destroy(true, { children: true }); },
       destroyActive: () => { const other = createBoardView(initial.game.board, initial.game.residents); const next = createEveningSession(initial, app.canvas, app.screen, other, { clock, reducedMotion: () => false }); document.querySelector('#overlay')!.appendChild(next.element); (next.element.querySelector('.nightfall') as HTMLButtonElement).click(); const queued = callbacks.at(-1)!; next.destroy(); const count = callbacks.length; queued(1000); const ok = next.state.game === initial.game && other.view.children.length === 2 && callbacks.length === count; other.view.destroy({ children: true }); return ok; } };
-  }, fixture);
+  }, { fixture, reducedMotion });
 }
