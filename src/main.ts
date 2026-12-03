@@ -5,7 +5,7 @@ import { critterFixture } from './game/critter-fixtures';
 import { createBoardView } from './game/board-view';
 import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from './game/evening-fixture';
 import { ghost } from './game/evening-controller';
-import { createDriftTray } from './game/drift-tray';
+import { createEveningSession } from './game/evening-session';
 import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
 import { PLACEHOLDER_ISLAND } from './rules/islands';
@@ -39,8 +39,9 @@ async function start() {
   const island = createBoardView(board, critters);
   app.stage.addChild(moon, island.view);
   if (play && evening) {
-    island.update(evening);
-    document.getElementById('overlay')!.appendChild(createDriftTray(evening, state => island.update(state)));
+    const session = createEveningSession(evening, app.canvas, app.screen, island);
+    document.getElementById('overlay')!.appendChild(session.element);
+    window.addEventListener('pagehide', () => session.destroy(), { once: true });
   } else if (evening) {
     island.update(evening);
     const label = document.createElement('output');

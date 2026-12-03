@@ -58,7 +58,7 @@ body {
 .drift-heading small { display: block; font-size: 12px; }
 .drift-tray button { color: var(--ink); font: inherit; cursor: pointer; }
 .drift-tray button:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
-.rotate { min-width: 44px; min-height: 44px; padding: 8px 18px; border: 2px solid var(--ink); border-radius: 10px; background: var(--moon); }
+.rotate, .undo { min-width: 44px; min-height: 44px; padding: 8px 18px; border: 2px solid var(--ink); border-radius: 10px; background: var(--moon); }
 .rotate:disabled { opacity: .5; cursor: default; }
 .drift-offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
 .pod-card { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 78px; border: 2px solid #aaa1a0; border-radius: 12px; background: #fffdf8; }
@@ -76,3 +76,6 @@ body {
   .pod-card { flex-direction: column; gap: 2px; font-size: 13px !important; }
   .pod-pair { margin: 15px 0; }
 }
+
+/* Keep touch gestures on the board available to the placement session. */
+#stage canvas { touch-action: none; }

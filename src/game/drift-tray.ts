@@ -26,14 +26,15 @@ export function trayPresentation(state: EveningController) {
   };
 }
 
-export function createDriftTray(initial: EveningController, update: (state: EveningController) => void) {
+export function createDriftTray(initial: EveningController, update: (state: EveningController) => void, undo: () => void) {
   let state = initial;
   const tray = document.createElement('section');
   tray.className = 'drift-tray';
   tray.setAttribute('aria-label', 'Development drift tray');
-  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · selection and rotation only · R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button></div><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
+  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
   const offers = tray.querySelector<HTMLElement>('.drift-offers')!;
   const status = tray.querySelector<HTMLOutputElement>('.drift-status')!;
+  const undoButton = tray.querySelector<HTMLButtonElement>('.undo')!;
   const rotateButton = tray.querySelector<HTMLButtonElement>('.rotate')!;
   function render() {
     const model = trayPresentation(state);
@@ -42,6 +43,7 @@ export function createDriftTray(initial: EveningController, update: (state: Even
     tray.dataset.offers = JSON.stringify(model.offers.map(offer => offer.id));
     status.textContent = model.status;
     rotateButton.disabled = model.slot === null;
+    undoButton.hidden = !state.game.history.length;
     const focusedSlot = (document.activeElement as HTMLElement | null)?.dataset.slot;
     offers.replaceChildren(...model.offers.map((offer, i) => {
       const button = document.createElement('button');
@@ -63,10 +65,14 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   function change(next: EveningController) { state = next; render(); update(state); }
   function turn() { if (state.selection) change(rotate(state)); }
   rotateButton.addEventListener('click', turn);
-  window.addEventListener('keydown', e => {
+  const keydown = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() === 'r' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); turn(); }
-  });
-  window.addEventListener('contextmenu', e => { if (state.selection) { e.preventDefault(); turn(); } });
+  };
+  const contextmenu = (e: MouseEvent) => { if (state.selection) { e.preventDefault(); turn(); } };
+  window.addEventListener('keydown', keydown);
+  window.addEventListener('contextmenu', contextmenu);
+  undoButton.addEventListener('click', undo);
   render();
-  return tray;
+  return { element: tray, update(next: EveningController, message?: string) { state = next; render(); if (message) status.textContent = message; },
+    destroy() { window.removeEventListener('keydown', keydown); window.removeEventListener('contextmenu', contextmenu); tray.remove(); } };
 }
