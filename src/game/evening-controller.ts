@@ -36,6 +36,8 @@ export function rotate(state: EveningController): EveningController {
 export function snap(state: EveningController, point: { readonly x: number; readonly y: number } | null, size: number): EveningController {
   if (!state.selection || !Number.isFinite(size) || size <= 0 || (point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))) return state;
   const anchor = point ? pixelHex(point.x, point.y, size) : null;
+  const previous = state.selection.anchor;
+  if ((!anchor && !previous) || (anchor && previous && anchor.q === previous.q && anchor.r === previous.r)) return state;
   return controller(state.game, { ...state.selection, anchor });
 }
 
