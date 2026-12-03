@@ -24,3 +24,12 @@ Running log of player feedback. Numbered, newest last.
 - **Observed:** The goal line said critters settle, but nothing said what each critter likes, so pod choices felt arbitrary.
 - **Recommendation:** Show a compact, rules-accurate critter cue in the shell, and a short derived "Helps …" cue on each pod, without implying a score before placement.
 - **Status:** Added on this branch for #50 (shell cue plus per-pod "Helps" text); awaiting re-playtest.
+
+## #4 — 2026-12-03 — no Nightfall button on the running build
+
+- **Quote:** “I don't even see a nightfall button”.
+- **Observed:** The user ran `http://localhost:5175/?evening=play` on local develop `d23359f` and could not find a Nightfall button. Screenshot: `/Users/cazzone/.clubhouse/dispatcher-chat/playtest/moonmoss-no-nightfall-button.png` (user-supplied, not committed).
+- **Cause:** `d23359f` predates PR #51 / `a854d9e`. Its `src/game/drift-tray.ts` `createDriftTray` has no Nightfall button or callback, so the Nightfall advice given earlier was wrong for the running version.
+- **Recommendation:** Update to green `a854d9e`, open `?evening=play`, choose and place one pod, then Nightfall appears.
+- **Limitation:** `a854d9e` still lacks the #50 plain-route onboarding (title, night counter, habitat guide). Once #50 merges, plain `/` becomes the supported route.
+- **Status:** #50 remains the top playtest blocker. It is addressed on the feature branch and awaits final gates and re-playtest.
