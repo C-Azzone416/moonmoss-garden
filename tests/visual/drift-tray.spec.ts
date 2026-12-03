@@ -4,7 +4,7 @@ test('drift controls expose oriented, marked offers and a usable rotate target',
   await page.goto('/?evening=play');
   const cards = page.locator('.pod-card');
   await expect(cards).toHaveCount(3);
-  await expect(page.locator('.pod-half path')).toHaveCount(6);
+  await expect(page.locator('.drift-tray .pod-half path')).toHaveCount(6);
   const rotate = page.getByRole('button', { name: 'Rotate', exact: true });
   const box = await rotate.boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(44);

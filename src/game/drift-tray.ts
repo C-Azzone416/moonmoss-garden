@@ -30,8 +30,8 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   let state = initial;
   const tray = document.createElement('section');
   tray.className = 'drift-tray';
-  tray.setAttribute('aria-label', 'Development drift tray');
-  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><button type="button" class="nightfall" hidden>Nightfall</button><button type="button" class="skip-motion" aria-pressed="false">Skip animations: off</button><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
+  tray.setAttribute('aria-label', 'Pod tray');
+  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Press R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><button type="button" class="nightfall" hidden>Nightfall</button><button type="button" class="skip-motion" aria-pressed="false">Skip animations: off</button><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
   const offers = tray.querySelector<HTMLElement>('.drift-offers')!;
   const status = tray.querySelector<HTMLOutputElement>('.drift-status')!;
   const undoButton = tray.querySelector<HTMLButtonElement>('.undo')!;

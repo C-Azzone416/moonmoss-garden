@@ -1,6 +1,7 @@
 import { eveningController, ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
 import { neighbour, type Hex } from '../rules/hex';
 import { createDriftTray } from './drift-tray';
+import { createFirstRunShell } from './first-run-shell';
 import { createNightfallDriver, planNightfall, type MotionClock } from './nightfall-motion';
 import { createNightfallOverlay } from './nightfall-overlay';
 import type { Container } from 'pixi.js';
@@ -17,6 +18,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   let activeSettle: { cancel(): void } | undefined;
   let destroyed = false, animating = false, skipping = false;
   let overlay: ReturnType<typeof createNightfallOverlay> | undefined;
+  const shell = createFirstRunShell(state);
   const clock = options.clock ?? { now: () => performance.now(), request: (cb: FrameRequestCallback) => requestAnimationFrame(cb), cancel: (id: number) => cancelAnimationFrame(id) };
   const driver = createNightfallDriver(clock, frame => {
     if (destroyed || !animating) return;
@@ -24,7 +26,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (frame.progress === 1) {
       overlay?.destroy(); overlay = undefined; animating = false; placedSlot = null;
       state = eveningController(frame.plan.finalState);
-      board.update(state); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
+      board.update(state); shell.update(state); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
     } else if (message) tray.update(state, message);
   });
   function nightfall() {
@@ -47,6 +49,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (next === state && !message) return;
     state = next;
     board.update(state);
+    shell.update(state);
     tray.update(state, message);
   }
   function point(e: PointerEvent) {
@@ -85,12 +88,12 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   canvas.addEventListener('pointerleave', clear);
   canvas.addEventListener('pointercancel', clear);
   board.update(state);
-  return { element: tray.element, get state() { return state; }, destroy() {
+  return { element: tray.element, shell: shell.element, get state() { return state; }, destroy() {
     if (destroyed) return;
     destroyed = true;
     cancelSettle(); driver.dispose(); overlay?.destroy(); overlay = undefined;
     canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointerleave', clear);
-    canvas.removeEventListener('pointercancel', clear); tray.destroy();
+    canvas.removeEventListener('pointercancel', clear); tray.destroy(); shell.element.remove();
   } };
 }
