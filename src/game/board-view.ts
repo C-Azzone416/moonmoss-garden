@@ -9,6 +9,17 @@ import { PALETTE } from './palette';
 
 const SIZE = BOARD_HEX_SIZE;
 
+function terrainMark(half: ReturnType<typeof cellAt>) {
+  const mark = new Graphics();
+  if (half?.terrain === 'moss') mark.moveTo(-8, 5).lineTo(-4, -5).lineTo(0, 5).lineTo(5, -7).lineTo(8, 5);
+  if (half?.terrain === 'pond') mark.moveTo(-11, -3).quadraticCurveTo(-5, -8, 0, -3).quadraticCurveTo(5, 2, 11, -3).moveTo(-9, 5).quadraticCurveTo(0, 0, 9, 5);
+  if (half?.terrain === 'moonflower') mark.circle(0, 0, 3).circle(-7, 0, 2).circle(7, 0, 2).circle(0, -7, 2).circle(0, 7, 2);
+  if (half?.terrain === 'stone') mark.ellipse(0, 0, 10, 6).moveTo(-4, 0).lineTo(4, 0);
+  mark.stroke({ color: PALETTE.ink, alpha: 0.5, width: 1.5 });
+  if (half?.chime) mark.moveTo(13, -19).lineTo(13, -9).moveTo(9, -13).lineTo(17, -13).stroke({ color: PALETTE.ink, width: 2 });
+  return mark;
+}
+
 /** Board-local coordinates make pointer mapping independent of the scene transform. */
 function buildBoardView(board: Board, critters: readonly Critter[] = []) {
   const view = new Container();
@@ -28,13 +39,7 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
     const shadow = new Graphics().poly(hexCorners(SIZE - 1)).fill({ color: PALETTE.ink, alpha: 0.16 });
     shadow.position.set(3, 5);
     const paper = new Graphics().poly(hexCorners(SIZE - 2)).fill(cell ? PALETTE[cell.terrain] : PALETTE.cream);
-    const mark = new Graphics();
-    if (cell?.terrain === 'moss') mark.moveTo(-8, 5).lineTo(-4, -5).lineTo(0, 5).lineTo(5, -7).lineTo(8, 5);
-    if (cell?.terrain === 'pond') mark.moveTo(-11, -3).quadraticCurveTo(-5, -8, 0, -3).quadraticCurveTo(5, 2, 11, -3).moveTo(-9, 5).quadraticCurveTo(0, 0, 9, 5);
-    if (cell?.terrain === 'moonflower') mark.circle(0, 0, 3).circle(-7, 0, 2).circle(7, 0, 2).circle(0, -7, 2).circle(0, 7, 2);
-    if (cell?.terrain === 'stone') mark.ellipse(0, 0, 10, 6).moveTo(-4, 0).lineTo(4, 0);
-    mark.stroke({ color: PALETTE.ink, alpha: 0.5, width: 1.5 });
-    if (cell?.chime) mark.moveTo(13, -19).lineTo(13, -9).moveTo(9, -13).lineTo(17, -13).stroke({ color: PALETTE.ink, width: 2 });
+    const mark = terrainMark(cell);
     tile.addChild(shadow, paper, mark);
     view.addChild(tile);
   }
@@ -70,7 +75,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
   const view = new Container();
   let content = buildBoardView(board, critters);
   view.addChild(content.view);
-  const overlay = new Graphics();
+  const overlay = new Container();
   view.addChild(overlay);
   return {
     view, bounds: content.bounds,
@@ -80,15 +85,21 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       content.view.destroy({ children: true });
       content = buildBoardView(state.game.board, critters);
       view.addChildAt(content.view, 0);
-      overlay.clear();
+      overlay.removeChildren().forEach(child => child.destroy());
       const candidate = ghost(state);
       if (!candidate) return;
       const { anchor, direction, pod } = candidate.placement;
       for (const [i, h] of [anchor, neighbour(anchor, direction)].entries()) {
         const p = hexCenter(h, SIZE);
         const color = candidate.legal ? PALETTE[pod.halves[i].terrain] : 0x96949c;
-        overlay.poly(hexCorners(SIZE - 2).map((n, j) => n + (j % 2 ? p.y : p.x)))
+        const half = new Container();
+        half.position.set(p.x, p.y);
+        const shape = new Graphics().poly(hexCorners(SIZE - 2))
           .fill({ color, alpha: 0.78 }).stroke({ color: PALETTE.ink, alpha: 0.8, width: 2 });
+        if (!candidate.legal) shape.moveTo(-19, -19).lineTo(19, 19).moveTo(19, -19).lineTo(-19, 19)
+          .stroke({ color: PALETTE.ink, alpha: 0.8, width: 2 });
+        half.addChild(shape, terrainMark(pod.halves[i]));
+        overlay.addChild(half);
       }
     },
     snap(state: EveningController, global: { x: number; y: number } | null) {
