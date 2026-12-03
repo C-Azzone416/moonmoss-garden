@@ -26,28 +26,34 @@ export function trayPresentation(state: EveningController) {
   };
 }
 
-export function createDriftTray(initial: EveningController, update: (state: EveningController) => void, undo: () => void) {
+export function createDriftTray(initial: EveningController, update: (state: EveningController) => void, undo: () => void, nightfall: () => void = () => {}, skip: (enabled: boolean) => void = () => {}) {
   let state = initial;
   const tray = document.createElement('section');
   tray.className = 'drift-tray';
   tray.setAttribute('aria-label', 'Development drift tray');
-  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
+  tray.innerHTML = '<div class="drift-heading"><div><strong>Evening drift</strong><small>Development fixture · R or right-click to rotate</small></div><button type="button" class="rotate">Rotate</button><button type="button" class="undo" hidden>Undo</button></div><button type="button" class="nightfall" hidden>Nightfall</button><button type="button" class="skip-motion" aria-pressed="false">Skip animations: off</button><div class="drift-offers"></div><output class="drift-status" role="status" aria-live="polite"></output>';
   const offers = tray.querySelector<HTMLElement>('.drift-offers')!;
   const status = tray.querySelector<HTMLOutputElement>('.drift-status')!;
   const undoButton = tray.querySelector<HTMLButtonElement>('.undo')!;
   const rotateButton = tray.querySelector<HTMLButtonElement>('.rotate')!;
+  const nightfallButton = tray.querySelector<HTMLButtonElement>('.nightfall')!;
+  const skipButton = tray.querySelector<HTMLButtonElement>('.skip-motion')!;
+  let busy = false, skipping = false;
   function render() {
     const model = trayPresentation(state);
     tray.dataset.selected = model.slot === null ? 'none' : String(model.slot);
     tray.dataset.direction = model.direction === null ? 'none' : String(model.direction);
     tray.dataset.offers = JSON.stringify(model.offers.map(offer => offer.id));
     status.textContent = model.status;
-    rotateButton.disabled = model.slot === null;
+    rotateButton.disabled = busy || model.slot === null;
+    undoButton.disabled = busy;
+    nightfallButton.hidden = !state.game.history.length;
+    nightfallButton.disabled = busy;
     undoButton.hidden = !state.game.history.length;
     const focusedSlot = (document.activeElement as HTMLElement | null)?.dataset.slot;
     offers.replaceChildren(...model.offers.map((offer, i) => {
       const button = document.createElement('button');
-      button.type = 'button'; button.className = 'pod-card';
+      button.type = 'button'; button.className = 'pod-card'; button.disabled = busy;
       button.dataset.slot = String(i); button.dataset.podId = offer.id;
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
@@ -63,7 +69,7 @@ export function createDriftTray(initial: EveningController, update: (state: Even
     if (focusedSlot !== undefined) offers.querySelector<HTMLButtonElement>(`[data-slot="${focusedSlot}"]`)?.focus();
   }
   function change(next: EveningController) { state = next; render(); update(state); }
-  function turn() { if (state.selection) change(rotate(state)); }
+  function turn() { if (!busy && state.selection) change(rotate(state)); }
   rotateButton.addEventListener('click', turn);
   const keydown = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() === 'r' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); turn(); }
@@ -71,8 +77,10 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   const contextmenu = (e: MouseEvent) => { if (state.selection) { e.preventDefault(); turn(); } };
   window.addEventListener('keydown', keydown);
   window.addEventListener('contextmenu', contextmenu);
-  undoButton.addEventListener('click', undo);
+  undoButton.addEventListener('click', () => { if (!busy) undo(); });
+  nightfallButton.addEventListener('click', () => { if (!busy) nightfall(); });
+  skipButton.addEventListener('click', () => { skipping = !skipping; skipButton.setAttribute('aria-pressed', String(skipping)); skipButton.textContent = `Skip animations: ${skipping ? 'on' : 'off'}`; skip(skipping); });
   render();
-  return { element: tray, update(next: EveningController, message?: string) { state = next; render(); if (message) status.textContent = message; },
+  return { element: tray, setBusy(value: boolean) { busy = value; render(); }, update(next: EveningController, message?: string) { state = next; render(); if (message) status.textContent = message; },
     destroy() { window.removeEventListener('keydown', keydown); window.removeEventListener('contextmenu', contextmenu); tray.remove(); } };
 }
