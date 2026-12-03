@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('ghost halves retain terrain, chime and legality drawing cues', async ({ page }) => {
-  await page.goto('/?evening=legal');
+  await page.goto('/?debug=1&evening=legal');
   const result = await page.evaluate(async () => {
     const f = '/src/game/evening-fixture.ts', b = '/src/game/board-view.ts';
     const { eveningFixture } = await import(/* @vite-ignore */ f);
@@ -45,7 +45,7 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
 });
 
 test('ghost redraw and clear destroy old graphics recursively', async ({ page }) => {
-  await page.goto('/?evening=legal');
+  await page.goto('/?debug=1&evening=legal');
   const result = await page.evaluate(async () => {
     const f = '/src/game/evening-fixture.ts', b = '/src/game/board-view.ts';
     const { eveningFixture } = await import(/* @vite-ignore */ f);
@@ -79,7 +79,7 @@ test('ghost redraw and clear destroy old graphics recursively', async ({ page })
 
 test('ghost screenshots', async ({ page }, testInfo) => {
   for (const fixture of ['legal', 'illegal', 'chime', 'edge']) {
-    await page.goto(`/?evening=${fixture}`);
+    await page.goto(`/?debug=1&evening=${fixture}`);
     await expect(page.locator(`[data-fixture="${fixture}"]`)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`${fixture}.png`) });
   }
