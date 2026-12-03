@@ -8,7 +8,7 @@ import { createBoardView } from './board-view';
 import { eveningController, ghost, type EveningController } from './evening-controller';
 import { createEveningSession } from './evening-session';
 import { createGameHud } from './game-hud';
-import { createVisitorPanel } from './visitor-panel';
+import { createVisitorPanel, plantedMessage } from './visitor-panel';
 
 /** The hover preview for a legal, unplanted ghost; rules decide everything. */
 function livePreview(state: EveningController): Preview | null {
@@ -52,7 +52,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       if (game !== lastGame) {
         // Nightfall moved the rules on: report who arrived, from the authoritative residents.
         if (game.night !== lastGame.night || game.phase !== lastGame.phase) report = arrival(lastGame, game);
-        else report = undefined;
+        else report = game.history.length ? plantedMessage(game) : undefined;
         hud.update(game, game.phase === 'dawn' ? scoreLine(game) : undefined);
       }
       lastGame = game;

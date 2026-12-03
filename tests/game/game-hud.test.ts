@@ -32,6 +32,8 @@ describe('game HUD', () => {
     expect(message.textContent).toBe('<hello>');
     hud.update(state);
     expect(message.textContent).toBe('');
+    const explanation = (hud.element as unknown as ElementStub).children[6];
+    expect(explanation.textContent).toBe(`At dawn: total hearts + your largest Moss patch = score. Stars at ${state.island.shape.stars.join(' / ')} points.`);
   });
   it('shows Dawn score and equality at every star threshold, and cleans up restart', () => {
     const base = { ...eveningFixture('initial', 40).game, phase: 'dawn' as const, floated: 1 };

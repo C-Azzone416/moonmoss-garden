@@ -9,6 +9,11 @@ const wishes: Record<CritterKind, string> = {
   tortoise: 'Wishes for a quiet spot away from neighbours and wind chimes.',
 };
 
+/** After planting, the panel points at the next step instead of the preview prompt. */
+export function plantedMessage(state: GameState): string {
+  return `Pod planted. Press Nightfall to see if ${CRITTERS[state.island.visitors[state.night - 1].kind].nickname} settles.`;
+}
+
 /** Text-only presentation data, also useful to non-DOM consumers. */
 export function visitorPanelContent(state: GameState, preview?: Preview | null, message?: string) {
   const visitors = state.phase === 'dawn' ? [] : visibleVisitors(state).slice(0, 2);
@@ -23,7 +28,7 @@ export function visitorPanelContent(state: GameState, preview?: Preview | null, 
   if (preview && entries.length) {
     const v = preview.visitor;
     details.push(v.status === 'settled'
-      ? `${entries[0].name} would settle at (${v.at.q}, ${v.at.r}) with ${v.hearts} hearts.`
+      ? `${entries[0].name} would settle here with ${v.hearts} ${v.hearts === 1 ? 'heart' : 'hearts'}.`
       : `${entries[0].name} would float away with 0 hearts.`);
     details.push(`Total hearts: ${preview.total.before} → ${preview.total.after}.`);
     for (const change of preview.residents) {

@@ -108,7 +108,7 @@ body {
   .night-counter { font-size: 14px; }
 }
 /* Large desktops: enlarge the HTML shell so it keeps pace with the scaled island. */
-@media (min-width: 1800px) { .first-run-shell, .drift-tray { zoom: 1.5; } }
+@media (min-width: 1800px) { .first-run-shell, .drift-tray, .play-panels, .start-screen { zoom: 1.5; } }
 
 /* Tonight's pod is planted: cards are unavailable and Nightfall is the next step. */
 .pod-card:disabled { opacity: .45; cursor: default; }

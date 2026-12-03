@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { visitorPanelContent, createVisitorPanel } from '../../src/game/visitor-panel';
+import { visitorPanelContent, createVisitorPanel, plantedMessage } from '../../src/game/visitor-panel';
 import { type GameState } from '../../src/rules/game';
 import { type CritterKind } from '../../src/rules/critters';
 
@@ -19,10 +19,19 @@ it('presents all kinds and their wishes in arrival order', () => {
   expect(visitorPanelContent(state()).details).toContain('Place a pod to preview tonight.');
 });
 
+it('tells the player what to do after planting', () => {
+  expect(plantedMessage(state(2))).toBe('Pod planted. Press Nightfall to see if Nib settles.');
+  const details = visitorPanelContent(state(2), null, plantedMessage(state(2))).details;
+  expect(details).toEqual(['Pod planted. Press Nightfall to see if Nib settles.']);
+});
+
 it('describes settled and floated previews and resident changes', () => {
   const base = { residents: [{ id: 'resident', before: 3, after: 2 }], total: { before: 3, after: 4 } };
   const settled = visitorPanelContent(state(), { ...base, visitor: { status: 'settled', at: { q: 1, r: -2 }, hearts: 2 } });
-  expect(settled.details.join(' ')).toContain('settle at (1, -2) with 2 hearts');
+  expect(settled.details.join(' ')).toContain('Pip would settle here with 2 hearts.');
+  expect(settled.details.join(' ')).not.toMatch(/\(1, -2\)/);
+  const one = visitorPanelContent(state(), { ...base, visitor: { status: 'settled', at: { q: 1, r: -2 }, hearts: 1 } });
+  expect(one.details.join(' ')).toContain('Pip would settle here with 1 heart.');
   expect(settled.details.join(' ')).toContain('Pebble would lose 1 heart');
   expect(settled.details.join(' ')).toContain('3 → 4');
   expect(visitorPanelContent(state(), { ...base, visitor: { status: 'floated', hearts: 0 } }).details[0]).toContain('float away');

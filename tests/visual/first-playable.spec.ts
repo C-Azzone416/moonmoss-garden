@@ -2,13 +2,23 @@ import { test, expect, type Page } from '@playwright/test';
 
 const VIEWPORTS = [{ width: 1280, height: 720 }, { width: 2722, height: 1534 }];
 
-/** Sweep the board with real mouse input until tonight's pod plants (the tray locks). */
+/** Sweep the board outward from the island centre with real mouse input until tonight's pod plants. */
 async function plantSelected(page: Page) {
   const tray = page.locator('.drift-tray');
-  const canvas = (await page.locator('canvas').boundingBox())!;
-  for (let y = 0.15; y < 0.85; y += 0.03) for (let x = 0.25; x < 0.9; x += 0.03) {
-    await page.mouse.move(canvas.x + canvas.width * x, canvas.y + canvas.height * y);
-    if (!(await page.locator('.visitor-panel').textContent())!.includes('would')) continue;
+  const area = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    return { left: r('.play-panels').right, right: innerWidth, top: r('.first-run-shell').bottom, bottom: r('.drift-tray').top };
+  });
+  const cx = (area.left + area.right) / 2, cy = (area.top + area.bottom) / 2;
+  const step = Math.max(12, (area.bottom - area.top) / 40);
+  const points: Array<[number, number]> = [];
+  for (let y = area.top + step; y < area.bottom; y += step) for (let x = area.left + step; x < area.right; x += step) points.push([x, y]);
+  points.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
+  for (const [x, y] of points) {
+    await page.mouse.move(x, y);
+    const panel = (await page.locator('.visitor-panel').textContent())!;
+    if (!panel.includes('would')) continue;
+    expect(panel).not.toMatch(/\(-?\d+, -?\d+\)/); // no axial coordinates in player copy
     await page.mouse.down(); await page.mouse.up();
     if (await tray.getAttribute('data-locked') === 'true') return;
   }
@@ -36,7 +46,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(page.locator('.night-counter')).toHaveCount(1);
     await expect(hud).toContainText('Hearts: 0');
     await expect(hud).toContainText('R = Roly-poly (Pip)');
-    await expect(hud).toContainText('Hearts show habitat happiness');
+    await expect(hud).toContainText('At dawn: total hearts + your largest Moss patch = score. Stars at 2 / 4 / 6 points.');
     await expect(hud.getByRole('button', { name: 'Restart' })).toBeHidden();
     await expect(visitors).toContainText('Tonight: Pip (Roly-poly)');
     // One R press rotates exactly once: no duplicated window listeners.
@@ -47,6 +57,8 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
       await expect(page.locator('.night-counter')).toHaveText(`Night ${night} of 3`);
       if (night > 1) await page.locator('.pod-card').first().click();
       await plantSelected(page);
+      await expect(visitors).toContainText('Pod planted. Press Nightfall to see if');
+      await expect(visitors).not.toContainText('Place a pod to preview');
       // Undo then replant proves Undo is wired into the same run.
       await page.getByRole('button', { name: 'Undo' }).click();
       await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');

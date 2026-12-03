@@ -26,7 +26,6 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
     legend.append(item);
   }
   const explanation = document.createElement('p');
-  explanation.textContent = 'Hearts show habitat happiness and contribute to your score.';
   const restart = document.createElement('button');
   restart.type = 'button';
   restart.textContent = 'Restart';
@@ -45,6 +44,7 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
     total.textContent = score ? `Total: ${score.total}` : '';
     stars.textContent = score ? `Stars: ${score.stars} of 3` : '';
     message.textContent = notice ?? '';
+    explanation.textContent = `At dawn: total hearts + your largest Moss patch = score. Stars at ${state.island.shape.stars.join(' / ')} points.`;
     total.hidden = stars.hidden = restart.hidden = !complete;
   }
   function destroy() {
