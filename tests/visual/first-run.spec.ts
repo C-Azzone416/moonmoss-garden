@@ -62,3 +62,55 @@ for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at 
   const shot = await page.screenshot({ clip: { x: 0, y: Math.ceil(r.shell.bottom), width: r.w, height: Math.floor(r.tray.top - r.shell.bottom) } });
   expect(shot.length).toBeGreaterThan(2000);
 });
+
+// One pod per night is intentional; after planting, the cards must be visibly unavailable, not silently inert.
+test('multi-night play: cards lock after planting, unlock on Undo and Nightfall', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('.pod-card');
+  const tray = page.locator('.drift-tray');
+  const plantPod = async (slot: number, pointerType: 'mouse' | 'touch') => {
+    await cards.nth(slot).click();
+    const done = await page.evaluate(async (type) => {
+      const canvas = document.querySelector('canvas')!, rect = canvas.getBoundingClientRect();
+      const tray = document.querySelector('.drift-tray') as HTMLElement;
+      for (let y = 0.2; y < 0.8; y += 0.05) for (let x = 0.2; x < 0.8; x += 0.05) {
+        const init = { clientX: rect.left + rect.width * x, clientY: rect.top + rect.height * y, pointerId: 9, pointerType: type, button: 0, bubbles: true };
+        canvas.dispatchEvent(new PointerEvent('pointermove', init));
+        canvas.dispatchEvent(new PointerEvent('pointerdown', init));
+        canvas.dispatchEvent(new PointerEvent('pointerup', init));
+        if (tray.dataset.locked === 'true') return true;
+      }
+      return false;
+    }, pointerType);
+    expect(done).toBe(true);
+  };
+  const expectLocked = async () => {
+    for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toBeDisabled();
+    await expect(page.locator('.drift-status')).toHaveText('Pod planted. This night is complete—choose Nightfall to see who settles, or Undo to try again.');
+    await expect(page.getByRole('button', { name: 'Nightfall' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Nightfall' })).toHaveClass(/primary/);
+  };
+  const expectOpen = async () => { for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toBeEnabled(); await expect(tray).toHaveAttribute('data-locked', 'false'); };
+  await expectOpen();
+  for (const c of await cards.all()) await expect(c).toContainText(/Helps /);
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  const plan: Array<['mouse' | 'touch', number]> = [['mouse', 0], ['touch', 1], ['mouse', 2]];
+  for (const [night, [type, slot]] of plan.entries()) {
+    await expect(page.locator('.night-counter')).toHaveText(`Night ${night + 1} of 3`);
+    await plantPod(slot, type);
+    await expectLocked();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expectOpen();
+    await plantPod(slot, type);
+    await expectLocked();
+    await page.getByRole('button', { name: 'Nightfall' }).click();
+    if (night < 2) { await expect(page.locator('.night-counter')).toHaveText(`Night ${night + 2} of 3`); await expectOpen(); await expect(page.locator('.hint')).toHaveText('Choose a pod below for tonight.'); }
+  }
+  await expect(page.locator('.night-counter')).toContainText('Dawn');
+});
+
+test('plain URL shows the critter cue', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.critter-cue')).toContainText('Pip likes big connected Moss');
+  await expect(page.locator('.critter-cue')).toContainText('Ringo lives anywhere and likes nearby chimes');
+});

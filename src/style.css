@@ -109,3 +109,16 @@ body {
 }
 /* Large desktops: enlarge the HTML shell so it keeps pace with the scaled island. */
 @media (min-width: 1800px) { .first-run-shell, .drift-tray { zoom: 1.5; } }
+
+/* Tonight's pod is planted: cards are unavailable and Nightfall is the next step. */
+.pod-card:disabled { opacity: .45; cursor: default; }
+.pod-name { display: flex; flex-direction: column; align-items: flex-start; }
+.pod-name small { font-size: 12px; }
+.drift-tray .nightfall.primary { background: var(--ink); color: var(--cream); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 22px; font-weight: 700; }
+.first-run-shell .critter-cue { font-size: 13px; }
+@media (max-width: 650px) {
+  .pod-name { align-items: center; text-align: center; }
+  .pod-name small { font-size: 11px; }
+  .first-run-shell .critter-cue { font-size: 11px; line-height: 1.25; }
+  .drift-tray .nightfall.primary { color: var(--cream); }
+}

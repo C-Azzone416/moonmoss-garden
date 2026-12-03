@@ -10,19 +10,30 @@ export const TERRAIN_MARKS: Record<string, string> = {
   stone: 'M6 18 Q6 12 16 12 Q26 12 26 18 Q26 24 16 24 Q6 24 6 18 M12 18 H20',
 };
 
+export const LOCKED_STATUS = 'Pod planted. This night is complete—choose Nightfall to see who settles, or Undo to try again.';
+const HELPS: Record<string, string> = { moss: 'Pip', pond: 'Nib', moonflower: 'Pebble', stone: 'Ringo' };
+
+/** Which critters a pod's halves help, by name, without promising a score before placement. */
+export function helpsCue(halves: readonly { terrain: string; chime: boolean }[]): string {
+  const names = new Set(halves.flatMap(half => [HELPS[half.terrain], ...(half.chime ? ['Ringo'] : [])]));
+  return `Helps ${[...names].join(', ')}`;
+}
+
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
   const slot = state.selection?.slot ?? null;
   const direction = state.selection?.direction ?? null;
+  const locked = state.game.history.length > 0;
   return {
-    slot, direction,
+    slot, direction, locked,
     offers: state.game.drift.pods.map((pod, i) => ({
       id: pod.id, selected: slot === i,
       halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
       angle: slot === i && direction ? -direction * 60 : 0,
-      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}`,
+      helps: helpsCue(pod.halves),
+      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}. ${helpsCue(pod.halves)}.${locked ? ' Unavailable: tonight\'s pod is planted.' : ''}`,
     })),
-    status: slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
+    status: locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
 }
 
@@ -38,22 +49,26 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   const rotateButton = tray.querySelector<HTMLButtonElement>('.rotate')!;
   const nightfallButton = tray.querySelector<HTMLButtonElement>('.nightfall')!;
   const skipButton = tray.querySelector<HTMLButtonElement>('.skip-motion')!;
-  let busy = false, skipping = false;
+  let busy = false, skipping = false, wasLocked = false;
   function render() {
     const model = trayPresentation(state);
     tray.dataset.selected = model.slot === null ? 'none' : String(model.slot);
     tray.dataset.direction = model.direction === null ? 'none' : String(model.direction);
     tray.dataset.offers = JSON.stringify(model.offers.map(offer => offer.id));
     status.textContent = model.status;
+    tray.dataset.locked = String(model.locked);
     rotateButton.disabled = busy || model.slot === null;
     undoButton.disabled = busy;
     nightfallButton.hidden = !state.game.history.length;
     nightfallButton.disabled = busy;
     undoButton.hidden = !state.game.history.length;
+    nightfallButton.classList.toggle('primary', model.locked);
+    const justLocked = model.locked && !wasLocked;
+    wasLocked = model.locked;
     const focusedSlot = (document.activeElement as HTMLElement | null)?.dataset.slot;
     offers.replaceChildren(...model.offers.map((offer, i) => {
       const button = document.createElement('button');
-      button.type = 'button'; button.className = 'pod-card'; button.disabled = busy;
+      button.type = 'button'; button.className = 'pod-card'; button.disabled = busy || model.locked;
       button.dataset.slot = String(i); button.dataset.podId = offer.id;
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
@@ -62,11 +77,12 @@ export function createDriftTray(initial: EveningController, update: (state: Even
         const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
         tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/><text x="23" y="10">${half.chime ? CHIME_MARK : ''}</text></svg>`; pair.appendChild(tile);
       }
-      const name = document.createElement('span'); name.textContent = `Pod ${i + 1}`;
+      const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.helps;
       button.append(pair, name); button.addEventListener('click', () => change(select(state, i)));
       return button;
     }));
-    if (focusedSlot !== undefined) offers.querySelector<HTMLButtonElement>(`[data-slot="${focusedSlot}"]`)?.focus();
+    if (justLocked && !busy) nightfallButton.focus();
+    else if (focusedSlot !== undefined && !model.locked) offers.querySelector<HTMLButtonElement>(`[data-slot="${focusedSlot}"]`)?.focus();
   }
   function change(next: EveningController) { state = next; render(); update(state); }
   function turn() { if (!busy && state.selection) change(rotate(state)); }

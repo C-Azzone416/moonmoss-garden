@@ -74,7 +74,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     const next = place(state);
     if (next === state) { tray.update(state, 'Cannot plant here. Choose an open place on the island.'); return; }
     placedSlot = slot;
-    change(next, 'Pod planted. Undo is available.');
+    change(next);
     const { anchor, direction } = candidate.placement;
     activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
   }

@@ -16,5 +16,15 @@ test('first-run evidence screenshots', async ({ page, browserName }) => {
     await page.locator('.pod-card').first().waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${dir}/after-${browserName}-${v.width}x${v.height}.png` });
+    if (v.width === 1280) continue;
+    await page.locator('.pod-card').first().click();
+    const box = (await page.locator('canvas').boundingBox())!;
+    for (let y = 0.2; y < 0.8; y += 0.05) for (let x = 0.2; x < 0.8; x += 0.05) {
+      if (await page.locator('.drift-tray').getAttribute('data-locked') === 'true') continue;
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+      await page.mouse.down(); await page.mouse.up();
+    }
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${dir}/planted-${browserName}-${v.width}x${v.height}.png` });
   }
 });
