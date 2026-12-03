@@ -14,7 +14,7 @@ const island: GardenIsland = {
       { terrain: (['pond', 'moonflower', 'moss'] as const)[i % 3], chime: false }],
   })),
 };
-export const EVENING_FIXTURE_STATES = ['initial', 'selected', 'legal', 'illegal', 'placed', 'undone'] as const;
+export const EVENING_FIXTURE_STATES = ['initial', 'selected', 'legal', 'illegal', 'chime', 'edge', 'placed', 'undone'] as const;
 export type EveningFixtureState = typeof EVENING_FIXTURE_STATES[number];
 
 export function eveningFixture(name: EveningFixtureState, size: number): EveningController {
@@ -22,9 +22,11 @@ export function eveningFixture(name: EveningFixtureState, size: number): Evening
   if (name === 'initial') return initial;
   const selected = select(initial, 0);
   if (name === 'selected') return selected;
+  if (name === 'edge') return snap(selected, hexCenter({ q: 3, r: 0 }, size), size);
   if (name === 'illegal') return snap(selected, hexCenter({ q: 0, r: 0 }, size), size);
   const placement = legalPlacements(initial.game.board, selected.selection!.pod).find(p => p.direction === 0)!;
   const legal = snap(selected, hexCenter(placement.anchor, size), size);
+  if (name === 'chime') return { ...legal, selection: { ...legal.selection!, pod: { id: 'chime-evidence', halves: [{ terrain: 'stone', chime: true }, { terrain: 'pond', chime: false }] } } };
   if (name === 'legal') return legal;
   const placed = place(legal);
   return name === 'undone' ? undoPlacement(placed) : placed;
