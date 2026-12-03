@@ -40,7 +40,7 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
     let targets: any[] = [];
     const wrapped = { snap: board.snap, update: board.update, settle(hexes: any) {
       settled = hexes.map(hexKey);
-      const tiles = board.view.children[0].children.slice(1, 1 + initial.game.board.island.hexes.length);
+      const tiles = board.view.children[0].children.slice(0, initial.game.board.island.hexes.length);
       targets = hexes.map((h: any) => tiles[initial.game.board.island.hexes.findIndex((v: any) => v.q === h.q && v.r === h.r)]);
       return board.settle(hexes, { clock, duration: 100, reducedMotion: reduced });
     } };
@@ -53,7 +53,7 @@ test('settle evidence through a real session', async ({ page }, testInfo) => {
       for (const type of ['pointerdown', 'pointerup']) app.canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0 }));
     };
     const snapshot = () => {
-      const tiles = board.view.children[0].children.slice(1, 1 + initial.game.board.island.hexes.length);
+      const tiles = board.view.children[0].children.slice(0, initial.game.board.island.hexes.length);
       const tileViews = [placement.anchor, neighbour(placement.anchor, 0)].map((h: any) => tiles[initial.game.board.island.hexes.findIndex((v: any) => v.q === h.q && v.r === h.r)]);
       const boardRect = [board.view.x + b.minX * board.view.scale.x, board.view.y + b.minY * board.view.scale.y, board.view.x + b.maxX * board.view.scale.x, board.view.y + b.maxY * board.view.scale.y];
       const tileRects = tileViews.map((t: any) => { const r = t.getBounds(); return [r.minX, r.minY, r.maxX, r.maxY]; });

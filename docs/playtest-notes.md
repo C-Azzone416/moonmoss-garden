@@ -33,3 +33,11 @@ Running log of player feedback. Numbered, newest last.
 - **Recommendation:** Update to green `a854d9e`, open `?evening=play`, choose and place one pod, then Nightfall appears.
 - **Limitation:** `a854d9e` still lacks the #50 plain-route onboarding (title, night counter, habitat guide). Once #50 merges, plain `/` becomes the supported route.
 - **Status:** #50 remains the top playtest blocker. It is addressed on the feature branch and awaits final gates and re-playtest.
+
+## #5 — 2026-12-03 — floating island and placement clarity
+
+- **Quote:** “Moonmoss is looking better.” — Caroline
+- **Observed:** The thin stray lines make the island look suspended; remove them so it floats.
+- **Ideas:** Show valid placement anchors after choosing a pod; add a sky ferry.
+- **Decision:** Try subtle dashed anchor guides for the selected pod and its rotation. Defer the charming sky ferry: new vehicle art, staging, and motion risk this quick no-extension pass.
+- **Status:** Anchor guide experiment implemented; awaiting playtest. Sky ferry deferred.

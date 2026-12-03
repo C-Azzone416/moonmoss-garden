@@ -7,6 +7,7 @@ import { hexKey, neighbour, type Hex } from '../rules/hex';
 import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
+import { legalPlacements } from '../rules/pods';
 
 const SIZE = BOARD_HEX_SIZE;
 
@@ -29,10 +30,6 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
   const maxX = Math.max(...centers.map(p => p.x)) + SIZE;
   const minY = Math.min(...centers.map(p => p.y)) - SIZE;
   const maxY = Math.max(...centers.map(p => p.y)) + SIZE;
-  const threads = new Graphics().moveTo(minX + 35, minY).lineTo(minX + 35, minY - 160)
-    .moveTo(maxX - 35, minY).lineTo(maxX - 35, minY - 160)
-    .stroke({ color: PALETTE.ink, alpha: 0.35, width: 1.5 });
-  view.addChild(threads);
   const tiles = new Map<string, Container>();
   for (const h of board.island.hexes) {
     const p = hexCenter(h, SIZE), cell = cellAt(board, h);
@@ -102,6 +99,25 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       content = buildBoardView(currentBoard, state.game.residents);
       view.addChildAt(content.view, 0);
       overlay.removeChildren().forEach(child => child.destroy({ children: true }));
+      if (state.game.phase === 'evening' && state.selection && !state.game.history.length) {
+        const guides = new Graphics({ label: 'anchor-guides' });
+        for (const placement of legalPlacements(currentBoard, state.selection.pod)) {
+          if (placement.direction !== state.selection.direction) continue;
+          const center = hexCenter(placement.anchor, SIZE);
+          const corners = hexCorners(SIZE - 5);
+          for (let i = 0; i < corners.length; i += 2) {
+            const next = (i + 2) % corners.length;
+            const x1 = center.x + corners[i], y1 = center.y + corners[i + 1];
+            const x2 = center.x + corners[next], y2 = center.y + corners[next + 1];
+            for (let t = 0; t < 1; t += 0.25) {
+              guides.moveTo(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+                .lineTo(x1 + (x2 - x1) * (t + 0.13), y1 + (y2 - y1) * (t + 0.13));
+            }
+          }
+        }
+        guides.stroke({ color: PALETTE.ink, alpha: 0.42, width: 1.5 });
+        content.view.addChildAt(guides, currentBoard.island.hexes.length);
+      }
       const candidate = ghost(state);
       if (!candidate) return;
       const { anchor, direction, pod } = candidate.placement;

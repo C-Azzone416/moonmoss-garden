@@ -10,7 +10,7 @@ function setup() {
   const keys = [...state.game.board.cells.keys()].filter(k => !before.game.board.cells.has(k));
   const hexes = keys.map(parseHexKey) as [ReturnType<typeof parseHexKey>, ReturnType<typeof parseHexKey>];
   const board = createBoardView(state.game.board);
-  const tiles = board.view.children[0].children.slice(1, 1 + state.game.board.island.hexes.length);
+  const tiles = board.view.children[0].children.slice(0, state.game.board.island.hexes.length);
   const targets = hexes.map(h => tiles[state.game.board.island.hexes.findIndex(x => x.q === h.q && x.r === h.r)]);
   let time = 0, callback = () => {};
   const clock: SettleClock = { now: () => time, request: cb => { callback = cb; return 1; }, cancel: () => {} };
