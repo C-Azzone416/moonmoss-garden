@@ -192,3 +192,10 @@ body {
 .drift-tray [hidden] { display: none !important; }
 
 #stage canvas:focus-visible { outline: 3px solid #3c6092; outline-offset: -4px; }
+
+/* Island choices and the authored plan stay inside the existing desktop slots. */
+.start-screen small { display: block; margin: 12px 0; }
+.start-screen button { display: block; margin: 10px auto 0; }
+.quiet-hollow .plan-clue { margin-bottom: 8px; }
+.quiet-hollow .visitor-panel { flex-shrink: 0; }
+@media (max-height: 800px) { .quiet-hollow .help-reference { max-height: 120px; } }

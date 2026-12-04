@@ -23,8 +23,8 @@ const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const change = (before: number, after: number) => after === before ? `${before} (no change)` : `${before} → ${after} (${signed(after - before)})`;
 
 /** Text-only presentation data, also useful to non-DOM consumers. */
-export function visitorPanelContent(state: GameState, preview?: PanelPreview | null, message?: string) {
-  const visitors = state.phase === 'dawn' ? [] : visibleVisitors(state).slice(0, 2);
+export function visitorPanelContent(state: GameState, preview?: PanelPreview | null, message?: string, showLineup = false) {
+  const visitors = state.phase === 'dawn' ? [] : visibleVisitors(state).slice(0, showLineup ? 3 : 2);
   const entries = visitors.map(visitor => ({
     critter: visitor.kind,
     name: CRITTERS[visitor.kind].nickname,
@@ -55,7 +55,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   return { entries, details };
 }
 
-export function createVisitorPanel(initial: GameState, preview?: PanelPreview | null): {
+export function createVisitorPanel(initial: GameState, preview?: PanelPreview | null, planClue?: string): {
   element: HTMLElement;
   update(state: GameState, preview?: PanelPreview | null, message?: string): void;
   destroy(): void;
@@ -63,11 +63,17 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
   const element = document.createElement('section');
   element.setAttribute('aria-label', 'Visitors');
   const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
-    const { entries, details } = visitorPanelContent(state, nextPreview, message);
+    const { entries, details } = visitorPanelContent(state, nextPreview, message, !!planClue);
     element.replaceChildren();
     const heading = document.createElement('h2');
     heading.textContent = 'Visitors';
     element.append(heading);
+    if (planClue && state.phase !== 'dawn') {
+      const clue = document.createElement('p');
+      clue.className = 'plan-clue';
+      clue.textContent = planClue;
+      element.append(clue);
+    }
     if (entries.length) {
       const list = document.createElement('ol');
       entries.forEach((entry, index) => {
@@ -75,7 +81,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         item.className = 'visitor-entry';
         item.dataset.kind = entry.critter;
         const title = document.createElement('h3');
-        title.textContent = `${index === 0 ? 'Tonight' : 'Coming up'}: ${entry.name} (${entry.kind})`;
+        title.textContent = `${index === 0 ? 'Tonight' : 'Coming up'}${planClue ? ` · Night ${state.night + index}` : ''}: ${entry.name} (${entry.kind})`;
         const wish = document.createElement('p');
         wish.textContent = entry.wish;
         const text = document.createElement('div');

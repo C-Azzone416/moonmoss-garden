@@ -75,7 +75,7 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
 }
 
-for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn → Restart at ${viewport.width}x${viewport.height}`, async ({ page, browserName }) => {
+for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn → Replay at ${viewport.width}x${viewport.height}`, async ({ page, browserName }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -107,7 +107,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(key).toContainText('Pip (Roly-poly) Lives on Moss. +1 heart per 2 hexes in its moss patch, up to 3.');
     await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
     await expect(hud).toContainText('Dawn score = all hearts + size of your biggest moss patch, +4 Full Moon if all 3 visitors settle and keep a heart. Stars at 2 / 4 / 6.');
-    await expect(hud.getByRole('button', { name: 'Restart' })).toBeHidden();
+    await expect(hud.getByRole('button', { name: 'Replay' })).toBeHidden();
     await expect(visitors).toContainText('Tonight: Pip (Roly-poly)');
     await expect(visitors.getByRole('img', { name: 'Pip the roly-poly' })).toBeVisible();
     await expect(visitors.getByRole('img', { name: 'Nib the axolotl' })).toBeVisible();
@@ -144,16 +144,31 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(hud).toContainText('+ 4 Full Moon bonus');
     return total;
   };
+  const offers = await page.locator('.drift-tray').getAttribute('data-offers');
   const first = await play();
   expect(first).toBe(9);
   if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
-  await hud.getByRole('button', { name: 'Restart' }).click();
+  await hud.getByRole('button', { name: 'Replay' }).click();
   await expect(page.locator('.drift-tray')).toHaveCount(1);
   await expect(page.locator('.game-hud')).toHaveCount(1);
   await expect(page.locator('.visitor-panel')).toHaveCount(1);
   await expect(page.locator('.first-run-shell')).toHaveCount(1);
-  // The replay is deterministic: same input, same score.
-  expect(await play()).toBe(first);
+  await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
+  await expect(hud).toContainText('Hearts: 0');
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', offers!);
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-selected', 'none');
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
+  if (viewport.width === 1280) {
+    // The replay is deterministic: same input, same score.
+    expect(await play()).toBe(first);
+  } else {
+    await page.locator('.pod-card').first().click();
+    await page.keyboard.press('r');
+    await expect(page.locator('.drift-status')).toHaveText('Pod 1 selected. Direction 2 of 6.');
+    await plantSelected(page, ROUTE[0]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
+  }
   expect(errors).toEqual([]);
 });
 

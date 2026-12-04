@@ -88,7 +88,7 @@ describe('game HUD', () => {
       const targets = [0, 1, 2].map(i => points + (i < count ? 0 : 1)) as [number, number, number];
       hud.update({ ...base, island: { ...base.island, shape: { ...base.island.shape, stars: targets } } });
       expect(stars.textContent).toBe(`Stars: ${count} of 3`);
-      expect(tip.textContent).toEqual(count === 3 ? 'All 3 stars! Restart to try a different garden.' : expect.stringMatching(/^Tip: 1 more point for the next star\. /));
+      expect(tip.textContent).toEqual(count === 3 ? 'All 3 stars! Replay to try a new layout.' : expect.stringMatching(/^Tip: 1 more point for the next star\. /));
     }
     expect(heading.textContent).toContain('game complete');
     expect(hearts.textContent).toBe(`Hearts: ${dawnScore(base).hearts}`);

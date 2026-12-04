@@ -2,6 +2,8 @@ import type { Application, Container } from 'pixi.js';
 import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../content/first-playable';
 import { largestPatchSize } from '../rules/board';
 import { placePod } from '../rules/pods';
+import type { GardenIsland } from '../rules';
+import { QUIET_HOLLOW_CLUE, QUIET_HOLLOW_SEED } from '../content/quiet-hollow';
 import { newGame, type GameState } from '../rules/game';
 import { preview } from '../rules/preview';
 import { arrivalReason } from './heart-reasons';
@@ -27,22 +29,25 @@ function arrival(before: GameState, after: GameState): string {
 }
 
 /**
- * One fresh run of the first playable garden. Everything it creates (board view, session,
- * HUD, visitor panel, observers, listeners) is released by destroy(), so Restart can remount.
+ * One fresh run of an authored garden. Everything it creates (board view, session,
+ * HUD, visitor panel, observers, listeners) is released by destroy(), so Replay or Next garden can remount.
  */
-export function mountPlayRun(app: Application, stage: Container, overlay: HTMLElement, onRestart: () => void) {
-  const initial = eveningController(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED));
+export function mountPlayRun(app: Application, stage: Container, overlay: HTMLElement, onRestart: () => void,
+  options: { island?: GardenIsland; onNext?: () => void } = {}) {
+  const content = options.island ?? FIRST_PLAYABLE_ISLAND;
+  const hollow = content.shape.id === 'quiet-hollow';
+  const initial = eveningController(newGame(content, hollow ? QUIET_HOLLOW_SEED : FIRST_PLAYABLE_SEED));
   const island = createBoardView(initial.game.board, initial.game.residents);
   stage.addChild(island.view);
   const composition = document.createElement('div');
-  composition.className = 'play-composition';
+  composition.className = `play-composition${hollow ? ' quiet-hollow' : ''}`;
   const slot = document.createElement('div');
   slot.className = 'board-slot';
   slot.setAttribute('aria-hidden', 'true');
   const panels = document.createElement('aside');
   panels.className = 'play-panels';
-  const hud = createGameHud(initial.game, onRestart);
-  const visitors = createVisitorPanel(initial.game, null);
+  const hud = createGameHud(initial.game, onRestart, options.onNext);
+  const visitors = createVisitorPanel(initial.game, null, hollow ? QUIET_HOLLOW_CLUE : undefined);
   visitors.element.classList.add('visitor-panel');
   panels.append(visitors.element, hud.element);
   let lastGame = initial.game, report: string | undefined;
@@ -61,6 +66,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   });
   // Visitor wishes and the HUD legend replace the shell's generic critter cue during a run.
   session.shell.querySelector<HTMLElement>('.critter-cue')!.hidden = true;
+  session.shell.querySelector('h1')!.textContent = content.shape.name;
   composition.append(session.shell, slot, session.element, panels);
   overlay.append(composition);
 
