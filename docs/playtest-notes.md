@@ -41,3 +41,11 @@ Running log of player feedback. Numbered, newest last.
 - **Ideas:** Show valid placement anchors after choosing a pod; add a sky ferry.
 - **Decision:** Try subtle dashed anchor guides for the selected pod and its rotation. Defer the charming sky ferry: new vehicle art, staging, and motion risk this quick no-extension pass.
 - **Status:** Anchor guide experiment implemented; awaiting playtest. Sky ferry deferred.
+
+## #6 — 2026-12-03 — Caroline / Bagel: dashes mean empty ground
+
+- **Correction to #5:** Dashes describe empty, buildable island ground after selecting a pod. They are stable across pod choices and rotations; they do not promise that a two-hex pod fits at that anchor.
+- **Experiment:** Hover or keyboard focus shows the whole two-hex footprint. The existing ghost / placement rules decide fit. A legal footprint retains terrain and heart / Moss previews; a blocked footprint explains off-island halves, occupied / blocked ground, or missing contact with the planted garden. Invalid attempts do nothing.
+- **Regression:** With the centre `(0,0)` blocked and the pod facing east, both empty anchors `(-1,0)` and `(-2,0)` have the same subtle dash. The former overlaps the centre; only the latter fits.
+- **Keyboard:** Select a pod, focus the board, use arrows to move, R to rotate, and Enter / Space to attempt planting. Undo and the usual three-night flow are unchanged.
+- **Scope:** Desktop-only presentation and input experiment. No ferry, rules, balance, or public release scope. Awaiting Caroline / Bagel re-playtest.
