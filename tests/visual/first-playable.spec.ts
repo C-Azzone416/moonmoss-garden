@@ -144,6 +144,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(hud).toContainText('+ 4 Full Moon bonus');
     return total;
   };
+  const offers = await page.locator('.drift-tray').getAttribute('data-offers');
   const first = await play();
   expect(first).toBe(9);
   if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
@@ -152,8 +153,22 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   await expect(page.locator('.game-hud')).toHaveCount(1);
   await expect(page.locator('.visitor-panel')).toHaveCount(1);
   await expect(page.locator('.first-run-shell')).toHaveCount(1);
-  // The replay is deterministic: same input, same score.
-  expect(await play()).toBe(first);
+  await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
+  await expect(hud).toContainText('Hearts: 0');
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', offers!);
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-selected', 'none');
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
+  if (viewport.width === 1280) {
+    // The replay is deterministic: same input, same score.
+    expect(await play()).toBe(first);
+  } else {
+    await page.locator('.pod-card').first().click();
+    await page.keyboard.press('r');
+    await expect(page.locator('.drift-status')).toHaveText('Pod 1 selected. Direction 2 of 6.');
+    await plantSelected(page, ROUTE[0]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
+  }
   expect(errors).toEqual([]);
 });
 
