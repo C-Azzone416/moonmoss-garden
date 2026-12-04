@@ -1,4 +1,4 @@
-import { Application, Graphics, type Container } from 'pixi.js';
+import { Application, type Container } from 'pixi.js';
 import './style.css';
 import { PALETTE } from './game/palette';
 import { critterFixture } from './game/critter-fixtures';
@@ -37,8 +37,6 @@ async function start() {
   const fixtureName = route.kind === 'evening' ? route.fixture : null;
   const evening = fixtureName ? eveningFixture(fixtureName as EveningFixtureState, BOARD_HEX_SIZE) : null;
   if (evening) board = evening.game.board;
-  const moon = new Graphics().circle(0, 0, 46).fill(PALETTE.moon);
-  app.stage.addChild(moon);
   const overlay = document.getElementById('overlay')!;
   // The play route mounts runs on demand; other routes show one static development board.
   let island: { view: Container; bounds: { minX: number; maxX: number; minY: number; maxY: number }; hover(p: { x: number; y: number } | null): unknown } | null = null;
@@ -77,7 +75,6 @@ async function start() {
   }
   const layout = () => {
     const w = app.screen.width, h = app.screen.height, phone = w < 650;
-    moon.position.set(w * 0.86, h * 0.12);
     if (play || !island) return; // A mounted run fits its own board.
     const b = island.bounds;
     const width = b.maxX - b.minX, height = b.maxY - b.minY;

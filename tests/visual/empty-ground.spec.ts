@@ -12,9 +12,10 @@ async function pointAt(page: Page, q: number, r: number) {
     const board = createBoardView(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED).board), b = board.bounds;
     board.view.destroy({ children: true });
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    const left = rect('.play-panels').right + 16, right = innerWidth - 16;
-    const top = rect('.first-run-shell').bottom + 12, bottom = rect('.drift-tray').top - 12;
-    const scale = Math.max(0.2, Math.min((right - left) / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY), 3));
+    // Independently project the known board bounds into the visible CSS slot.
+    const slot = rect('.board-slot');
+    const left = slot.left, right = slot.right, top = slot.top, bottom = slot.bottom;
+    const scale = Math.min(slot.width / (b.maxX - b.minX), slot.height / (b.maxY - b.minY), 3);
     const p = hexCenter({ q, r }, 40);
     return { x: (left + right) / 2 + (p.x - (b.minX + b.maxX) / 2) * scale,
       y: (top + bottom) / 2 + (p.y - (b.minY + b.maxY) / 2) * scale };
