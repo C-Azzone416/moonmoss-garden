@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+
 const VIEWPORTS = [{ width: 1280, height: 720 }, { width: 2722, height: 1534 }];
 
 // Certified Level 1 route, also exercised by first-playable-route.test.ts.
@@ -9,32 +11,67 @@ const ROUTE = [
   { slot: 1, anchor: { q: -1, r: -1 }, direction: 4 },
 ] as const;
 
-async function plantSelected(page: Page, step: typeof ROUTE[number]) {
-  await page.locator('.pod-card').nth(step.slot).click();
-  for (let i = 0; i < step.direction; i++) await page.keyboard.press('r');
-  const point = await page.evaluate(async anchor => {
-    const contentPath = '/src/content/first-playable.ts', boardPath = '/src/game/board-view.ts';
-    const rulesPath = '/src/rules/game.ts', geometryPath = '/src/game/geometry.ts';
-    const { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } = await import(/* @vite-ignore */ contentPath);
-    const { createBoardView } = await import(/* @vite-ignore */ boardPath);
-    const { newGame } = await import(/* @vite-ignore */ rulesPath);
-    const { hexCenter } = await import(/* @vite-ignore */ geometryPath);
-    const board = createBoardView(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED).board);
-    const b = board.bounds;
-    board.view.destroy({ children: true });
+async function pointAt(page: Page, anchor: { q: number; r: number }) {
+  return page.evaluate(async anchor => {
+    const content = '/src/content/first-playable.ts', geometry = '/src/game/geometry.ts';
+    const presentation = '/src/game/critter-presentation.ts';
+    const { FIRST_PLAYABLE_ISLAND } = await import(/* @vite-ignore */ content);
+    const { BOARD_HEX_SIZE } = await import(/* @vite-ignore */ presentation);
+    const { hexCenter } = await import(/* @vite-ignore */ geometry);
+    const centers = FIRST_PLAYABLE_ISLAND.shape.hexes.map((h: { q: number; r: number }) => hexCenter(h, BOARD_HEX_SIZE));
+    const b = {
+      minX: Math.min(...centers.map((p: { x: number }) => p.x)) - BOARD_HEX_SIZE,
+      maxX: Math.max(...centers.map((p: { x: number }) => p.x)) + BOARD_HEX_SIZE,
+      minY: Math.min(...centers.map((p: { y: number }) => p.y)) - BOARD_HEX_SIZE,
+      maxY: Math.max(...centers.map((p: { y: number }) => p.y)) + BOARD_HEX_SIZE,
+    };
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    const left = rect('.play-panels').right + 16, right = innerWidth - 16;
-    const top = rect('.first-run-shell').bottom + 12, bottom = rect('.drift-tray').top - 12;
-    const scale = Math.max(0.2, Math.min((right - left) / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY), 3));
+    // Independently project the known board bounds into the visible CSS slot.
+    const slot = rect('.board-slot');
+    const left = slot.left, right = slot.right, top = slot.top, bottom = slot.bottom;
+    const scale = Math.min(slot.width / (b.maxX - b.minX), slot.height / (b.maxY - b.minY), 3);
     const p = hexCenter(anchor, 40);
     return { x: (left + right) / 2 + (p.x - (b.minX + b.maxX) / 2) * scale,
       y: (top + bottom) / 2 + (p.y - (b.minY + b.maxY) / 2) * scale };
-  }, step.anchor);
+  }, anchor);
+}
+
+async function plantSelected(page: Page, step: typeof ROUTE[number]) {
+  await page.locator('.pod-card').nth(step.slot).click();
+  for (let i = 0; i < step.direction; i++) await page.keyboard.press('r');
+  const help = page.locator('.how-to-play');
+  const tallPreview = (await page.locator('.night-counter').textContent()) === 'Night 3 of 3';
+  if (tallPreview) await help.locator('summary').click();
+  const point = await pointAt(page, step.anchor);
   await page.mouse.move(point.x, point.y);
   const visitors = page.locator('.visitor-panel');
   await expect(visitors).toContainText('would');
   await expect(visitors).not.toHaveText(/\(-?\d+, -?\d+\)/);
+  if (tallPreview) {
+    await expect(page.locator('.visitor-panel')).toContainText('Garden hearts:');
+    await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.visitor-entry h3').first()).toBeInViewport({ ratio: 1 });
+    await expect(visitors.getByText(/^Biggest moss patch:/)).toBeInViewport({ ratio: 1 });
+    const slotBefore = await page.locator('.board-slot').boundingBox();
+    const reference = help.locator('.help-reference');
+    await reference.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => reference.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.locator('.board-slot').boundingBox()).toEqual(slotBefore);
+    const report = /settled with|floated away/.test((await visitors.textContent())!) ? 'arrival' : 'preview';
+    if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-help-night3-${test.info().project.name}-${page.viewportSize()!.width}-${report}.png` });
+    await help.locator('summary').click();
+    await page.mouse.move(point.x, point.y);
+  }
   await page.mouse.click(point.x, point.y);
+  const controls = await page.locator('.drift-tray').evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return [...el.querySelectorAll('button:not([hidden]), output')].every(child => {
+      const c = child.getBoundingClientRect();
+      return c.left >= r.left && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom;
+    });
+  });
+  expect(controls).toBe(true);
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
 }
 
@@ -49,7 +86,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   await expect(page.locator('.start-screen p')).toHaveText(/three nights/);
   await expect(page.locator('.drift-tray')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/Development|fixture/i);
-  await page.screenshot({ path: `test-results/first-playable-start-${browserName}-${viewport.width}.png` });
+  if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-start-${browserName}-${viewport.width}.png` });
   await page.getByRole('button', { name: 'Start Garden' }).click();
   await expect(page.locator('.start-screen')).toHaveCount(0);
 
@@ -59,6 +96,11 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(page.locator('.night-counter')).toHaveCount(1);
     await expect(hud).toContainText('Hearts: 0');
     // Critter key: icons with accessible names, names beside them, and no letter initials.
+    const help = hud.locator('details');
+    await expect(help).not.toHaveAttribute('open', '');
+    await help.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(help).toHaveAttribute('open', '');
     const key = hud.getByRole('list', { name: 'Critter key' });
     await expect(key.getByRole('img')).toHaveCount(4);
     for (const label of ['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']) await expect(key.getByRole('img', { name: label })).toBeVisible();
@@ -69,6 +111,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(visitors).toContainText('Tonight: Pip (Roly-poly)');
     await expect(visitors.getByRole('img', { name: 'Pip the roly-poly' })).toBeVisible();
     await expect(visitors.getByRole('img', { name: 'Nib the axolotl' })).toBeVisible();
+    await help.locator('summary').click();
     // One R press rotates exactly once: no duplicated window listeners.
     await page.locator('.pod-card').first().click();
     await page.keyboard.press('r');
@@ -76,6 +119,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     for (let night = 1; night <= 3; night++) {
       await expect(page.locator('.night-counter')).toHaveText(`Night ${night} of 3`);
       await plantSelected(page, ROUTE[night - 1]);
+      if (night === 1 && env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-planted-${browserName}-${viewport.width}.png` });
       await expect(visitors).toContainText('Pod planted. Press Nightfall to see if');
       await expect(visitors).not.toContainText('Place a pod to preview');
       // Undo then replant proves Undo is wired into the same run.
@@ -97,11 +141,12 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     // Dawn: Rotate and Skip animations are removed, not just disabled; Undo and Nightfall stay hidden.
     for (const name of ['Rotate', 'Undo', 'Nightfall', /Skip animations/]) await expect(page.locator('.drift-tray').getByRole('button', { name })).toHaveCount(0);
     await expect(page.locator('.drift-tray .rotate-hint')).toBeHidden();
+    await expect(hud).toContainText('+ 4 Full Moon bonus');
     return total;
   };
   const first = await play();
   expect(first).toBe(9);
-  await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
+  if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
   await hud.getByRole('button', { name: 'Restart' }).click();
   await expect(page.locator('.drift-tray')).toHaveCount(1);
   await expect(page.locator('.game-hud')).toHaveCount(1);
@@ -110,4 +155,61 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   // The replay is deterministic: same input, same score.
   expect(await play()).toBe(first);
   expect(errors).toEqual([]);
+});
+
+// The DOM slot is the layout contract; pointer mapping must survive viewport and canvas changes.
+test('shared axis, stable copy, local help scroll and resized/scaled canvas hitboxes', async ({ page }) => {
+  await page.goto('/?debug=1&evening=play');
+  for (const viewport of [...VIEWPORTS, VIEWPORTS[0]]) {
+    await page.setViewportSize(viewport);
+    await expect(page.locator('.board-slot')).toBeVisible();
+    const slot = page.locator('.board-slot');
+    await expect.poll(async () => (await slot.boundingBox())!.height).toBeGreaterThan(280);
+    const b = (await slot.boundingBox())!;
+    for (const selector of ['.first-run-shell', '.drift-tray']) {
+      const r = (await page.locator(selector).boundingBox())!;
+      expect(Math.abs(r.x + r.width / 2 - b.x - b.width / 2)).toBeLessThan(1);
+    }
+    const panel = (await page.locator('.play-panels').boundingBox())!;
+    expect(panel.x).toBeGreaterThan(b.x + b.width);
+    expect(panel.x + panel.width).toBeLessThan(viewport.width);
+    await page.locator('.pod-card').nth(2).click();
+    const blocked = await pointAt(page, { q: -1, r: 0 });
+    await page.mouse.move(blocked.x, blocked.y);
+    await expect(page.locator('.drift-status')).toContainText('one half overlaps planted or blocked ground');
+    expect(await slot.boundingBox()).toEqual(b);
+    const fits = await pointAt(page, { q: -2, r: 0 });
+    await page.mouse.move(fits.x, fits.y);
+    await expect(page.locator('.drift-status')).toContainText('This pod fits');
+    expect(await slot.boundingBox()).toEqual(b);
+    await expect(page.locator('.drift-tray')).toHaveJSProperty('scrollTop', 0);
+    expect(await page.locator('.drift-tray').evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  }
+  // A real Pixi app with a translated, CSS-scaled canvas tests the nontrivial rect conversion.
+  const hit = await page.evaluate(async () => {
+    const pixi = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/pixi__js.js'))!;
+    const runPath = '/src/game/play-run.ts';
+    const { Application } = await import(/* @vite-ignore */ pixi);
+    const { mountPlayRun } = await import(/* @vite-ignore */ runPath);
+    const app = new Application();
+    await app.init({ width: 1600, height: 900, preference: 'webgl' });
+    Object.assign(app.canvas.style, { position: 'fixed', left: '30px', top: '25px', width: '1000px', height: '650px' });
+    document.body.append(app.canvas);
+    const overlay = document.createElement('div'); overlay.id = 'overlay'; document.body.append(overlay);
+    const run = mountPlayRun(app, app.stage, overlay, () => {});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    (overlay.querySelectorAll('.pod-card')[2] as HTMLButtonElement).click();
+    // Radius-two island: bounds +/- (2 * sqrt(3) * 40 + 40) horizontally, +/-160 vertically.
+    const rect = overlay.querySelector('.board-slot')!.getBoundingClientRect();
+    const scale = Math.min(rect.width * 1.6 / (160 * Math.sqrt(3) + 80), rect.height * 900 / 650 / 320, 3);
+    const x = rect.left + rect.width / 2 - 80 * Math.sqrt(3) * scale / 1.6;
+    const y = rect.top + rect.height / 2;
+    for (const type of ['pointermove', 'pointerdown', 'pointerup']) app.canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0 }));
+    const locked = run.state.game.history.length === 1;
+    run.destroy(); run.destroy();
+    const removed = overlay.children.length === 0;
+    app.destroy(true, { children: true }); overlay.remove();
+    return { locked, removed };
+  });
+  expect(hit).toEqual({ locked: true, removed: true });
 });

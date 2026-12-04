@@ -69,7 +69,18 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
   restart.type = 'button';
   restart.textContent = 'Restart';
   restart.addEventListener('click', onRestart);
-  element.append(heading, hearts, total, stars, message, tip, explanation, key, restart);
+  const help = document.createElement('details');
+  help.className = 'how-to-play';
+  const summary = document.createElement('summary');
+  summary.textContent = 'How to play';
+  const reference = document.createElement('div');
+  reference.className = 'help-reference';
+  reference.tabIndex = 0;
+  reference.setAttribute('role', 'region');
+  reference.setAttribute('aria-label', 'Scoring and creature reference');
+  reference.append(explanation, key);
+  help.append(summary, reference);
+  element.append(heading, hearts, total, stars, message, tip, help, restart);
 
   function update(state: GameState, notice?: string) {
     const complete = state.phase === 'dawn';

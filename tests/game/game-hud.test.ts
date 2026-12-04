@@ -23,11 +23,21 @@ vi.stubGlobal('document', { createElement: (tag: string) => new ElementStub(tag)
 afterEach(() => vi.clearAllMocks());
 
 const parts = (hud: { element: HTMLElement }) => {
-  const [heading, hearts, total, stars, message, tip, explanation, key, restart] = (hud.element as unknown as ElementStub).children;
-  return { heading, hearts, total, stars, message, tip, explanation, key, restart };
+  const [heading, hearts, total, stars, message, tip, help, restart] = (hud.element as unknown as ElementStub).children;
+  const [summary, reference] = help.children;
+  const [explanation, key] = reference.children;
+  return { heading, hearts, total, stars, message, tip, help, summary, explanation, key, restart };
 };
 
 describe('game HUD', () => {
+  it('puts long rules in a native, initially closed disclosure beside live status', () => {
+    const { help, summary, hearts } = parts(createGameHud(eveningFixture('initial', 40).game, () => {}));
+    expect(help.tag).toBe('details');
+    expect(help.attributes.open).toBeUndefined();
+    expect(summary.tag).toBe('summary');
+    expect(summary.textContent).toBe('How to play');
+    expect(help.text()).not.toContain(hearts.textContent);
+  });
   it('shows a critter key with icons, accessible names and rule lines, and no letter initials', () => {
     const state = eveningFixture('initial', 40).game;
     const { key } = parts(createGameHud(state, () => {}));

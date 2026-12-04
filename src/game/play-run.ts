@@ -34,12 +34,17 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   const initial = eveningController(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED));
   const island = createBoardView(initial.game.board, initial.game.residents);
   stage.addChild(island.view);
+  const composition = document.createElement('div');
+  composition.className = 'play-composition';
+  const slot = document.createElement('div');
+  slot.className = 'board-slot';
+  slot.setAttribute('aria-hidden', 'true');
   const panels = document.createElement('aside');
   panels.className = 'play-panels';
   const hud = createGameHud(initial.game, onRestart);
   const visitors = createVisitorPanel(initial.game, null);
   visitors.element.classList.add('visitor-panel');
-  panels.append(hud.element, visitors.element);
+  panels.append(visitors.element, hud.element);
   let lastGame = initial.game, report: string | undefined;
   const session = createEveningSession(initial, app.canvas, app.screen, island, {
     onChange(state) {
@@ -56,24 +61,26 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   });
   // Visitor wishes and the HUD legend replace the shell's generic critter cue during a run.
   session.shell.querySelector<HTMLElement>('.critter-cue')!.hidden = true;
-  overlay.append(session.shell, panels, session.element);
+  composition.append(session.shell, slot, session.element, panels);
+  overlay.append(composition);
 
   function layout() {
-    const w = app.screen.width;
+    const canvas = app.canvas.getBoundingClientRect(), rect = slot.getBoundingClientRect();
+    if (!canvas.width || !canvas.height || !rect.width || !rect.height) return;
+    // DOM rectangles are CSS pixels; Pixi uses app.screen, even on a scaled canvas.
+    const sx = app.screen.width / canvas.width, sy = app.screen.height / canvas.height;
     const b = island.bounds;
-    const width = b.maxX - b.minX, height = b.maxY - b.minY;
-    const left = panels.getBoundingClientRect().right + 16, right = w - 16;
-    const top = session.shell.getBoundingClientRect().bottom + 12;
-    const bottom = session.element.getBoundingClientRect().top - 12;
-    const scale = Math.max(0.2, Math.min((right - left) / width, (bottom - top) / height, 3));
+    const scale = Math.min(rect.width * sx / (b.maxX - b.minX), rect.height * sy / (b.maxY - b.minY), 3);
     island.view.scale.set(scale);
-    island.view.position.set((left + right) / 2 - (b.minX + b.maxX) / 2 * scale, (top + bottom) / 2 - (b.minY + b.maxY) / 2 * scale);
+    island.view.position.set((rect.left - canvas.left + rect.width / 2) * sx - (b.minX + b.maxX) / 2 * scale,
+      (rect.top - canvas.top + rect.height / 2) * sy - (b.minY + b.maxY) / 2 * scale);
   }
   layout();
   window.addEventListener('resize', layout);
-  // Shell, panels and tray change height with their text, so refit when any resizes.
+  // Only geometry changes refit the board; help and preview copy cannot move its slot.
   const observer = new ResizeObserver(layout);
-  for (const el of [session.shell, panels, session.element]) observer.observe(el);
+  observer.observe(slot);
+  observer.observe(app.canvas);
 
   let destroyed = false;
   return {
@@ -87,7 +94,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       session.destroy();
       hud.destroy();
       visitors.destroy();
-      panels.remove();
+      composition.remove();
       stage.removeChild(island.view);
       island.view.destroy({ children: true });
     },
