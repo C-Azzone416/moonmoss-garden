@@ -1,3 +1,4 @@
+import { CRITTERS } from '../rules/critters';
 import { rotate, select, type EveningController } from './evening-controller';
 
 export const CHIME_MARK = '✦';
@@ -17,13 +18,16 @@ export const DAWN_HINT = 'Dawn has arrived. Your garden is complete.';
 const HELPS: Record<string, readonly string[]> = { moss: ['Pip', 'Pebble'], pond: ['Nib'], moonflower: ['Pebble'], stone: ['Ringo'] };
 
 /** Which critters a pod's halves help, by name, without promising a score before placement. */
-export function helpsCue(halves: readonly { terrain: string; chime: boolean }[]): string {
+export function helpsCue(halves: readonly { terrain: string; chime: boolean }[], visitors?: readonly string[]): string {
   const names = new Set(halves.flatMap(half => [...HELPS[half.terrain], ...(half.chime ? ['Ringo'] : [])]));
-  return `Helps ${[...names].join(', ')}`;
+  return `Helps ${[...names].filter(name => !visitors || visitors.includes(name)).join(', ')}`;
 }
 
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
+  const visitors = state.game.island.shape.id === 'quiet-hollow' ? state.game.island.visitors.map(v => CRITTERS[v.kind].nickname) : undefined;
+  const cue = (halves: Parameters<typeof helpsCue>[0]) => visitors && halves.some(half => half.chime)
+    ? 'Ringo likes chimes · Pebble needs quiet' : helpsCue(halves, visitors);
   const slot = state.selection?.slot ?? null;
   const direction = state.selection?.direction ?? null;
   const locked = state.game.history.length > 0;
@@ -35,8 +39,8 @@ export function trayPresentation(state: EveningController) {
       id: pod.id, selected: slot === i && !dawn,
       halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
       angle: slot === i && direction && !dawn ? -direction * 60 : 0,
-      helps: helpsCue(pod.halves),
-      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}. ${helpsCue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
+      helps: cue(pod.halves),
+      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}. ${cue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
     })),
     status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };

@@ -20,7 +20,7 @@ export function scoreSentence(score: DawnScore): string {
 /** One actionable line toward the next star, using the run's actual score and residents. */
 export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): string {
   const stars = state.island.shape.stars;
-  if (score.stars >= stars.length) return 'All 3 stars! Restart to try a different garden.';
+  if (score.stars >= stars.length) return 'All 3 stars! Replay to try a new layout.';
   const need = stars[score.stars] - score.total;
   const lead = `Tip: ${need} more ${need === 1 ? 'point' : 'points'} for the next star.`;
   if (!score.fullMoon) {
@@ -32,11 +32,12 @@ export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): 
       return `${lead} Give ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} a heart for the +${FULL_MOON_BONUS} Full Moon bonus. ${CRITTERS[first].nickname} ${livesText(first)}; ${HEART_RULES[first].gives}`;
     }
   }
+  if (state.island.shape.id === 'quiet-hollow') return `${lead} Each hex in your biggest moss patch is +1 point. Keep Pebble away from neighbours and chimes to protect its hearts.`;
   return `${lead} Plant Moss pods touching one big moss patch: each hex is +1 point, and Pip gets +1 heart per 2 hexes.`;
 }
 
 /** Standalone game status, critter key and final score. The caller owns placement in the page. */
-export function createGameHud(initial: GameState, onRestart: () => void) {
+export function createGameHud(initial: GameState, onRestart: () => void, onNext?: () => void) {
   const element = document.createElement('section');
   element.className = 'game-hud';
   element.setAttribute('aria-label', 'Garden status');
@@ -67,8 +68,12 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
   }
   const restart = document.createElement('button');
   restart.type = 'button';
-  restart.textContent = 'Restart';
+  restart.textContent = 'Replay';
   restart.addEventListener('click', onRestart);
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.textContent = 'Next garden';
+  if (onNext) next.addEventListener('click', onNext);
   const help = document.createElement('details');
   help.className = 'how-to-play';
   const summary = document.createElement('summary');
@@ -81,6 +86,7 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
   reference.append(explanation, key);
   help.append(summary, reference);
   element.append(heading, hearts, total, stars, message, tip, help, restart);
+  if (onNext) element.append(next);
 
   function update(state: GameState, notice?: string) {
     const complete = state.phase === 'dawn';
@@ -99,9 +105,11 @@ export function createGameHud(initial: GameState, onRestart: () => void) {
     total.hidden = stars.hidden = restart.hidden = tip.hidden = !complete;
     // At dawn the score sentence and tip replace the explanation, keeping the column within 720px.
     explanation.hidden = complete;
+    next.hidden = !complete;
   }
   function destroy() {
     restart.removeEventListener('click', onRestart);
+    if (onNext) next.removeEventListener('click', onNext);
     element.remove();
   }
   update(initial);

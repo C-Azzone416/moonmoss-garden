@@ -7,6 +7,9 @@ import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from
 import { ghost } from './game/evening-controller';
 import { resolveRoute } from './game/route';
 import { mountPlayRun } from './game/play-run';
+import { FIRST_PLAYABLE_ISLAND } from './content/first-playable';
+import { QUIET_HOLLOW_ISLAND } from './content/quiet-hollow';
+import type { GardenIsland } from './rules';
 import { createStartScreen } from './game/start-screen';
 import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
@@ -41,9 +44,11 @@ async function start() {
   // The play route mounts runs on demand; other routes show one static development board.
   let island: { view: Container; bounds: { minX: number; maxX: number; minY: number; maxY: number }; hover(p: { x: number; y: number } | null): unknown } | null = null;
   let run: ReturnType<typeof mountPlayRun> | null = null;
-  const startRun = () => {
+  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND) => {
     run?.destroy();
-    run = mountPlayRun(app, app.stage, overlay, startRun);
+    run = mountPlayRun(app, app.stage, overlay, () => startRun(content), {
+      island: content, onNext: content === FIRST_PLAYABLE_ISLAND ? () => startRun(QUIET_HOLLOW_ISLAND) : undefined,
+    });
     island = run.island;
   };
   // DEV-only `?debug=1&evening=play` skips the Start screen for focused session tests.
