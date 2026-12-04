@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { cellAt, isOnIsland, type Board } from '../rules/board';
+import { cellAt, isOnIsland, wildHexes, type Board } from '../rules/board';
 import type { Critter } from '../rules/critters';
 import { BOARD_HEX_SIZE, critterPresentation } from './critter-presentation';
 import { critterToken } from './critter-token';
@@ -7,7 +7,6 @@ import { hexKey, neighbour, type Hex } from '../rules/hex';
 import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
-import { legalPlacements } from '../rules/pods';
 
 const SIZE = BOARD_HEX_SIZE;
 
@@ -100,10 +99,9 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       view.addChildAt(content.view, 0);
       overlay.removeChildren().forEach(child => child.destroy({ children: true }));
       if (state.game.phase === 'evening' && state.selection && !state.game.history.length) {
-        const guides = new Graphics({ label: 'anchor-guides' });
-        for (const placement of legalPlacements(currentBoard, state.selection.pod)) {
-          if (placement.direction !== state.selection.direction) continue;
-          const center = hexCenter(placement.anchor, SIZE);
+        const guides = new Graphics({ label: 'empty-ground-guides' });
+        for (const hex of wildHexes(currentBoard)) {
+          const center = hexCenter(hex, SIZE);
           const corners = hexCorners(SIZE - 5);
           for (let i = 0; i < corners.length; i += 2) {
             const next = (i + 2) % corners.length;
@@ -115,7 +113,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
             }
           }
         }
-        guides.stroke({ color: PALETTE.ink, alpha: 0.42, width: 1.5 });
+        guides.stroke({ color: PALETTE.ink, alpha: 0.28, width: 1.5 });
         content.view.addChildAt(guides, currentBoard.island.hexes.length);
       }
       const candidate = ghost(state);
@@ -127,9 +125,9 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
         const half = new Container();
         half.position.set(p.x, p.y);
         const shape = new Graphics().poly(hexCorners(SIZE - 2))
-          .fill({ color, alpha: 0.78 }).stroke({ color: PALETTE.ink, alpha: 0.8, width: 2 });
+          .fill({ color, alpha: candidate.legal ? 0.78 : 0.22 }).stroke({ color: PALETTE.ink, alpha: candidate.legal ? 0.8 : 0.45, width: 2 });
         if (!candidate.legal) shape.moveTo(-19, -19).lineTo(19, 19).moveTo(19, -19).lineTo(-19, 19)
-          .stroke({ color: PALETTE.ink, alpha: 0.8, width: 2 });
+          .stroke({ color: PALETTE.ink, alpha: 0.45, width: 1.5 });
         half.addChild(shape, terrainMark(pod.halves[i]));
         overlay.addChild(half);
       }

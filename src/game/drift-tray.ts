@@ -55,7 +55,7 @@ export function trayControls(state: EveningController, busy = false) {
   };
 }
 
-export function createDriftTray(initial: EveningController, update: (state: EveningController) => void, undo: () => void, nightfall: () => void = () => {}, skip: (enabled: boolean) => void = () => {}) {
+export function createDriftTray(initial: EveningController, update: (state: EveningController, keyboardSelection?: boolean) => void, undo: () => void, nightfall: () => void = () => {}, skip: (enabled: boolean) => void = () => {}) {
   let state = initial;
   const tray = document.createElement('section');
   tray.className = 'drift-tray';
@@ -99,13 +99,16 @@ export function createDriftTray(initial: EveningController, update: (state: Even
         tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/><text x="23" y="10">${half.chime ? CHIME_MARK : ''}</text></svg>`; pair.appendChild(tile);
       }
       const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.helps;
-      button.append(pair, name); button.addEventListener('click', () => { const next = select(state, i); if (next !== state) change(next); });
+      button.append(pair, name); button.addEventListener('click', event => {
+        const keyboardSelection = event.detail === 0 && document.activeElement === button;
+        const next = select(state, i); if (next !== state) change(next, keyboardSelection);
+      });
       return button;
     }));
     if (justLocked && !busy) nightfallButton.focus();
     else if (focusedSlot !== undefined && !model.locked && !model.dawn) offers.querySelector<HTMLButtonElement>(`[data-slot="${focusedSlot}"]`)?.focus();
   }
-  function change(next: EveningController) { state = next; render(); update(state); }
+  function change(next: EveningController, keyboardSelection = false) { state = next; render(); update(state, keyboardSelection); }
   function turn() { if (!busy && state.selection) change(rotate(state)); }
   rotateButton.addEventListener('click', turn);
   const keydown = (e: KeyboardEvent) => {

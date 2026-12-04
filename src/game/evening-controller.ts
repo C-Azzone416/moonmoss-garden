@@ -1,7 +1,8 @@
 import { plant, undo, type GameState } from '../rules/game';
-import { legalPlacements, type Direction, type Placement, type Pod } from '../rules/pods';
+import { isLegalPlacement, type Direction, type Placement, type Pod } from '../rules/pods';
 import { pixelHex } from './geometry';
-import type { Hex } from '../rules/hex';
+import { neighbour, type Hex } from '../rules/hex';
+import { isOnIsland, wildHexes } from '../rules/board';
 
 // Invariants: selection always refers to the exact current offer; a ghost is derived
 // from that offer, the current board and rotation; only a legal ghost may plant.
@@ -36,6 +37,12 @@ export function rotate(state: EveningController): EveningController {
 export function snap(state: EveningController, point: { readonly x: number; readonly y: number } | null, size: number): EveningController {
   if (!state.selection || !Number.isFinite(size) || size <= 0 || (point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))) return state;
   const anchor = point ? pixelHex(point.x, point.y, size) : null;
+  return aim(state, anchor);
+}
+
+/** Shared anchor setter for pointer snapping and keyboard navigation. */
+function aim(state: EveningController, anchor: Hex | null): EveningController {
+  if (!state.selection) return state;
   const previous = state.selection.anchor;
   if ((!anchor && !previous) || (anchor && previous && anchor.q === previous.q && anchor.r === previous.r)) return state;
   return controller(state.game, { ...state.selection, anchor });
@@ -45,7 +52,7 @@ export function ghost(state: EveningController): Ghost | null {
   const s = state.selection;
   if (!s?.anchor) return null;
   const placement: Placement = Object.freeze({ pod: s.pod, anchor: Object.freeze({ ...s.anchor }), direction: s.direction });
-  const legal = legalPlacements(state.game.board, s.pod).some(p => p.direction === s.direction && p.anchor.q === s.anchor!.q && p.anchor.r === s.anchor!.r);
+  const legal = isLegalPlacement(state.game.board, placement);
   return Object.freeze({ placement, legal });
 }
 
@@ -58,4 +65,18 @@ export function place(state: EveningController): EveningController {
 export function undoPlacement(state: EveningController): EveningController {
   if (state.game.phase !== 'evening' || !state.game.history.length) return state;
   return controller(undo(state.game), null);
+}
+
+/** Focusing starts on empty ground; it makes no promise that the whole pod fits. */
+export function focusFootprint(state: EveningController): EveningController {
+  if (!state.selection || state.selection.anchor) return state;
+  return aim(state, wildHexes(state.game.board)[0] ?? state.game.board.island.mooring);
+}
+
+export function moveFootprint(state: EveningController, key: string): EveningController {
+  const direction = ({ ArrowRight: 0, ArrowUp: 2, ArrowLeft: 3, ArrowDown: 5 } as Record<string, number>)[key];
+  if (direction === undefined || !state.selection) return state;
+  const focused = focusFootprint(state);
+  const anchor = neighbour(focused.selection!.anchor!, direction);
+  return isOnIsland(state.game.board, anchor) ? aim(focused, anchor) : focused;
 }

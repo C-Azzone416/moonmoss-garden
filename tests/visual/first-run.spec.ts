@@ -26,7 +26,9 @@ test('plain URL is the labeled, playable game', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('.hint')).toContainText('open spot');
   await page.keyboard.press('r');
-  await expect(page.locator('.drift-status')).toContainText('Direction 2 of 6');
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-direction', '1');
+  await expect(page.locator('canvas')).toBeFocused();
+  await expect(page.locator('.drift-status')).toContainText('both halves must stay on the island');
   // Touch/click placement on the island: scan board for a legal drop, then Nightfall updates the counter.
   const canvas = (await page.locator('canvas').boundingBox())!;
   let planted = false;

@@ -1,10 +1,13 @@
-import { eveningController, ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
+import { eveningController, focusFootprint, moveFootprint, ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
 import { neighbour, type Hex } from '../rules/hex';
 import { createDriftTray } from './drift-tray';
 import { createFirstRunShell } from './first-run-shell';
 import { createNightfallDriver, planNightfall, type MotionClock } from './nightfall-motion';
 import { createNightfallOverlay } from './nightfall-overlay';
 import type { Container } from 'pixi.js';
+import { placementFit } from './placement-fit';
+
+let boardStatusId = 0;
 
 /** Owns the controller and all listeners for one mounted play session. */
 export function createEveningSession(initial: EveningController, canvas: HTMLCanvasElement,
@@ -17,6 +20,20 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     /** Called after every authoritative state change (and once at mount) so other views can follow the rules state. */
     onChange?: (state: EveningController, message?: string) => void } = {}) {
   let state = initial;
+  const attributes = ['tabindex', 'role', 'aria-label', 'aria-describedby'] as const;
+  const originalAttributes = new Map(attributes.map(name => [name, canvas.getAttribute(name)]));
+  function restoreAttributes() {
+    for (const [name, value] of originalAttributes) {
+      if (value === null) canvas.removeAttribute(name); else canvas.setAttribute(name, value);
+    }
+  }
+  function syncKeyboardAccess() {
+    if (!state.selection || state.game.phase !== 'evening' || state.game.history.length || animating) { restoreAttributes(); return; }
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'group');
+    canvas.setAttribute('aria-label', 'Garden board. Arrow keys move the pod. R rotates. Enter or Space plants.');
+    canvas.setAttribute('aria-describedby', [originalAttributes.get('aria-describedby'), statusId].filter(Boolean).join(' '));
+  }
   let activeSettle: { cancel(): void } | undefined;
   let destroyed = false, animating = false, skipping = false;
   let overlay: ReturnType<typeof createNightfallOverlay> | undefined;
@@ -28,32 +45,38 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (frame.progress === 1) {
       overlay?.destroy(); overlay = undefined; animating = false; placedSlot = null;
       state = eveningController(frame.plan.finalState);
-      board.update(state); shell.update(state); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
+      board.update(state); shell.update(state); syncKeyboardAccess(); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
       if (!destroyed) options.onChange?.(state, message);
     } else if (message) tray.update(state, message);
   });
   function nightfall() {
     if (destroyed || animating || !state.game.history.length) return;
     const plan = planNightfall(state.game);
-    cancelSettle(); activePointer = null; animating = true; tray.setBusy(true);
+    cancelSettle(); activePointer = null; animating = true; syncKeyboardAccess(); tray.setBusy(true);
     overlay = createNightfallOverlay(state.game.residents); board.addNightfallOverlay?.(overlay.view);
     driver.start(plan, skipping || (options.reducedMotion?.() ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)));
   }
   function cancelSettle() { activeSettle?.cancel(); activeSettle = undefined; }
   let placedSlot: number | null = null;
   let activePointer: number | null = null;
-  const tray = createDriftTray(state, next => change(next), () => {
+  const tray = createDriftTray(state, (next, keyboardSelection) => {
+    change(keyboardSelection ? focusFootprint(next) : next);
+    if (keyboardSelection) canvas.focus();
+  }, () => {
     const restored = undoPlacement(state);
     if (restored === state || placedSlot === null) return;
     change(select(restored, placedSlot), 'Placement undone. Choose where to plant.');
     placedSlot = null;
   }, nightfall, enabled => { skipping = enabled; if (enabled) driver.skip(); });
+  const statusId = `garden-placement-status-${++boardStatusId}`;
+  tray.element.querySelector('[role=status]')!.id = statusId;
   function change(next: EveningController, message?: string) {
     if (next === state && !message) return;
     state = next;
     board.update(state);
     shell.update(state);
-    tray.update(state, message);
+    syncKeyboardAccess();
+    tray.update(state, message ?? placementFit(state.game.board, ghost(state)));
     options.onChange?.(state, message);
   }
   function point(e: PointerEvent) {
@@ -72,11 +95,14 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   function up(e: PointerEvent) {
     if (animating || activePointer !== e.pointerId) return;
     activePointer = null;
+    attemptPlacement();
+  }
+  function attemptPlacement() {
     const candidate = ghost(state);
     if (!candidate) return;
     const slot = state.selection!.slot;
     const next = place(state);
-    if (next === state) { tray.update(state, 'Cannot plant here. Choose an open place on the island.'); return; }
+    if (next === state) { tray.update(state, placementFit(state.game.board, candidate)); return; }
     placedSlot = slot;
     change(next);
     const { anchor, direction } = candidate.placement;
@@ -86,17 +112,32 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (animating || !accepts(e)) return;
     activePointer = null; change(board.snap(state, null));
   }
+  function focus() { if (!animating) change(focusFootprint(state)); }
+  function keydown(e: KeyboardEvent) {
+    if (animating || !state.selection || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+      e.preventDefault(); change(moveFootprint(state, e.key));
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) { focus(); attemptPlacement(); }
+    }
+  }
+  canvas.addEventListener('focus', focus);
+  canvas.addEventListener('keydown', keydown);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointerleave', clear);
   canvas.addEventListener('pointercancel', clear);
   board.update(state);
+  syncKeyboardAccess();
+  tray.update(state, placementFit(state.game.board, ghost(state)));
   options.onChange?.(state);
   return { element: tray.element, shell: shell.element, get state() { return state; }, destroy() {
     if (destroyed) return;
     destroyed = true;
     cancelSettle(); driver.dispose(); overlay?.destroy(); overlay = undefined;
+    canvas.removeEventListener('focus', focus); canvas.removeEventListener('keydown', keydown); restoreAttributes();
     canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointerleave', clear);
     canvas.removeEventListener('pointercancel', clear); tray.destroy(); shell.element.remove();

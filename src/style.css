@@ -167,3 +167,5 @@ body {
 .play-panels .dawn-tip { font-weight: 700; color: #7a2f26; }
 .play-panels .score-explanation { font-size: 12.5px; }
 .drift-tray [hidden] { display: none !important; }
+
+#stage canvas:focus-visible { outline: 3px solid #3c6092; outline-offset: -4px; }

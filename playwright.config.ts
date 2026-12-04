@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: './tests/visual',
   outputDir: 'test-results',
   reporter: 'list',
+  // Keep the pre-push verify hook within the shared heavy-job budget too.
+  workers: 1,
   use: { baseURL: ORIGIN, deviceScaleFactor: 1 },
   // v1 is desktop-browser only (docs/decisions.md); phone projects are deferred.
   projects: [
