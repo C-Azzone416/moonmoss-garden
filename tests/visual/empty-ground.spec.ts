@@ -1,16 +1,22 @@
 import { test, expect, type Page } from '@playwright/test';
 
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+
 // Map real island hexes through the same desktop layout as mountPlayRun.
 async function pointAt(page: Page, q: number, r: number) {
   return page.evaluate(async ({ q, r }) => {
-    const content = '/src/content/first-playable.ts', bv = '/src/game/board-view.ts';
-    const game = '/src/rules/game.ts', geometry = '/src/game/geometry.ts';
-    const { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } = await import(/* @vite-ignore */ content);
-    const { createBoardView } = await import(/* @vite-ignore */ bv);
-    const { newGame } = await import(/* @vite-ignore */ game);
+    const content = '/src/content/first-playable.ts', geometry = '/src/game/geometry.ts';
+    const presentation = '/src/game/critter-presentation.ts';
+    const { FIRST_PLAYABLE_ISLAND } = await import(/* @vite-ignore */ content);
+    const { BOARD_HEX_SIZE } = await import(/* @vite-ignore */ presentation);
     const { hexCenter } = await import(/* @vite-ignore */ geometry);
-    const board = createBoardView(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED).board), b = board.bounds;
-    board.view.destroy({ children: true });
+    const centers = FIRST_PLAYABLE_ISLAND.shape.hexes.map((h: { q: number; r: number }) => hexCenter(h, BOARD_HEX_SIZE));
+    const b = {
+      minX: Math.min(...centers.map((p: { x: number }) => p.x)) - BOARD_HEX_SIZE,
+      maxX: Math.max(...centers.map((p: { x: number }) => p.x)) + BOARD_HEX_SIZE,
+      minY: Math.min(...centers.map((p: { y: number }) => p.y)) - BOARD_HEX_SIZE,
+      maxY: Math.max(...centers.map((p: { y: number }) => p.y)) + BOARD_HEX_SIZE,
+    };
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
     // Independently project the known board bounds into the visible CSS slot.
     const slot = rect('.board-slot');
@@ -27,6 +33,7 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
   await page.goto('/?debug=1&evening=play');
   const canvas = page.locator('canvas'), tray = page.locator('.drift-tray'), status = page.locator('.drift-status');
   const shot = async (name: string) => {
+    if (!env.DESKTOP_EVIDENCE) return;
     await page.waitForTimeout(150);
     await page.screenshot({ path: `test-results/empty-ground-${browserName}-${width}-${name}.png` });
   };

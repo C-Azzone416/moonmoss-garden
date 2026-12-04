@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+
 const VIEWPORTS = [{ width: 1280, height: 720 }, { width: 2722, height: 1534 }];
 
 // Certified Level 1 route, also exercised by first-playable-route.test.ts.
@@ -11,15 +13,18 @@ const ROUTE = [
 
 async function pointAt(page: Page, anchor: { q: number; r: number }) {
   return page.evaluate(async anchor => {
-    const contentPath = '/src/content/first-playable.ts', boardPath = '/src/game/board-view.ts';
-    const rulesPath = '/src/rules/game.ts', geometryPath = '/src/game/geometry.ts';
-    const { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } = await import(/* @vite-ignore */ contentPath);
-    const { createBoardView } = await import(/* @vite-ignore */ boardPath);
-    const { newGame } = await import(/* @vite-ignore */ rulesPath);
-    const { hexCenter } = await import(/* @vite-ignore */ geometryPath);
-    const board = createBoardView(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED).board);
-    const b = board.bounds;
-    board.view.destroy({ children: true });
+    const content = '/src/content/first-playable.ts', geometry = '/src/game/geometry.ts';
+    const presentation = '/src/game/critter-presentation.ts';
+    const { FIRST_PLAYABLE_ISLAND } = await import(/* @vite-ignore */ content);
+    const { BOARD_HEX_SIZE } = await import(/* @vite-ignore */ presentation);
+    const { hexCenter } = await import(/* @vite-ignore */ geometry);
+    const centers = FIRST_PLAYABLE_ISLAND.shape.hexes.map((h: { q: number; r: number }) => hexCenter(h, BOARD_HEX_SIZE));
+    const b = {
+      minX: Math.min(...centers.map((p: { x: number }) => p.x)) - BOARD_HEX_SIZE,
+      maxX: Math.max(...centers.map((p: { x: number }) => p.x)) + BOARD_HEX_SIZE,
+      minY: Math.min(...centers.map((p: { y: number }) => p.y)) - BOARD_HEX_SIZE,
+      maxY: Math.max(...centers.map((p: { y: number }) => p.y)) + BOARD_HEX_SIZE,
+    };
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
     // Independently project the known board bounds into the visible CSS slot.
     const slot = rect('.board-slot');
@@ -54,7 +59,7 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
     await expect.poll(() => reference.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     expect(await page.locator('.board-slot').boundingBox()).toEqual(slotBefore);
     const report = /settled with|floated away/.test((await visitors.textContent())!) ? 'arrival' : 'preview';
-    await page.screenshot({ path: `test-results/desktop-help-night3-${test.info().project.name}-${page.viewportSize()!.width}-${report}.png` });
+    if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-help-night3-${test.info().project.name}-${page.viewportSize()!.width}-${report}.png` });
     await help.locator('summary').click();
     await page.mouse.move(point.x, point.y);
   }
@@ -81,7 +86,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   await expect(page.locator('.start-screen p')).toHaveText(/three nights/);
   await expect(page.locator('.drift-tray')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/Development|fixture/i);
-  await page.screenshot({ path: `test-results/first-playable-start-${browserName}-${viewport.width}.png` });
+  if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-start-${browserName}-${viewport.width}.png` });
   await page.getByRole('button', { name: 'Start Garden' }).click();
   await expect(page.locator('.start-screen')).toHaveCount(0);
 
@@ -114,7 +119,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     for (let night = 1; night <= 3; night++) {
       await expect(page.locator('.night-counter')).toHaveText(`Night ${night} of 3`);
       await plantSelected(page, ROUTE[night - 1]);
-      if (night === 1) await page.screenshot({ path: `test-results/desktop-planted-${browserName}-${viewport.width}.png` });
+      if (night === 1 && env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-planted-${browserName}-${viewport.width}.png` });
       await expect(visitors).toContainText('Pod planted. Press Nightfall to see if');
       await expect(visitors).not.toContainText('Place a pod to preview');
       // Undo then replant proves Undo is wired into the same run.
@@ -141,7 +146,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   };
   const first = await play();
   expect(first).toBe(9);
-  await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
+  if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
   await hud.getByRole('button', { name: 'Restart' }).click();
   await expect(page.locator('.drift-tray')).toHaveCount(1);
   await expect(page.locator('.game-hud')).toHaveCount(1);
