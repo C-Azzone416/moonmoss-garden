@@ -144,6 +144,25 @@ test('keyboard-only selection, full footprint, reasons, placement and remount cl
   expect(cleanup).toBe(true);
 });
 
+
+test('legal footprint can be planted with Enter', async ({ page, browserName }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start Garden' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.pod-card').first()).toBeVisible();
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  for (let i = 0; i < 12 && !(await page.locator('.pod-card').first().evaluate(el => el === document.activeElement)); i++) await page.keyboard.press(tab);
+  await expect(page.locator('.pod-card').first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  const canvas = page.locator('canvas'), tray = page.locator('.drift-tray'), status = page.locator('.drift-status');
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowLeft');
+  await expect(status).toContainText('This pod fits');
+  await page.keyboard.press('Enter');
+  await expect(tray).toHaveAttribute('data-locked', 'true');
+});
+
 test('rendered empty-ground pixels stay identical across keyboard rotation and pod choice', async ({ page }) => {
   await page.goto('/?debug=1&evening=play');
   const result = await page.evaluate(async () => {
