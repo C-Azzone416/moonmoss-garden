@@ -40,7 +40,7 @@ export function trayPresentation(state: EveningController) {
       halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
       angle: slot === i && direction && !dawn ? -direction * 60 : 0,
       helps: cue(pod.halves),
-      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}. ${cue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
+      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ')}. ${cue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
     })),
     status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
@@ -100,10 +100,16 @@ export function createDriftTray(initial: EveningController, update: (state: Even
       const pair = document.createElement('span'); pair.className = 'pod-pair'; pair.setAttribute('aria-hidden', 'true'); pair.style.transform = `rotate(${offer.angle}deg)`;
       for (const half of offer.halves) {
         const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
-        tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/><text x="23" y="10">${half.chime ? CHIME_MARK : ''}</text></svg>`; pair.appendChild(tile);
+        tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/></svg>`; pair.appendChild(tile);
       }
       const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.helps;
-      button.append(pair, name); button.addEventListener('click', event => {
+      button.append(pair, name);
+      // One decorative legend chip per chime-bearing card, fixed top-right and outside the rotating pair.
+      if (offer.halves.some(half => half.chime)) {
+        const chip = document.createElement('span'); chip.className = 'chime-key'; chip.setAttribute('aria-hidden', 'true'); chip.textContent = CHIME_MARK;
+        button.classList.add('has-chime'); button.appendChild(chip);
+      }
+      button.addEventListener('click', event => {
         const keyboardSelection = event.detail === 0 && document.activeElement === button;
         const next = select(state, i); if (next !== state) change(next, keyboardSelection);
       });

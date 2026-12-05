@@ -11,6 +11,7 @@ import { createBoardView } from './board-view';
 import { eveningController, ghost, type EveningController } from './evening-controller';
 import { createEveningSession } from './evening-session';
 import { createGameHud } from './game-hud';
+import { createDawnDialog } from './dawn-dialog';
 import { createVisitorPanel, plantedMessage, type PanelPreview } from './visitor-panel';
 
 /** The hover preview for a legal, unplanted ghost; rules decide everything. */
@@ -25,15 +26,16 @@ function livePreview(state: EveningController): PanelPreview | null {
 /** After Nightfall: who arrived, why they have their hearts, and one change that would have helped. */
 function arrival(before: GameState, after: GameState): string {
   const { reason, tip } = arrivalReason(before, after);
-  return `${reason}\n${tip}`;
+  // A visitor who left already has a lasting reason in the panel; only the tip is new.
+  return after.residents.length === before.residents.length ? tip : `${reason}\n${tip}`;
 }
 
 /**
  * One fresh run of an authored garden. Everything it creates (board view, session,
- * HUD, visitor panel, observers, listeners) is released by destroy(), so Replay or Next garden can remount.
+ * HUD, visitor panel, observers, listeners) is released by destroy(), so Restart, Next Level or Garden picker can remount.
  */
 export function mountPlayRun(app: Application, stage: Container, overlay: HTMLElement, onRestart: () => void,
-  options: { island?: GardenIsland; onNext?: () => void } = {}) {
+  options: { island?: GardenIsland; onNext?: () => void; onPicker?: () => void } = {}) {
   const content = options.island ?? FIRST_PLAYABLE_ISLAND;
   const hollow = content.shape.id === 'quiet-hollow';
   const initial = eveningController(newGame(content, hollow ? QUIET_HOLLOW_SEED : FIRST_PLAYABLE_SEED));
@@ -46,11 +48,12 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   slot.setAttribute('aria-hidden', 'true');
   const panels = document.createElement('aside');
   panels.className = 'play-panels';
-  const hud = createGameHud(initial.game, onRestart, options.onNext);
+  const dawn = createDawnDialog({ onRestart, onNext: options.onNext, onPicker: options.onPicker, onClose: () => hud.results.focus() });
+  const hud = createGameHud(initial.game, () => dawn.show(session.state.game));
   const visitors = createVisitorPanel(initial.game, null, hollow ? QUIET_HOLLOW_CLUE : undefined);
   visitors.element.classList.add('visitor-panel');
   panels.append(visitors.element, hud.element);
-  let lastGame = initial.game, report: string | undefined;
+  let lastGame = initial.game, report: string | undefined, dawnShown = false;
   const session = createEveningSession(initial, app.canvas, app.screen, island, {
     onChange(state) {
       const game = state.game;
@@ -62,12 +65,14 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       }
       lastGame = game;
       visitors.update(game, livePreview(state), report);
+      // Dawn results open once per run; the HUD's Dawn results button reopens them.
+      if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },
   });
   // Visitor wishes and the HUD legend replace the shell's generic critter cue during a run.
   session.shell.querySelector<HTMLElement>('.critter-cue')!.hidden = true;
   session.shell.querySelector('h1')!.textContent = content.shape.name;
-  composition.append(session.shell, slot, session.element, panels);
+  composition.append(session.shell, slot, session.element, panels, dawn.element);
   overlay.append(composition);
 
   function layout() {
@@ -97,6 +102,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       destroyed = true;
       observer.disconnect();
       window.removeEventListener('resize', layout);
+      dawn.destroy();
       session.destroy();
       hud.destroy();
       visitors.destroy();

@@ -20,7 +20,7 @@ export function scoreSentence(score: DawnScore): string {
 /** One actionable line toward the next star, using the run's actual score and residents. */
 export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): string {
   const stars = state.island.shape.stars;
-  if (score.stars >= stars.length) return 'All 3 stars! Replay to try a new layout.';
+  if (score.stars >= stars.length) return 'All 3 stars! Restart to play this garden again.';
   const need = stars[score.stars] - score.total;
   const lead = `Tip: ${need} more ${need === 1 ? 'point' : 'points'} for the next star.`;
   if (!score.fullMoon) {
@@ -37,7 +37,7 @@ export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): 
 }
 
 /** Standalone game status, critter key and final score. The caller owns placement in the page. */
-export function createGameHud(initial: GameState, onRestart: () => void, onNext?: () => void) {
+export function createGameHud(initial: GameState, onResults: () => void = () => {}) {
   const element = document.createElement('section');
   element.className = 'game-hud';
   element.setAttribute('aria-label', 'Garden status');
@@ -66,14 +66,12 @@ export function createGameHud(initial: GameState, onRestart: () => void, onNext?
     item.append(createCritterIcon(kind), text);
     key.append(item);
   }
-  const restart = document.createElement('button');
-  restart.type = 'button';
-  restart.textContent = 'Replay';
-  restart.addEventListener('click', onRestart);
-  const next = document.createElement('button');
-  next.type = 'button';
-  next.textContent = 'Next garden';
-  if (onNext) next.addEventListener('click', onNext);
+  // At dawn this reopens the results dialog, which owns Restart and the next step.
+  const results = document.createElement('button');
+  results.type = 'button';
+  results.className = 'dawn-results';
+  results.textContent = 'Dawn results';
+  results.addEventListener('click', onResults);
   const help = document.createElement('details');
   help.className = 'how-to-play';
   const summary = document.createElement('summary');
@@ -85,8 +83,7 @@ export function createGameHud(initial: GameState, onRestart: () => void, onNext?
   reference.setAttribute('aria-label', 'Scoring and creature reference');
   reference.append(explanation, key);
   help.append(summary, reference);
-  element.append(heading, hearts, total, stars, message, tip, help, restart);
-  if (onNext) element.append(next);
+  element.append(heading, hearts, total, stars, message, tip, help, results);
 
   function update(state: GameState, notice?: string) {
     const complete = state.phase === 'dawn';
@@ -102,16 +99,14 @@ export function createGameHud(initial: GameState, onRestart: () => void, onNext?
     message.textContent = notice ?? (score ? scoreSentence(score) : '');
     tip.textContent = score ? dawnTip(state, score) : '';
     explanation.textContent = scoreExplanation(state);
-    total.hidden = stars.hidden = restart.hidden = tip.hidden = !complete;
+    total.hidden = stars.hidden = results.hidden = tip.hidden = !complete;
     // At dawn the score sentence and tip replace the explanation, keeping the column within 720px.
     explanation.hidden = complete;
-    next.hidden = !complete;
   }
   function destroy() {
-    restart.removeEventListener('click', onRestart);
-    if (onNext) next.removeEventListener('click', onNext);
+    results.removeEventListener('click', onResults);
     element.remove();
   }
   update(initial);
-  return { element, update, destroy };
+  return { element, update, destroy, results };
 }

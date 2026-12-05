@@ -105,13 +105,16 @@ export function critterSvg(kind: CritterKind): string {
   return `<svg viewBox="-21 -21 42 42" aria-hidden="true" focusable="false">${backing}${art.shapes.map(svgShape).join('')}</svg>`;
 }
 
-/** A DOM icon with an accessible name and a tooltip naming the critter and species. */
-export function createCritterIcon(kind: CritterKind): HTMLElement {
+/** A DOM icon with an accessible name and a tooltip, or hidden art when text beside it names the critter. */
+export function createCritterIcon(kind: CritterKind, decorative = false): HTMLElement {
   const icon = document.createElement('span');
   icon.className = `critter-icon critter-${kind}`;
-  icon.setAttribute('role', 'img');
-  icon.setAttribute('aria-label', critterLabel(kind));
-  icon.title = critterLabel(kind);
+  if (decorative) icon.setAttribute('aria-hidden', 'true');
+  else {
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', critterLabel(kind));
+    icon.title = critterLabel(kind);
+  }
   icon.innerHTML = critterSvg(kind);
   return icon;
 }

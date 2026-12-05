@@ -1,15 +1,37 @@
 import { visibleVisitors, type GameState } from '../rules/game';
 import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { type Preview } from '../rules/preview';
-import { createCritterIcon, critterLabel } from './critter-art';
-import { heartsText } from './heart-reasons';
+import { type Terrain } from '../rules/island';
+import { createCritterIcon } from './critter-art';
+import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
+import { departedNotes, habitatText, heartsText } from './heart-reasons';
 
-const wishes: Record<CritterKind, string> = {
-  'roly-poly': 'Wishes for a large patch of moss.',
-  axolotl: 'Wishes for pond tiles nearby.',
-  'goat-kid': 'Wishes for wind chimes nearby.',
-  tortoise: 'Wishes for a quiet spot away from neighbours and wind chimes.',
+type PrefIcon = Terrain | 'chime';
+const scoring: Record<CritterKind, { readonly icons: readonly PrefIcon[]; readonly text: string }> = {
+  'roly-poly': { icons: ['moss'], text: 'Earns a heart per 2 hexes of its moss patch, up to 3.' },
+  axolotl: { icons: ['pond'], text: 'Earns a heart for each adjacent Pond, up to 3.' },
+  'goat-kid': { icons: ['chime'], text: 'Earns a heart for each wind chime on or next to it, up to 3.' },
+  tortoise: { icons: [], text: 'Starts with 3 hearts; loses one per neighbour or nearby wind chime.' },
 };
+
+/** Where a visitor can settle, then how it earns hearts, as short icon-and-text lines from the rules. */
+export function visitorPrefs(kind: CritterKind) {
+  const habitat = habitatText(kind), anywhere = habitat === 'anywhere planted';
+  return [
+    { icons: anywhere ? [] : CRITTERS[kind].terrains,
+      text: anywhere ? 'Settles on any free planted tile.' : `Needs a free ${habitat} tile to settle.` },
+    scoring[kind],
+  ];
+}
+
+function prefIcon(icon: PrefIcon): HTMLElement {
+  const span = document.createElement('span');
+  span.setAttribute('aria-hidden', 'true');
+  if (icon === 'chime') { span.className = 'chime-key'; span.textContent = CHIME_MARK; return span; }
+  span.className = `pod-half ${icon}`;
+  span.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${TERRAIN_MARKS[icon]}"/></svg>`;
+  return span;
+}
 
 /** After planting, the panel points at the next step instead of the preview prompt. */
 export function plantedMessage(state: GameState): string {
@@ -25,14 +47,14 @@ const change = (before: number, after: number) => after === before ? `${before} 
 /** Text-only presentation data, also useful to non-DOM consumers. */
 export function visitorPanelContent(state: GameState, preview?: PanelPreview | null, message?: string, showLineup = false) {
   const visitors = state.phase === 'dawn' ? [] : visibleVisitors(state).slice(0, showLineup ? 3 : 2);
-  const entries = visitors.map(visitor => ({
+  const entries = visitors.map((visitor, index) => ({
     critter: visitor.kind,
     name: CRITTERS[visitor.kind].nickname,
-    kind: CRITTERS[visitor.kind].name,
-    label: critterLabel(visitor.kind),
-    wish: wishes[visitor.kind],
+    title: `${CRITTERS[visitor.kind].nickname} · Night ${state.night + index}${index ? '' : ' · Tonight'}`,
+    prefs: visitorPrefs(visitor.kind),
   }));
-  const details: string[] = [];
+  // Lasting reasons come first and survive later hovers, placements and Nightfalls.
+  const details: string[] = departedNotes(state);
   if (message) details.push(...message.split('\n'));
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
@@ -76,17 +98,21 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
     }
     if (entries.length) {
       const list = document.createElement('ol');
-      entries.forEach((entry, index) => {
+      entries.forEach(entry => {
         const item = document.createElement('li');
         item.className = 'visitor-entry';
         item.dataset.kind = entry.critter;
         const title = document.createElement('h3');
-        title.textContent = `${index === 0 ? 'Tonight' : 'Coming up'}${planClue ? ` · Night ${state.night + index}` : ''}: ${entry.name} (${entry.kind})`;
-        const wish = document.createElement('p');
-        wish.textContent = entry.wish;
+        title.textContent = entry.title;
         const text = document.createElement('div');
-        text.append(title, wish);
-        item.append(createCritterIcon(entry.critter), text);
+        text.append(title, ...entry.prefs.map(pref => {
+          const line = document.createElement('p');
+          line.className = 'visitor-pref';
+          line.append(...pref.icons.map(prefIcon), pref.text);
+          return line;
+        }));
+        // The name is in the heading, so the art is decorative.
+        item.append(createCritterIcon(entry.critter, true), text);
         list.append(item);
       });
       element.append(list);

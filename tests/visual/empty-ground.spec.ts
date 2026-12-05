@@ -74,7 +74,7 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
 
 test('keyboard-only selection, full footprint, reasons, placement and remount cleanup', async ({ page, browserName }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start Garden' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Tutorial' })).toBeFocused();
   await page.keyboard.press('Enter');
   // Traverse the native tab order without pointer input or direct focus calls.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'; // Safari's default button navigation uses Option+Tab.
@@ -155,7 +155,7 @@ test('keyboard-only selection, full footprint, reasons, placement and remount cl
 
 test('legal footprint can be planted with Enter', async ({ page, browserName }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start Garden' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Tutorial' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('.pod-card').first()).toBeVisible();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';

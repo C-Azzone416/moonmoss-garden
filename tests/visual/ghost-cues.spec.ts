@@ -29,12 +29,19 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
       legalityCross &&= overlay.children.every((half: any) => !hasCross(half.children[0]));
       const withChime = { ...state, selection: { ...state.selection, pod: { id: 'controlled', halves: [{ ...half, chime: true }, half] } } };
       board.update(withChime);
-      chimeAddsDrawing &&= instructions((board.view.children[1] as any).children[0].children[1]) !== mark;
+      // The ghost has no ink cross: the terrain mark is unchanged and a separate gold labelled key sits on the flagged half only.
+      const chimed = (board.view.children[1] as any).children;
+      const key = (h: any) => h.children.filter((c: any) => c.label === 'chime-key');
+      chimeAddsDrawing &&= instructions(chimed[0].children[1]) === mark && key(chimed[0]).length === 1 && key(chimed[1]).length === 0
+        && key(chimed[0])[0].context.instructions.some((i: any) => i.action === 'fill' && i.data.style.color === 0xf2cf63)
+        && key(chimed[0])[0].x === 20 && key(chimed[0])[0].y === -7;
       const withSecondChime = { ...state, selection: { ...state.selection, pod: { id: 'controlled', halves: [half, { ...half, chime: true }] } } };
       board.update(withSecondChime);
       const secondChimeOverlay = board.view.children[1] as any;
-      secondChimeAddsDrawing &&= instructions(secondChimeOverlay.children[1].children[1]) !== mark
-        && instructions(secondChimeOverlay.children[0].children[1]) === mark;
+      secondChimeAddsDrawing &&= instructions(secondChimeOverlay.children[1].children[1]) === mark
+        && instructions(secondChimeOverlay.children[0].children[1]) === mark
+        && secondChimeOverlay.children[1].children.filter((c: any) => c.label === 'chime-key').length === 1
+        && secondChimeOverlay.children[0].children.every((c: any) => c.label !== 'chime-key');
       board.update({ ...state, selection: { ...state.selection, anchor: { q: 0, r: 0 } } });
       legalityCross &&= (board.view.children[1] as any).children.every((half: any) => hasCross(half.children[0]));
     }
