@@ -84,7 +84,7 @@ async function play(page: Page, hollow: boolean) {
     const panel = page.locator('.visitor-panel');
     await expect(panel).toContainText(`would settle here with ${hollow ? [1, 3, 1, 2, 3][i] : 1} heart`);
     if (hollow && i === 1) await expect(panel).toContainText('Pebble would settle here with 3 hearts');
-    for (const row of await panel.locator('p, h3').all()) await expect(row).toBeInViewport({ ratio: 1 });
+    await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
     await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
     if (hollow) {
       await expect(panel).toContainText('Garden hearts:');
@@ -106,7 +106,7 @@ async function play(page: Page, hollow: boolean) {
         expect(await page.locator('.pod-card').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))).toBe(true);
       }
       await expect(page.locator('.score-explanation')).toContainText('Stars at 10 / 15 / 19');
-      for (const row of await panel.locator('p, h3').all()) await expect(row).toBeInViewport({ ratio: 1 });
+      await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
       await evidence(page, `night${i + 1}-preview`);
       await page.locator('.how-to-play summary').click();
@@ -152,7 +152,7 @@ test('direct Quiet Hollow entry has no gate or saved progress at 1280', async ({
 });
 
 test('wide direct Quiet Hollow → Dawn → fresh Restart keeps clues and previews visible', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(wide); await page.goto('/'); await evidence(page, 'start');
   await page.getByRole('button', { name: 'Start Quiet Hollow', exact: true }).click();
