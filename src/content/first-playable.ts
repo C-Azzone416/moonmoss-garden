@@ -10,7 +10,7 @@ export const FIRST_PLAYABLE_SEED = 3;
 
 export const FIRST_PLAYABLE_ISLAND: GardenIsland = {
   shape: {
-    id: 'moonmoss-garden', name: 'Moonmoss Garden',
+    id: 'moonmoss-garden', name: 'Tutorial',
     // Radius 2 (19 hexes): enough room for three nights, and larger, more readable critter tokens.
     hexes: withinRange(hex(0, 0), 2), mooring: hex(0, 0),
     nights: 3, stars: [2, 4, 6],

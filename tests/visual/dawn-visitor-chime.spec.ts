@@ -124,7 +124,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await results.click();
   await dialog.getByRole('button', { name: 'Garden picker' }).click();
   await expect(page.locator('.start-screen')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start Garden' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Tutorial' })).toBeFocused();
   for (const [selector, count] of [['.play-composition', 0], ['dialog', 0], ['canvas', 1], ['.start-screen', 1]] as const) await expect(page.locator(selector)).toHaveCount(count);
   await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
   await fresh(page, 'Quiet Hollow');
@@ -134,8 +134,8 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
 test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation and locking, Next Level', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
-  await page.getByRole('button', { name: 'Start Garden' }).click();
-  await fresh(page, 'Moonmoss Garden');
+  await page.getByRole('button', { name: 'Tutorial' }).click();
+  await fresh(page, 'Tutorial');
   const panel = page.locator('.visitor-panel'), badges = page.locator('.drift-tray .chime-key');
   await expect(page.locator('.visitor-entry h3')).toHaveText(['Pip · Night 1 · Tonight', 'Nib · Night 2']);
   await expect(page.locator('.visitor-entry[data-kind=axolotl]')).toContainText('Needs a free Pond tile to settle.');
@@ -184,7 +184,7 @@ test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation an
   await plant(page, false, ZERO[2]);
   await expect(badges).toHaveCount(0); // the replacement offer has no chime: no stale badge
   await page.getByRole('button', { name: 'Nightfall' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Dawn in Moonmoss Garden' });
+  const dialog = page.getByRole('dialog', { name: 'Dawn in Tutorial' });
   await expect(dialog).toHaveAccessibleDescription('2 of 3 stars · Total 5');
   await expect(dialog).not.toContainText('left because');
   await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Next Level', 'Close']);

@@ -81,13 +81,13 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(viewport);
   await page.goto('/');
-  // Start screen only: title, one-line goal, Start Garden.
+  // Start screen only: title, one-line goal, Tutorial button.
   await expect(page.getByRole('heading', { name: 'Moonmoss Garden' })).toBeVisible();
   await expect(page.locator('.start-screen p')).toHaveText(/three nights/);
   await expect(page.locator('.drift-tray')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/Development|fixture/i);
   if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-start-${browserName}-${viewport.width}.png` });
-  await page.getByRole('button', { name: 'Start Garden' }).click();
+  await page.getByRole('button', { name: 'Tutorial' }).click();
   await expect(page.locator('.start-screen')).toHaveCount(0);
 
   const hud = page.locator('.game-hud'), visitors = page.locator('.visitor-panel');

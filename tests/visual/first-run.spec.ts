@@ -3,17 +3,17 @@ import { test, expect, type Page } from '@playwright/test';
 // v1 is desktop-only (docs/decisions.md).
 const VIEWPORTS = [{ width: 2722, height: 1534 }, { width: 1280, height: 800 }];
 
-/** The plain URL opens on the Start screen; the game mounts after Start Garden. */
+/** The plain URL opens on the Start screen; the game mounts after Tutorial is picked. */
 async function startGarden(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start Garden' }).click();
+  await page.getByRole('button', { name: 'Tutorial' }).click();
 }
 
 test('plain URL is the labeled, playable game', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await startGarden(page);
-  await expect(page.getByRole('heading', { name: 'Moonmoss Garden' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tutorial' })).toBeVisible();
   await expect(page.getByText('Add a piece each night, then see which critters settle.', { exact: true })).toBeVisible();
   await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
   await expect(page.locator('.hint')).toHaveText('First: choose a pod below.');

@@ -8,7 +8,7 @@ const l2 = [{ id: 'still-water', q: 1, r: -2, d: 4 }, { id: 'pond-bank', q: -1, 
 
 async function fresh(page: Page, hollow: boolean) {
   for (const selector of ['.play-composition', '.first-run-shell', '.drift-tray', '.visitor-panel', '.game-hud', 'canvas']) await expect(page.locator(selector)).toHaveCount(1);
-  await expect(page.locator('.first-run-shell h1')).toHaveText(hollow ? 'Quiet Hollow' : 'Moonmoss Garden');
+  await expect(page.locator('.first-run-shell h1')).toHaveText(hollow ? 'Quiet Hollow' : 'Tutorial');
   await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-selected', 'none');
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
@@ -115,18 +115,18 @@ async function play(page: Page, hollow: boolean) {
   await expect(page.locator('.game-hud').getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText('Stars: 3 of 3', { exact: true })).toBeInViewport({ ratio: 1 });
   // Every Dawn, including after Restart, opens its results once, with exactly the clean actions.
-  const dialog = page.getByRole('dialog', { name: `Dawn in ${hollow ? 'Quiet Hollow' : 'Moonmoss Garden'}` });
+  const dialog = page.getByRole('dialog', { name: `Dawn in ${hollow ? 'Quiet Hollow' : 'Tutorial'}` });
   await expect(dialog).toHaveAccessibleDescription(hollow ? '3 of 3 stars · Total 11' : '3 of 3 stars · Total 9');
   await expect(dialog.getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByRole('button')).toHaveText(['Restart', hollow ? 'Garden picker' : 'Next Level', 'Close']);
   if (hollow) await evidence(page, 'dawn');
 }
 
-test('Start → L1 Dawn → Next Level → Quiet Hollow Dawn → Restart score at 1280', async ({ page }) => {
+test('Start → Tutorial Dawn → Next Level → Quiet Hollow Dawn → Restart score at 1280', async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(small); await page.goto('/'); await evidence(page, 'start');
-  await page.getByRole('button', { name: 'Start Garden', exact: true }).click();
+  await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
   await fresh(page, false); await play(page, false);
   await page.getByRole('button', { name: 'Next Level', exact: true }).click();
   await fresh(page, true); await play(page, true);
