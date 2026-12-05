@@ -10,6 +10,7 @@ import { mountPlayRun } from './game/play-run';
 import { FIRST_PLAYABLE_ISLAND } from './content/first-playable';
 import { QUIET_HOLLOW_ISLAND } from './content/quiet-hollow';
 import type { GardenIsland } from './rules';
+import type { QuietHollowDeal } from './content/quiet-hollow-deals';
 import { createStartScreen } from './game/start-screen';
 import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
@@ -46,17 +47,17 @@ async function start() {
   let run: ReturnType<typeof mountPlayRun> | null = null;
   let picker: ReturnType<typeof createStartScreen> | null = null;
   // Each mount replaces the previous run or picker; player-started runs move focus to the first pod.
-  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false) => {
+  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false, deal?: QuietHollowDeal) => {
     run?.destroy();
-    run = mountPlayRun(app, app.stage, overlay, () => startRun(content, true), {
-      island: content, onNext: content === FIRST_PLAYABLE_ISLAND ? () => startRun(QUIET_HOLLOW_ISLAND, true) : undefined, onPicker: showPicker,
+    run = mountPlayRun(app, app.stage, overlay, () => startRun(content, true, deal), {
+      island: content, seed: deal?.seed, dealLabel: deal?.id === 'original' ? undefined : deal?.label, onNext: content === FIRST_PLAYABLE_ISLAND ? () => startRun(QUIET_HOLLOW_ISLAND, true) : undefined, onPicker: showPicker,
     });
     island = run.island;
     if (focus) overlay.querySelector<HTMLElement>('.pod-card')?.focus();
   };
   function showPicker() {
     run?.destroy(); run = null; island = null;
-    picker = createStartScreen(content => { picker = null; startRun(content, true); });
+    picker = createStartScreen((content, deal) => { picker = null; startRun(content, true, deal); });
     overlay.append(picker.element);
     picker.button.focus();
   }

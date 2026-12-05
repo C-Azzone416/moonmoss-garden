@@ -35,10 +35,10 @@ function arrival(before: GameState, after: GameState): string {
  * HUD, visitor panel, observers, listeners) is released by destroy(), so Restart, Next Level or Garden picker can remount.
  */
 export function mountPlayRun(app: Application, stage: Container, overlay: HTMLElement, onRestart: () => void,
-  options: { island?: GardenIsland; onNext?: () => void; onPicker?: () => void } = {}) {
+  options: { island?: GardenIsland; seed?: number; dealLabel?: string; onNext?: () => void; onPicker?: () => void } = {}) {
   const content = options.island ?? FIRST_PLAYABLE_ISLAND;
   const hollow = content.shape.id === 'quiet-hollow';
-  const initial = eveningController(newGame(content, hollow ? QUIET_HOLLOW_SEED : FIRST_PLAYABLE_SEED));
+  const initial = eveningController(newGame(content, options.seed ?? (hollow ? QUIET_HOLLOW_SEED : FIRST_PLAYABLE_SEED)));
   const island = createBoardView(initial.game.board, initial.game.residents);
   stage.addChild(island.view);
   const composition = document.createElement('div');
@@ -71,7 +71,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   });
   // Visitor wishes and the HUD legend replace the shell's generic critter cue during a run.
   session.shell.querySelector<HTMLElement>('.critter-cue')!.hidden = true;
-  session.shell.querySelector('h1')!.textContent = content.shape.name;
+  session.shell.querySelector('h1')!.textContent = options.dealLabel ? `${content.shape.name} — ${options.dealLabel}` : content.shape.name;
   composition.append(session.shell, slot, session.element, panels, dawn.element);
   overlay.append(composition);
 
