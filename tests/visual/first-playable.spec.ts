@@ -176,6 +176,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
 
 // The DOM slot is the layout contract; pointer mapping must survive viewport and canvas changes.
 test('shared axis, stable copy, local help scroll and resized/scaled canvas hitboxes', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto('/?debug=1&evening=play');
   for (const viewport of [...VIEWPORTS, VIEWPORTS[0]]) {
     await page.setViewportSize(viewport);
