@@ -10,16 +10,26 @@ import { PALETTE } from './palette';
 
 const SIZE = BOARD_HEX_SIZE;
 
-function terrainMark(half: ReturnType<typeof cellAt>) {
+function terrainMark(half: ReturnType<typeof cellAt>, inkChime = true) {
   const mark = new Graphics();
   if (half?.terrain === 'moss') mark.moveTo(-8, 5).lineTo(-4, -5).lineTo(0, 5).lineTo(5, -7).lineTo(8, 5);
   if (half?.terrain === 'pond') mark.moveTo(-11, -3).quadraticCurveTo(-5, -8, 0, -3).quadraticCurveTo(5, 2, 11, -3).moveTo(-9, 5).quadraticCurveTo(0, 0, 9, 5);
   if (half?.terrain === 'moonflower') mark.circle(0, 0, 3).circle(-7, 0, 2).circle(7, 0, 2).circle(0, -7, 2).circle(0, 7, 2);
   if (half?.terrain === 'stone') mark.ellipse(0, 0, 10, 6).moveTo(-4, 0).lineTo(4, 0);
   mark.stroke({ color: PALETTE.ink, alpha: 0.5, width: 1.5 });
-  if (half?.chime) mark.moveTo(13, -19).lineTo(13, -9).moveTo(9, -13).lineTo(17, -13).stroke({ color: PALETTE.ink, width: 2 });
+  if (inkChime && half?.chime) mark.moveTo(13, -19).lineTo(13, -9).moveTo(9, -13).lineTo(17, -13).stroke({ color: PALETTE.ink, width: 2 });
   return mark;
 }
+
+/** Legend-matching chime key (gold disk, ink border, four-point sparkle) for a flagged ghost half. */
+function chimeKey() {
+  const key = new Graphics({ label: 'chime-key' }).circle(0, 0, CHIME_KEY.r).fill(PALETTE.chime).stroke({ color: PALETTE.ink, width: 1.5 });
+  key.moveTo(0, -5.5).quadraticCurveTo(0.8, -0.8, 5.5, 0).quadraticCurveTo(0.8, 0.8, 0, 5.5).quadraticCurveTo(-0.8, 0.8, -5.5, 0).quadraticCurveTo(-0.8, -0.8, 0, -5.5).fill(PALETTE.ink);
+  key.position.set(CHIME_KEY.x, CHIME_KEY.y);
+  return key;
+}
+/** Off both invalid-cross diagonals and clear of every terrain mark. */
+export const CHIME_KEY = { x: 20, y: -7, r: 8 };
 
 /** Board-local coordinates make pointer mapping independent of the scene transform. */
 function buildBoardView(board: Board, critters: readonly Critter[] = []) {
@@ -128,7 +138,8 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
           .fill({ color, alpha: candidate.legal ? 0.78 : 0.22 }).stroke({ color: PALETTE.ink, alpha: candidate.legal ? 0.8 : 0.45, width: 2 });
         if (!candidate.legal) shape.moveTo(-19, -19).lineTo(19, 19).moveTo(19, -19).lineTo(-19, 19)
           .stroke({ color: PALETTE.ink, alpha: 0.45, width: 1.5 });
-        half.addChild(shape, terrainMark(pod.halves[i]));
+        half.addChild(shape, terrainMark(pod.halves[i], false));
+        if (pod.halves[i].chime) half.addChild(chimeKey());
         overlay.addChild(half);
       }
     },

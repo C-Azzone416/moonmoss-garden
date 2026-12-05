@@ -98,14 +98,18 @@ export function createDriftTray(initial: EveningController, update: (state: Even
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
       const pair = document.createElement('span'); pair.className = 'pod-pair'; pair.setAttribute('aria-hidden', 'true'); pair.style.transform = `rotate(${offer.angle}deg)`;
-      for (const [h, half] of offer.halves.entries()) {
+      for (const half of offer.halves) {
         const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
         tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/></svg>`; pair.appendChild(tile);
-        // The legend's chime badge sits on the flagged half inside the rotating pair, outside the hex clip.
-        if (half.chime) { const badge = document.createElement('span'); badge.className = 'chime-key'; badge.dataset.half = String(h); badge.textContent = CHIME_MARK; pair.appendChild(badge); }
       }
       const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.helps;
-      button.append(pair, name); button.addEventListener('click', event => {
+      button.append(pair, name);
+      // One decorative legend chip per chime-bearing card, fixed top-right and outside the rotating pair.
+      if (offer.halves.some(half => half.chime)) {
+        const chip = document.createElement('span'); chip.className = 'chime-key'; chip.setAttribute('aria-hidden', 'true'); chip.textContent = CHIME_MARK;
+        button.classList.add('has-chime'); button.appendChild(chip);
+      }
+      button.addEventListener('click', event => {
         const keyboardSelection = event.detail === 0 && document.activeElement === button;
         const next = select(state, i); if (next !== state) change(next, keyboardSelection);
       });

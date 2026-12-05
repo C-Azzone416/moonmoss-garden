@@ -45,13 +45,14 @@ async function fresh(page: Page, garden: string) {
   await expect(page.locator('.visitor-panel')).not.toContainText('left because');
 }
 
-/** The badge must sit on the flagged half: nearer that half's centre than the other's, at any rotation. */
-async function badgeHalf(page: Page, id: string) {
-  return page.locator(`[data-pod-id="${id}"] .pod-pair`).evaluate(pair => {
-    const centre = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
-    const badge = centre(pair.querySelector('.chime-key')!);
-    const d = [...pair.querySelectorAll('.pod-half')].map(centre).map(c => Math.hypot(c.x - badge.x, c.y - badge.y));
-    return d[0] < d[1] ? 0 : 1;
+/** The card carries one decorative chip as a direct child, outside the rotating pair, pinned top-right at any rotation. */
+async function chipPinned(page: Page, id: string) {
+  return page.locator(`[data-pod-id="${id}"]`).evaluate(card => {
+    const chip = card.querySelector(':scope > .chime-key')!.getBoundingClientRect(), box = card.getBoundingClientRect();
+    const pair = card.querySelector('.pod-pair')!, name = card.querySelector('.pod-name')!.getBoundingClientRect();
+    const art = [...pair.querySelectorAll('.pod-half')].map(h => h.getBoundingClientRect());
+    const clear = (r: DOMRect) => r.right <= chip.left || r.left >= chip.right || r.bottom <= chip.top || r.top >= chip.bottom;
+    return { top: Math.round(chip.top - box.top), right: Math.round(box.right - chip.right), nested: pair.querySelector('.chime-key') !== null, clear: art.every(clear) && clear(name) };
   });
 }
 
@@ -130,7 +131,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   expect(errors).toEqual([]);
 });
 
-test('tutorial: Nib clue, real 0-heart settle, chime badge on its half through rotation and locking, Next Level', async ({ page }) => {
+test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation and locking, Next Level', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.getByRole('button', { name: 'Start Garden' }).click();
@@ -143,27 +144,39 @@ test('tutorial: Nib clue, real 0-heart settle, chime badge on its half through r
   await plant(page, false, ZERO[0]);
   await page.getByRole('button', { name: 'Nightfall' }).click();
 
-  // Night 2 deals Chiming Flowers: one gold badge, on its chime half only.
+  // Night 2 deals Chiming Flowers: one gold chip on the card.
   const chime = page.locator('[data-pod-id=chiming-flowers]');
   await expect(badges).toHaveCount(1);
-  await expect(chime.locator('.chime-key')).toHaveAttribute('data-half', '0');
+  await expect(chime.locator('> .chime-key')).toHaveCount(1);
   await expect(chime.locator('.chime-key')).toHaveText('✦');
   expect(await chime.locator('.chime-key').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(242, 207, 99)');
   await expect(chime).toHaveAttribute('aria-label', /^Pod \d: moonflower with wind chime and moonflower\./);
-  expect(await badgeHalf(page, 'chiming-flowers')).toBe(0);
+  const pinned = await chipPinned(page, 'chiming-flowers');
+  expect(pinned).toMatchObject({ nested: false, clear: true });
+  expect(pinned.top).toBeGreaterThan(0); expect(pinned.right).toBeGreaterThan(0);
   await evidence(page, 'tutorial-tray-chime-unselected');
   await chime.click();
   for (let turn = 1; turn <= 5; turn++) {
     await page.keyboard.press('r');
-    expect(await badgeHalf(page, 'chiming-flowers')).toBe(0);
+    expect(await chipPinned(page, 'chiming-flowers')).toEqual(pinned); // same inset and no overlap at every rotation
   }
   await page.mouse.move(...Object.values(await pointAt(page, false, 1, -1)) as [number, number]);
   await evidence(page, 'tutorial-tray-chime-selected-ghost');
+  // Opt-in evidence: invalid chime ghost (the centre hex is planted) and a plain pod's ghost, each with its status.
+  if (env.DAWN_POLISH_EVIDENCE) {
+    await page.mouse.move(...Object.values(await pointAt(page, false, 0, 0)) as [number, number]);
+    await expect(page.locator('.drift-status')).not.toContainText('This pod fits');
+    await evidence(page, 'tutorial-chime-ghost-invalid');
+    await page.locator('[data-pod-id=moss-bank]').click();
+    await page.mouse.move(...Object.values(await pointAt(page, false, 1, -1)) as [number, number]);
+    await expect(page.locator('.drift-status')).toContainText('This pod fits');
+    await evidence(page, 'tutorial-plain-ghost');
+  }
 
   await plant(page, false, ZERO[1]);
   await expect(chime).toBeDisabled();
   await expect(badges).toHaveCount(1); // still offered while locked
-  expect(await badgeHalf(page, 'chiming-flowers')).toBe(0);
+  expect(await chipPinned(page, 'chiming-flowers')).toMatchObject({ nested: false, clear: true });
   await page.getByRole('button', { name: 'Nightfall' }).click();
   await expect(panel).toContainText('Nib settled with 0 hearts because no other Pond hex is next to it.');
   await expect(page.getByText('left because')).toHaveCount(0);
