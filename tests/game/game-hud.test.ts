@@ -23,10 +23,10 @@ vi.stubGlobal('document', { createElement: (tag: string) => new ElementStub(tag)
 afterEach(() => vi.clearAllMocks());
 
 const parts = (hud: { element: HTMLElement }) => {
-  const [heading, hearts, total, stars, message, tip, help, restart] = (hud.element as unknown as ElementStub).children;
+  const [heading, hearts, total, stars, message, tip, help, results] = (hud.element as unknown as ElementStub).children;
   const [summary, reference] = help.children;
   const [explanation, key] = reference.children;
-  return { heading, hearts, total, stars, message, tip, help, summary, explanation, key, restart };
+  return { heading, hearts, total, stars, message, tip, help, summary, explanation, key, results };
 };
 
 describe('game HUD', () => {
@@ -78,17 +78,17 @@ describe('game HUD', () => {
     expect(scoreSentence(s(3, 2, 4))).toBe('Score 9 = 3 hearts + 2 for your biggest moss patch + 4 Full Moon bonus.');
   });
 
-  it('shows Dawn score, sentence, tip and equality at every star threshold, and cleans up restart', () => {
+  it('shows Dawn score, sentence, tip and equality at every star threshold, and a Dawn results button that reopens the dialog', () => {
     const base = { ...eveningFixture('initial', 40).game, phase: 'dawn' as const, floated: 1 };
     const points = dawnScore(base).total;
-    const restart = vi.fn();
-    const hud = createGameHud(base, restart);
-    const { heading, hearts, total, stars, message, tip, restart: button } = parts(hud);
+    const reopen = vi.fn();
+    const hud = createGameHud(base, reopen);
+    const { heading, hearts, total, stars, message, tip, results: button } = parts(hud);
     for (let count = 0; count <= 3; count++) {
       const targets = [0, 1, 2].map(i => points + (i < count ? 0 : 1)) as [number, number, number];
       hud.update({ ...base, island: { ...base.island, shape: { ...base.island.shape, stars: targets } } });
       expect(stars.textContent).toBe(`Stars: ${count} of 3`);
-      expect(tip.textContent).toEqual(count === 3 ? 'All 3 stars! Replay to try a new layout.' : expect.stringMatching(/^Tip: 1 more point for the next star\. /));
+      expect(tip.textContent).toEqual(count === 3 ? 'All 3 stars! Restart to play this garden again.' : expect.stringMatching(/^Tip: 1 more point for the next star\. /));
     }
     expect(heading.textContent).toContain('game complete');
     expect(hearts.textContent).toBe(`Hearts: ${dawnScore(base).hearts}`);
@@ -96,8 +96,10 @@ describe('game HUD', () => {
     expect(message.textContent).toBe(scoreSentence(dawnScore(base)));
     expect(tip.hidden).toBe(false);
     expect(parts(hud).explanation.hidden).toBe(true);
-    button.click(); expect(restart).toHaveBeenCalledOnce();
-    hud.destroy(); button.click(); expect(restart).toHaveBeenCalledOnce();
+    expect(button.textContent).toBe('Dawn results');
+    expect(button.hidden).toBe(false);
+    button.click(); expect(reopen).toHaveBeenCalledOnce();
+    hud.destroy(); button.click(); expect(reopen).toHaveBeenCalledOnce();
     expect((hud.element as unknown as ElementStub).removed).toBe(true);
   });
 

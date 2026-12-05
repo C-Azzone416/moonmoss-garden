@@ -144,3 +144,17 @@ export function arrivalReason(planted: GameState, after: GameState) {
         : `No pod on offer that night could give ${name} more hearts.`,
   };
 }
+
+const ARRIVAL_PRONOUN: Partial<Record<CritterKind, string>> = { axolotl: 'he' };
+
+/**
+ * Lasting reasons for visitors who left: a visitor whose night has finished and who is not a
+ * resident floated away. Settled critters stay residents even with 0 hearts, so they never appear.
+ */
+export function departedNotes(state: GameState): string[] {
+  const finished = state.phase === 'dawn' ? state.island.visitors.length : state.night - 1;
+  return state.island.visitors.slice(0, finished).filter(v => !state.residents.some(r => r.id === v.id)).map(v => {
+    const habitat = habitatText(v.kind) === 'anywhere planted' ? 'planted' : habitatText(v.kind);
+    return `${CRITTERS[v.kind].nickname} left because there was no open ${habitat} tile when ${ARRIVAL_PRONOUN[v.kind] ?? 'it'} arrived.`;
+  });
+}

@@ -40,7 +40,7 @@ export function trayPresentation(state: EveningController) {
       halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
       angle: slot === i && direction && !dawn ? -direction * 60 : 0,
       helps: cue(pod.halves),
-      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with chime' : ''}`).join(' and ')}. ${cue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
+      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ')}. ${cue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
     })),
     status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
@@ -98,9 +98,11 @@ export function createDriftTray(initial: EveningController, update: (state: Even
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
       const pair = document.createElement('span'); pair.className = 'pod-pair'; pair.setAttribute('aria-hidden', 'true'); pair.style.transform = `rotate(${offer.angle}deg)`;
-      for (const half of offer.halves) {
+      for (const [h, half] of offer.halves.entries()) {
         const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
-        tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/><text x="23" y="10">${half.chime ? CHIME_MARK : ''}</text></svg>`; pair.appendChild(tile);
+        tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/></svg>`; pair.appendChild(tile);
+        // The legend's chime badge sits on the flagged half inside the rotating pair, outside the hex clip.
+        if (half.chime) { const badge = document.createElement('span'); badge.className = 'chime-key'; badge.dataset.half = String(h); badge.textContent = CHIME_MARK; pair.appendChild(badge); }
       }
       const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.helps;
       button.append(pair, name); button.addEventListener('click', event => {

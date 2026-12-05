@@ -44,22 +44,26 @@ async function start() {
   // The play route mounts runs on demand; other routes show one static development board.
   let island: { view: Container; bounds: { minX: number; maxX: number; minY: number; maxY: number }; hover(p: { x: number; y: number } | null): unknown } | null = null;
   let run: ReturnType<typeof mountPlayRun> | null = null;
-  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND) => {
+  let picker: ReturnType<typeof createStartScreen> | null = null;
+  // Each mount replaces the previous run or picker; player-started runs move focus to the first pod.
+  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false) => {
     run?.destroy();
-    run = mountPlayRun(app, app.stage, overlay, () => startRun(content), {
-      island: content, onNext: content === FIRST_PLAYABLE_ISLAND ? () => startRun(QUIET_HOLLOW_ISLAND) : undefined,
+    run = mountPlayRun(app, app.stage, overlay, () => startRun(content, true), {
+      island: content, onNext: content === FIRST_PLAYABLE_ISLAND ? () => startRun(QUIET_HOLLOW_ISLAND, true) : undefined, onPicker: showPicker,
     });
     island = run.island;
+    if (focus) overlay.querySelector<HTMLElement>('.pod-card')?.focus();
   };
-  // DEV-only `?debug=1&evening=play` skips the Start screen for focused session tests.
-  if (route.kind === 'play' && route.autostart && import.meta.env.DEV) {
-    startRun();
-    window.addEventListener('pagehide', () => run?.destroy(), { once: true });
-  } else if (play) {
-    const start = createStartScreen(startRun);
-    overlay.append(start.element);
-    start.button.focus();
-    window.addEventListener('pagehide', () => { start.destroy(); run?.destroy(); }, { once: true });
+  function showPicker() {
+    run?.destroy(); run = null; island = null;
+    picker = createStartScreen(content => { picker = null; startRun(content, true); });
+    overlay.append(picker.element);
+    picker.button.focus();
+  }
+  if (route.kind === 'play') {
+    // DEV-only `?debug=1&evening=play` skips the Start screen for focused session tests.
+    if (route.autostart && import.meta.env.DEV) startRun(); else showPicker();
+    window.addEventListener('pagehide', () => { picker?.destroy(); run?.destroy(); }, { once: true });
   } else if (import.meta.env.DEV) {
     // Development fixtures: compiled out of production builds.
     const view = createBoardView(board, critters);

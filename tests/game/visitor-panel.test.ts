@@ -7,16 +7,23 @@ const kinds: CritterKind[] = ['roly-poly', 'axolotl', 'goat-kid', 'tortoise'];
 const state = (night = 1) => ({
   phase: 'evening', night,
   island: { shape: { nights: 3 }, visitors: kinds.map((kind, i) => ({ id: String(i), kind })) },
-  residents: [{ id: 'resident', kind: 'tortoise', hex: { q: 0, r: 0 } }],
+  // Every earlier visitor settled, so no departure notes; 'resident' is an extra settled tortoise.
+  residents: [{ id: 'resident', kind: 'tortoise', hex: { q: 0, r: 0 } }, ...kinds.slice(0, night - 1).map((kind, i) => ({ id: String(i), kind, hex: { q: 9, r: i } }))],
 } as unknown as GameState);
 
-it('presents all kinds and their wishes in arrival order', () => {
+it('presents all kinds by name and night, with separate settling and scoring lines, in arrival order', () => {
   const names = kinds.map((_, i) => visitorPanelContent(state(i + 1)).entries[0]);
   expect(names.map(n => n.name)).toEqual(['Pip', 'Nib', 'Ringo', 'Pebble']);
   expect(names.map(n => n.critter)).toEqual(kinds);
-  expect(names.map(n => n.label)).toEqual(['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']);
-  expect(names.every(n => !('initial' in n))).toBe(true);
-  expect(names.every(n => n.wish.startsWith('Wishes'))).toBe(true);
+  expect(names.map(n => n.title)).toEqual(['Pip · Night 1 · Tonight', 'Nib · Night 2 · Tonight', 'Ringo · Night 3 · Tonight', 'Pebble · Night 4 · Tonight']);
+  expect(names.map(n => n.prefs.map(p => p.text))).toEqual([
+    ['Needs a free Moss tile to settle.', 'Earns a heart per 2 hexes of its moss patch, up to 3.'],
+    ['Needs a free Pond tile to settle.', 'Earns a heart for each adjacent Pond, up to 3.'],
+    ['Settles on any free planted tile.', 'Earns a heart for each wind chime on or next to it, up to 3.'],
+    ['Needs a free Moss or Moonflower tile to settle.', 'Starts with 3 hearts; loses one per neighbour or nearby wind chime.'],
+  ]);
+  expect(names.map(n => n.prefs.map(p => p.icons))).toEqual([[['moss'], ['moss']], [['pond'], ['pond']], [[], ['chime']], [['moss', 'moonflower'], []]]);
+  expect(JSON.stringify(names.map(n => [n.title, n.prefs]))).not.toMatch(/Roly-poly|Axolotl|Goat kid|Tortoise/i);
   expect(visitorPanelContent(state()).entries.map(n => n.name)).toEqual(['Pip', 'Nib']);
   expect(visitorPanelContent(state()).details).toContain('Place a pod to preview tonight.');
 });
@@ -74,12 +81,14 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     const [tonight, next] = root.children[1].children;
     expect(tonight.dataset.kind).toBe('roly-poly');
     const [icon, text] = tonight.children;
-    expect(icon.attributes).toMatchObject({ role: 'img', 'aria-label': 'Pip the roly-poly' });
-    expect(icon.title).toBe('Pip the roly-poly');
+    // The heading names the visitor, so the art is hidden with no species tooltip.
+    expect(icon.attributes).toEqual({ 'aria-hidden': 'true' });
+    expect(icon.title).toBe('');
     expect(icon.innerHTML).toMatch(/^<svg[^>]*aria-hidden="true"/);
-    expect(text.children.map(c => c.textContent)).toEqual(['Tonight: Pip (Roly-poly)', 'Wishes for a large patch of moss.']);
-    expect(next.children[0].attributes['aria-label']).toBe('Nib the axolotl');
-    expect(next.children[1].children[0].textContent).toBe('Coming up: Nib (Axolotl)');
+    expect(text.children[0].textContent).toBe('Pip · Night 1 · Tonight');
+    expect(text.children.slice(1).map(c => c.className)).toEqual(['visitor-pref', 'visitor-pref']);
+    expect(next.children[0].attributes).toEqual({ 'aria-hidden': 'true' });
+    expect(next.children[1].children[0].textContent).toBe('Nib · Night 2');
     panel.update(state(2), null, '<img src=x>');
     expect(root.children[2].children[0].textContent).toBe('<img src=x>');
     expect(root.children[2].children[0].children).toHaveLength(0);

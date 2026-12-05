@@ -19,7 +19,7 @@ async function fresh(page: Page, hollow: boolean) {
   await expect(page.locator('canvas')).not.toHaveAttribute('tabindex');
   if (hollow) {
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(['still-water', 'moss-bank', 'stone-bank']));
-    await expect(page.locator('.visitor-entry h3')).toHaveText(['Tonight · Night 1: Nib (Axolotl)', 'Coming up · Night 2: Pebble (Tortoise)', 'Coming up · Night 3: Ringo (Goat kid)']);
+    await expect(page.locator('.visitor-entry h3')).toHaveText(['Nib · Night 1 · Tonight', 'Pebble · Night 2', 'Ringo · Night 3']);
     await expect(page.locator('.plan-clue')).toContainText('Visitors keep their chosen spots. A chime pod arrives before Ringo.');
     await expect(page.locator('.drift-tray')).not.toContainText('Pip');
     for (const entry of await page.locator('.visitor-entry, .plan-clue').all()) await expect(entry).toBeInViewport({ ratio: 1 });
@@ -27,7 +27,9 @@ async function fresh(page: Page, hollow: boolean) {
   if (hollow) await evidence(page, 'night1-lineup');
   for (const box of await page.locator('.first-run-shell, .board-slot, .drift-tray').all()) await expect(box).toBeInViewport({ ratio: 1 });
   expect(await page.locator('.first-run-shell, .drift-tray').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight))).toBe(true);
-  // One R press is one rotation after every mount, including Replay.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.pod-card').first()).toBeFocused();
+  // One R press is one rotation after every mount, including Restart.
   await page.locator('.pod-card').first().click();
   await page.keyboard.press('r');
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-direction', '1');
@@ -110,22 +112,25 @@ async function play(page: Page, hollow: boolean) {
   }
   await expect(page.locator('.night-counter')).toHaveText('Night 3 of 3 · Dawn');
   const sentence = hollow ? 'Score 11 = 6 hearts + 1 for your biggest moss patch + 4 Full Moon bonus.' : 'Score 9 = 3 hearts + 2 for your biggest moss patch + 4 Full Moon bonus.';
-  await expect(page.getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.game-hud').getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText('Stars: 3 of 3', { exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Replay', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Next garden', exact: true })).toHaveCount(hollow ? 0 : 1);
+  // Every Dawn, including after Restart, opens its results once, with exactly the clean actions.
+  const dialog = page.getByRole('dialog', { name: `Dawn in ${hollow ? 'Quiet Hollow' : 'Moonmoss Garden'}` });
+  await expect(dialog).toHaveAccessibleDescription(hollow ? '3 of 3 stars · Total 11' : '3 of 3 stars · Total 9');
+  await expect(dialog.getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button')).toHaveText(['Restart', hollow ? 'Garden picker' : 'Next Level', 'Close']);
   if (hollow) await evidence(page, 'dawn');
 }
 
-test('Start → L1 Dawn → Next garden → Quiet Hollow Dawn → Replay score at 1280', async ({ page }) => {
+test('Start → L1 Dawn → Next Level → Quiet Hollow Dawn → Restart score at 1280', async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(small); await page.goto('/'); await evidence(page, 'start');
   await page.getByRole('button', { name: 'Start Garden', exact: true }).click();
   await fresh(page, false); await play(page, false);
-  await page.getByRole('button', { name: 'Next garden', exact: true }).click();
+  await page.getByRole('button', { name: 'Next Level', exact: true }).click();
   await fresh(page, true); await play(page, true);
-  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  await page.getByRole('button', { name: 'Restart', exact: true }).click();
   await fresh(page, true); await play(page, true);
   expect(errors).toEqual([]);
 });
@@ -140,13 +145,13 @@ test('direct Quiet Hollow entry has no gate or saved progress at 1280', async ({
   await expect(page.locator('.play-composition')).toHaveCount(0);
 });
 
-test('wide direct Quiet Hollow → Dawn → fresh Replay keeps clues and previews visible', async ({ page }) => {
+test('wide direct Quiet Hollow → Dawn → fresh Restart keeps clues and previews visible', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(wide); await page.goto('/'); await evidence(page, 'start');
   await page.getByRole('button', { name: 'Start Quiet Hollow', exact: true }).click();
   await fresh(page, true); await play(page, true);
-  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  await page.getByRole('button', { name: 'Restart', exact: true }).click();
   await fresh(page, true);
   expect(errors).toEqual([]);
 });

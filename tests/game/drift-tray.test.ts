@@ -16,7 +16,7 @@ describe('drift tray presentation', () => {
     const marked = { ...initial, game: { ...initial.game, drift: { ...initial.game.drift, pods: [{ ...pod, halves: [{ ...pod.halves[0], chime: true }, pod.halves[1]] as const }, initial.game.drift.pods[1], initial.game.drift.pods[2]] as const } } };
     const chimeOffer = trayPresentation(marked).offers[0];
     expect(chimeOffer.halves[0].chime).toBe(true);
-    expect(chimeOffer.label).toContain('with chime');
+    expect(chimeOffer.label).toContain('pond with wind chime and');
     for (const [i, offer] of first.offers.entries()) for (const [j, half] of offer.halves.entries()) {
       expect(half.mark).toBe(TERRAIN_MARKS[half.terrain]);
       expect(half.mark.length).toBeGreaterThan(5);

@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../../src/content/first-playable';
+import { QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED } from '../../src/content/quiet-hollow';
+import { dawnSummary } from '../../src/game/dawn-dialog';
+import { departedNotes } from '../../src/game/heart-reasons';
+import { endEvening, newGame, plant, type GameState, type GardenIsland } from '../../src/rules/game';
+import { legalPlacements } from '../../src/rules/pods';
+import { allHearts } from '../../src/rules/critters';
+
+const NIB_LEFT = 'Nib left because there was no open Pond tile when he arrived.';
+
+/** Plant the named offer at an exact placement, or its first legal placement. */
+function night(state: GameState, id: string, at?: { q: number; r: number; d: number }) {
+  const slot = state.drift.pods.findIndex(pod => pod.id === id);
+  const options = legalPlacements(state.board, state.drift.pods[slot]);
+  const placement = at ? options.find(p => p.anchor.q === at.q && p.anchor.r === at.r && p.direction === at.d)! : options.find(p => p.direction === 0)!;
+  return plant(state, slot, placement);
+}
+const start = (island: GardenIsland, seed: number) => newGame(island, seed);
+
+it('keeps a lasting reason only after the night a visitor floats, through to a zero-star Dawn', () => {
+  let state = night(start(QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED), 'stone-bank', { q: 1, r: -2, d: 4 });
+  expect(departedNotes(state)).toEqual([]); // planted, but Nightfall has not run
+  state = endEvening(state);
+  expect(departedNotes(state)).toEqual([NIB_LEFT]);
+  state = night(state, 'still-water');
+  expect(departedNotes(state)).toEqual([NIB_LEFT]);
+  state = endEvening(night(endEvening(state), 'pond-bank'));
+  expect(state.phase).toBe('dawn');
+  expect(departedNotes(state)).toEqual([NIB_LEFT]);
+  const summary = dawnSummary(state);
+  expect(summary).toMatchObject({ title: 'Dawn in Quiet Hollow', stars: '0 of 3 stars · Total 4', meter: '☆☆☆' });
+  expect(summary.lines).toContain(NIB_LEFT);
+  expect(summary.lines).toContain('Full Moon: not earned (+4 needs every visitor settled with a heart).');
+  expect(summary.lines[0]).toBe('Score 4 = 2 hearts + 2 for your biggest moss patch.');
+  expect(departedNotes(start(QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED))).toEqual([]);
+});
+
+it('a Nib settled with zero hearts is a resident, not a loss', () => {
+  let state = endEvening(night(start(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED), 'pond-bank', { q: 0, r: -2, d: 5 }));
+  state = endEvening(night(state, 'moss-bank', { q: 1, r: -2, d: 0 }));
+  expect(allHearts(state.board, state.residents).get('mira')).toBe(0);
+  expect(departedNotes(state)).toEqual([]);
+});

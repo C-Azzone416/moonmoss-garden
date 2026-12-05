@@ -75,7 +75,7 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
 }
 
-for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn → Replay at ${viewport.width}x${viewport.height}`, async ({ page, browserName }) => {
+for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn → Restart at ${viewport.width}x${viewport.height}`, async ({ page, browserName }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -107,10 +107,11 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(key).toContainText('Pip (Roly-poly) Lives on Moss. +1 heart per 2 hexes in its moss patch, up to 3.');
     await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
     await expect(hud).toContainText('Dawn score = all hearts + size of your biggest moss patch, +4 Full Moon if all 3 visitors settle and keep a heart. Stars at 2 / 4 / 6.');
-    await expect(hud.getByRole('button', { name: 'Replay' })).toBeHidden();
-    await expect(visitors).toContainText('Tonight: Pip (Roly-poly)');
-    await expect(visitors.getByRole('img', { name: 'Pip the roly-poly' })).toBeVisible();
-    await expect(visitors.getByRole('img', { name: 'Nib the axolotl' })).toBeVisible();
+    await expect(hud.getByRole('button', { name: 'Dawn results' })).toBeHidden();
+    await expect(visitors).toContainText('Pip · Night 1 · Tonight');
+    // Visitor art is decorative beside the name: visible, but no species image name.
+    await expect(visitors.locator('.critter-roly-poly, .critter-axolotl')).toHaveCount(2);
+    await expect(visitors.getByRole('img')).toHaveCount(0);
     await help.locator('summary').click();
     // One R press rotates exactly once: no duplicated window listeners.
     await page.locator('.pod-card').first().click();
@@ -148,7 +149,8 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   const first = await play();
   expect(first).toBe(9);
   if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-dawn-${browserName}-${viewport.width}.png` });
-  await hud.getByRole('button', { name: 'Replay' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Restart' }).click();
+  await expect(page.locator('.pod-card').first()).toBeFocused();
   await expect(page.locator('.drift-tray')).toHaveCount(1);
   await expect(page.locator('.game-hud')).toHaveCount(1);
   await expect(page.locator('.visitor-panel')).toHaveCount(1);

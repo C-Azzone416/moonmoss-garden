@@ -63,11 +63,12 @@ body {
 .drift-offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
 .pod-card { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 78px; border: 2px solid #aaa1a0; border-radius: 12px; background: #fffdf8; }
 .pod-card[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); background: var(--moon); }
-.pod-pair { display: flex; flex: 0 0 auto; }
+.pod-pair { position: relative; display: flex; flex: 0 0 auto; }
+.pod-pair .chime-key { position: absolute; top: 1px; left: 14px; width: 16px; height: 16px; font-size: 10px; line-height: 1; box-sizing: border-box; }
+.pod-pair .chime-key[data-half="1"] { left: 44px; }
 .pod-half { display: grid; place-items: center; width: 32px; height: 36px; background: var(--stone); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .pod-half svg { width: 100%; height: 100%; overflow: visible; }
 .pod-half path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.pod-half text { fill: var(--ink); font-size: 9px; }
 .pod-half + .pod-half { margin-left: -2px; }
 .pod-half.moss { background: var(--moss); } .pod-half.pond { background: var(--pond); } .pod-half.moonflower { background: var(--moonflower); }
 .drift-status { display: block; margin-top: 10px; font-size: 14px; }
@@ -199,3 +200,24 @@ body {
 .quiet-hollow .plan-clue { margin-bottom: 8px; }
 .quiet-hollow .visitor-panel { flex-shrink: 0; }
 @media (max-height: 800px) { .quiet-hollow .help-reference { max-height: 120px; } }
+
+/* Dawn results: a native modal dialog; the overlay's pointer pass-through must not reach it. */
+.dawn-dialog {
+  pointer-events: auto; width: min(440px, calc(100% - 48px)); box-sizing: border-box; padding: 20px 24px;
+  color: var(--ink); background: var(--cream); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 0 7px 0 #2e2a4033;
+}
+.dawn-dialog::backdrop { background: #2e2a4066; }
+.dawn-dialog h2 { margin: 0; font: 600 24px var(--font-display); }
+.dawn-dialog p { margin: 6px 0; font-size: 15px; }
+.dawn-dialog .dawn-stars { font-weight: 700; font-size: 18px; }
+.dawn-meter { color: #b8860b; letter-spacing: 2px; }
+.dawn-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.dawn-actions button { min-height: 44px; padding: 8px 16px; font: 600 16px var(--font-display); color: var(--ink); background: var(--moon); border: 2px solid var(--ink); border-radius: 10px; cursor: pointer; }
+.dawn-actions button[autofocus] { color: var(--cream); background: var(--ink); }
+.dawn-actions button:focus { outline: 4px solid #3c6092; outline-offset: 3px; }
+
+/* Visitor cards: compact icon-and-text preference lines. */
+.visitor-pref { display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 1.25; }
+.visitor-pref .pod-half { flex: 0 0 auto; width: 15px; height: 17px; }
+.visitor-pref .pod-half + .pod-half { margin-left: -3px; }
+.visitor-pref .chime-key { flex: 0 0 auto; width: 15px; height: 15px; font-size: 9px; box-sizing: border-box; }
