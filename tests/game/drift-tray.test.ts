@@ -4,6 +4,19 @@ import { rotate, select } from '../../src/game/evening-controller';
 import { CHIME_MARK, DAWN_HEADING, DAWN_HINT, DAWN_STATUS, LOCKED_STATUS, TERRAIN_MARKS, helpsCue, trayControls, trayPresentation } from '../../src/game/drift-tray';
 
 describe('drift tray presentation', () => {
+  it('names every scheduled pond friend in Quiet Hollow cues', () => {
+    const initial = eveningFixture('initial', 40);
+    const pod = initial.game.drift.pods[0];
+    const pondPod = { ...pod, halves: [{ terrain: 'pond', chime: false }, { terrain: 'pond', chime: false }] as const };
+    const game = { ...initial.game, island: { ...initial.game.island,
+      shape: { ...initial.game.island.shape, id: 'quiet-hollow' },
+      visitors: [{ id: 'nib', kind: 'axolotl' as const }, { id: 'ripple', kind: 'axolotl' as const, name: 'Ripple' }],
+    }, drift: { ...initial.game.drift, pods: [pondPod, initial.game.drift.pods[1], initial.game.drift.pods[2]] as const } };
+    const offer = trayPresentation({ ...initial, game }).offers[0];
+    expect(offer.helps).toBe('Helps Nib, Ripple');
+    expect(offer.label).toContain('Helps Nib, Ripple');
+  });
+
   it('reflects the live three-pod offer and controller selection and rotation', () => {
     const initial = eveningFixture('initial', 40);
     const first = trayPresentation(initial);

@@ -2,7 +2,7 @@ import { type Board, plantedHexes, terrainAt } from './board';
 import { CRITTERS, type Critter, type CritterKind, validateCritters } from './critters';
 import { type Hex, compareHex, distance, hexKey } from './hex';
 
-export interface Visitor { readonly id: string; readonly kind: CritterKind }
+export interface Visitor { readonly id: string; readonly kind: CritterKind; readonly name?: string }
 export interface Spot { readonly at: Hex; readonly hearts: number }
 export type SettlingResult =
   | { readonly visitor: Visitor; readonly at: Hex; readonly hearts: number; readonly critters: readonly Critter[] }

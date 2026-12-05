@@ -199,6 +199,7 @@ body {
 .start-screen button { display: block; margin: 10px auto 0; }
 .quiet-hollow .plan-clue { margin-bottom: 8px; }
 .quiet-hollow .visitor-panel { flex-shrink: 0; }
+.quiet-hollow .upcoming-visitor { font-size: 13px; line-height: 1.3; }
 @media (max-height: 800px) { .quiet-hollow .help-reference { max-height: 120px; } }
 
 /* Dawn results: a native modal dialog; the overlay's pointer pass-through must not reach it. */

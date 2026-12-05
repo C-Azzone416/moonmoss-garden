@@ -1,4 +1,6 @@
 import { visibleVisitors, type GameState } from '../rules/game';
+import { take, type Pod } from '../rules/pods';
+import { hashSeed, makeRng } from '../rules/rng';
 import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { type Preview } from '../rules/preview';
 import { type Terrain } from '../rules/island';
@@ -7,6 +9,9 @@ import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
 import { departedNotes, habitatText, heartsText } from './heart-reasons';
 
 type PrefIcon = Terrain | 'chime';
+const upcomingNeeds: Record<CritterKind, string> = {
+  'roly-poly': 'moss patch', axolotl: 'ponds', 'goat-kid': 'wind chimes', tortoise: 'space and quiet',
+};
 const scoring: Record<CritterKind, { readonly icons: readonly PrefIcon[]; readonly text: string }> = {
   'roly-poly': { icons: ['moss'], text: 'Earns a heart per 2 hexes of its moss patch, up to 3.' },
   axolotl: { icons: ['pond'], text: 'Earns a heart for each adjacent Pond, up to 3.' },
@@ -35,7 +40,7 @@ function prefIcon(icon: PrefIcon): HTMLElement {
 
 /** After planting, the panel points at the next step instead of the preview prompt. */
 export function plantedMessage(state: GameState): string {
-  return `Pod planted. Press Nightfall to see if ${CRITTERS[state.island.visitors[state.night - 1].kind].nickname} settles.`;
+  return `Pod planted. Press Nightfall to see if ${(state.island.visitors[state.night - 1].name ?? CRITTERS[state.island.visitors[state.night - 1].kind].nickname)} settles.`;
 }
 
 /** A rules preview plus the biggest moss patch before and after, for the score half of dawn. */
@@ -44,13 +49,24 @@ export type PanelPreview = Preview & { readonly moss?: { readonly before: number
 const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const change = (before: number, after: number) => after === before ? `${before} (no change)` : `${before} → ${after} (${signed(after - before)})`;
 
+export function replacementForecast(state: GameState): readonly { night: number; pod: Pod }[] {
+  if (state.phase === 'dawn') return [];
+  let drift = state.drift;
+  const result: { night: number; pod: Pod }[] = [];
+  for (let night = state.night + (state.history.length ? 1 : 0); night < state.island.shape.nights && result.length < 2 && drift.bag.length; night++) {
+    drift = take(drift, 0, makeRng(hashSeed(state.seed, night)));
+    result.push({ night: night + 1, pod: drift.pods[2] });
+  }
+  return result;
+}
+
 /** Text-only presentation data, also useful to non-DOM consumers. */
 export function visitorPanelContent(state: GameState, preview?: PanelPreview | null, message?: string, showLineup = false) {
-  const visitors = state.phase === 'dawn' ? [] : visibleVisitors(state).slice(0, showLineup ? 3 : 2);
+  const visitors = state.phase === 'dawn' ? [] : (showLineup ? state.island.visitors.slice(state.night - 1) : visibleVisitors(state).slice(0, 2));
   const entries = visitors.map((visitor, index) => ({
     critter: visitor.kind,
-    name: CRITTERS[visitor.kind].nickname,
-    title: `${CRITTERS[visitor.kind].nickname} · Night ${state.night + index}${index ? '' : ' · Tonight'}`,
+    name: visitor.name ?? CRITTERS[visitor.kind].nickname,
+    title: `${visitor.name ?? CRITTERS[visitor.kind].nickname} · Night ${state.night + index}${index ? '' : ' · Tonight'}`,
     prefs: visitorPrefs(visitor.kind),
   }));
   // Lasting reasons come first and survive later hovers, placements and Nightfalls.
@@ -67,7 +83,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     for (const resident of state.residents) {
       const before = now.get(resident.id)!;
       const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
-      details.push(`${CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
+      details.push(`${state.island.visitors.find(v => v.id === resident.id)?.name ?? CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
     }
     details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
     if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
@@ -98,10 +114,16 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
     }
     if (entries.length) {
       const list = document.createElement('ol');
-      entries.forEach(entry => {
+      entries.forEach((entry, index) => {
         const item = document.createElement('li');
         item.className = 'visitor-entry';
         item.dataset.kind = entry.critter;
+        if (planClue && index > 0) {
+          item.classList.add('upcoming-visitor');
+          item.textContent = `${entry.title} · ${upcomingNeeds[entry.critter]}`;
+          list.append(item);
+          return;
+        }
         const title = document.createElement('h3');
         title.textContent = entry.title;
         const text = document.createElement('div');
@@ -116,6 +138,15 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         list.append(item);
       });
       element.append(list);
+    }
+    if (planClue && state.phase !== 'dawn') {
+      const forecast = replacementForecast(state);
+      if (forecast.length) {
+        const p = document.createElement('p');
+        p.className = 'offer-forecast';
+        p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${pod.halves.map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ')}`).join(' · ');
+        element.append(p);
+      }
     }
     const outcome = document.createElement('div');
     outcome.setAttribute('aria-live', 'polite');
