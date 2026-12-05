@@ -27,9 +27,9 @@ export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): 
     const hearts = allHearts(state.board, state.residents);
     const sad = state.island.visitors.filter(v => !hearts.get(v.id));
     if (sad.length) {
-      const names = sad.map(v => CRITTERS[v.kind].nickname);
+      const names = sad.map(v => (v.name ?? CRITTERS[v.kind].nickname));
       const first = sad[0].kind;
-      return `${lead} Give ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} a heart for the +${FULL_MOON_BONUS} Full Moon bonus. ${CRITTERS[first].nickname} ${livesText(first)}; ${HEART_RULES[first].gives}`;
+      return `${lead} Give ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} a heart for the +${FULL_MOON_BONUS} Full Moon bonus. ${names[0]} ${livesText(first)}; ${HEART_RULES[first].gives}`;
     }
   }
   if (state.island.shape.id === 'quiet-hollow') return `${lead} Each hex in your biggest moss patch is +1 point. Keep Pebble away from neighbours and chimes to protect its hearts.`;

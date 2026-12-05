@@ -121,7 +121,7 @@ export function bestOfferedHearts(evening: GameState): number {
  */
 export function arrivalReason(planted: GameState, after: GameState) {
   const visitor = planted.island.visitors[planted.night - 1];
-  const name = CRITTERS[visitor.kind].nickname;
+  const name = (visitor.name ?? CRITTERS[visitor.kind].nickname);
   const habitat = habitatText(visitor.kind) === 'anywhere planted' ? 'planted' : habitatText(visitor.kind);
   const resident = after.residents.find(c => c.id === visitor.id);
   const offered = planted.history.length ? bestOfferedHearts(undo(planted)) : -1;
@@ -155,6 +155,6 @@ export function departedNotes(state: GameState): string[] {
   const finished = state.phase === 'dawn' ? state.island.visitors.length : state.night - 1;
   return state.island.visitors.slice(0, finished).filter(v => !state.residents.some(r => r.id === v.id)).map(v => {
     const habitat = habitatText(v.kind) === 'anywhere planted' ? 'planted' : habitatText(v.kind);
-    return `${CRITTERS[v.kind].nickname} left because there was no open ${habitat} tile when ${ARRIVAL_PRONOUN[v.kind] ?? 'it'} arrived.`;
+    return `${(v.name ?? CRITTERS[v.kind].nickname)} left because there was no open ${habitat} tile when ${ARRIVAL_PRONOUN[v.kind] ?? 'it'} arrived.`;
   });
 }

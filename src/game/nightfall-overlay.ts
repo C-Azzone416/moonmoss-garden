@@ -37,7 +37,7 @@ export function createNightfallOverlay(initialResidents: readonly Critter[]) {
         marker.pivot.set(0, 20.5); marker.position.y += 20.5; marker.scale.set(pop);
         view.addChild(marker);
       }
-      return { message: plan.visitor.status === 'floated' ? `${CRITTERS[visitor.kind].nickname} found nowhere it liked` : undefined };
+      return { message: plan.visitor.status === 'floated' ? `${(visitor.name ?? CRITTERS[visitor.kind].nickname)} found nowhere it liked` : undefined };
     },
     destroy() { if (destroyed) return; clear(); destroyed = true; view.destroy({ children: true }); },
   };
