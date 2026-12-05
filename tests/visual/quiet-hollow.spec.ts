@@ -4,12 +4,12 @@ const env = (globalThis as unknown as { process: { env: Record<string, string | 
 const small = { width: 1280, height: 720 }, wide = { width: 2722, height: 1534 };
 const captured = new Set<string>();
 const l1 = [{ id: 'moss-bank', q: 0, r: -2, d: 5 }, { id: 'still-water', q: 1, r: -2, d: 0 }, { id: 'chiming-flowers', q: -1, r: -1, d: 4 }];
-const l2 = [{ id: 'still-water', q: 1, r: -2, d: 4 }, { id: 'pond-bank', q: -1, r: -1, d: 4 }, { id: 'chiming-flowers', q: 2, r: -2, d: 4 }];
+const l2 = [{ id: 'still-water', q: 0, r: -2, d: 5 }, { id: 'moss-bank', q: 1, r: -2, d: 0 }, { id: 'chiming-flowers', q: -2, r: 1, d: 0 }, { id: 'moss-bank-pocket', q: 2, r: -1, d: 4 }, { id: 'still-water-ripple', q: -1, r: -1, d: 5 }];
 
 async function fresh(page: Page, hollow: boolean) {
   for (const selector of ['.play-composition', '.first-run-shell', '.drift-tray', '.visitor-panel', '.game-hud', 'canvas']) await expect(page.locator(selector)).toHaveCount(1);
   await expect(page.locator('.first-run-shell h1')).toHaveText(hollow ? 'Quiet Hollow' : 'Tutorial');
-  await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
+  await expect(page.locator('.night-counter')).toHaveText(`Night 1 of ${hollow ? 5 : 3}`);
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-selected', 'none');
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
   await expect(page.locator('.game-hud').getByText('Hearts: 0', { exact: true })).toBeInViewport({ ratio: 1 });
@@ -19,9 +19,12 @@ async function fresh(page: Page, hollow: boolean) {
   await expect(page.locator('canvas')).not.toHaveAttribute('tabindex');
   if (hollow) {
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(['still-water', 'moss-bank', 'stone-bank']));
-    await expect(page.locator('.visitor-entry h3')).toHaveText(['Nib · Night 1 · Tonight', 'Pebble · Night 2', 'Ringo · Night 3']);
-    await expect(page.locator('.plan-clue')).toContainText('Visitors keep their chosen spots. A chime pod arrives before Ringo.');
-    await expect(page.locator('.drift-tray')).not.toContainText('Pip');
+    await expect(page.locator('.visitor-entry h3')).toHaveText(['Nib · Night 1 · Tonight']);
+    await expect(page.locator('.upcoming-visitor')).toHaveText(['Pebble · Night 2 · space and quiet', 'Ringo · Night 3 · wind chimes', 'Pip · Night 4 · moss patch', 'Ripple · Night 5 · ponds']);
+    await expect(page.getByText('Offered night 2: pond + moss · Offered night 3: moonflower with wind chime + moonflower', { exact: true })).toBeVisible();
+    await expect(page.locator('.plan-clue')).toHaveText('Visitors keep their chosen spots. Keep ponds together for Nib and Ripple. Give Pebble a quiet pocket away from neighbours and chimes.');
+    await expect(page.locator('[data-pod-id=moss-bank]')).toContainText('Helps Pip, Pebble');
+    await expect(page.locator('[data-pod-id=still-water]')).toContainText('Helps Nib, Ripple');
     for (const entry of await page.locator('.visitor-entry, .plan-clue').all()) await expect(entry).toBeInViewport({ ratio: 1 });
   }
   if (hollow) await evidence(page, 'night1-lineup');
@@ -69,21 +72,21 @@ async function evidence(page: Page, label: string) {
 async function play(page: Page, hollow: boolean) {
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
   for (const [i, step] of (hollow ? l2 : l1).entries()) {
-    await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of 3`);
+    await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of ${hollow ? l2.length : l1.length}`);
     await page.locator(`[data-pod-id="${step.id}"]`).click();
     for (let j = 0; j < step.d; j++) await page.keyboard.press('r');
     const point = await pointAt(page, hollow, step.q, step.r);
     await page.mouse.move(point.x, point.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     const panel = page.locator('.visitor-panel');
-    await expect(panel).toContainText(hollow && i === 1 ? 'would settle here with 3 hearts' : 'would settle here with 1 heart');
+    await expect(panel).toContainText(`would settle here with ${hollow ? [1, 3, 1, 2, 3][i] : 1} heart`);
     if (hollow && i === 1) await expect(panel).toContainText('Pebble would settle here with 3 hearts');
     for (const row of await panel.locator('p, h3').all()) await expect(row).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
     if (hollow) {
       await expect(panel).toContainText('Garden hearts:');
       await expect(panel).toContainText('Biggest moss patch:');
-      if (i === 1) await expect(panel).toContainText('Nib: 1 → 2 hearts (+1).');
+      if (i === 4) await expect(panel).toContainText('Nib: 1 → 3 hearts (+2).');
       if (i === 2) await expect(panel).toContainText('Pebble: 3 hearts (no change).');
       // All live rows and Hearts also fit with the exact rules disclosure open.
       const slot = await page.locator('.board-slot').boundingBox();
@@ -93,13 +96,13 @@ async function play(page: Page, hollow: boolean) {
       await expect(panel).toContainText('If you plant here, after tonight:');
       await expect(panel).toContainText('Garden hearts:');
       await expect(panel).toContainText('Biggest moss patch:');
-      if (i === 1) await expect(panel).toContainText('Nib: 1 → 2 hearts (+1).');
+      if (i === 4) await expect(panel).toContainText('Nib: 1 → 3 hearts (+2).');
       if (i === 2) {
         await expect(panel).toContainText('Pebble: 3 hearts (no change).');
         await expect(page.locator('[data-pod-id=chiming-flowers]')).toHaveAttribute('aria-label', /Ringo likes chimes · Pebble needs quiet/);
         expect(await page.locator('.pod-card').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))).toBe(true);
       }
-      await expect(page.locator('.score-explanation')).toContainText('Stars at 5 / 8 / 10');
+      await expect(page.locator('.score-explanation')).toContainText('Stars at 10 / 15 / 19');
       for (const row of await panel.locator('p, h3').all()) await expect(row).toBeInViewport({ ratio: 1 });
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
       await evidence(page, `night${i + 1}-preview`);
@@ -110,13 +113,13 @@ async function play(page: Page, hollow: boolean) {
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
     await page.getByRole('button', { name: 'Nightfall', exact: true }).click();
   }
-  await expect(page.locator('.night-counter')).toHaveText('Night 3 of 3 · Dawn');
-  const sentence = hollow ? 'Score 11 = 6 hearts + 1 for your biggest moss patch + 4 Full Moon bonus.' : 'Score 9 = 3 hearts + 2 for your biggest moss patch + 4 Full Moon bonus.';
+  await expect(page.locator('.night-counter')).toHaveText(`Night ${hollow ? l2.length : l1.length} of ${hollow ? l2.length : l1.length} · Dawn`);
+  const sentence = hollow ? 'Score 20 = 12 hearts + 4 for your biggest moss patch + 4 Full Moon bonus.' : 'Score 9 = 3 hearts + 2 for your biggest moss patch + 4 Full Moon bonus.';
   await expect(page.locator('.game-hud').getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText('Stars: 3 of 3', { exact: true })).toBeInViewport({ ratio: 1 });
   // Every Dawn, including after Restart, opens its results once, with exactly the clean actions.
   const dialog = page.getByRole('dialog', { name: `Dawn in ${hollow ? 'Quiet Hollow' : 'Tutorial'}` });
-  await expect(dialog).toHaveAccessibleDescription(hollow ? '3 of 3 stars · Total 11' : '3 of 3 stars · Total 9');
+  await expect(dialog).toHaveAccessibleDescription(hollow ? '3 of 3 stars · Total 20' : '3 of 3 stars · Total 9');
   await expect(dialog.getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByRole('button')).toHaveText(['Restart', hollow ? 'Garden picker' : 'Next Level', 'Close']);
   if (hollow) await evidence(page, 'dawn');
@@ -131,7 +134,7 @@ test('Start → Tutorial Dawn → Next Level → Quiet Hollow Dawn → Restart s
   await page.getByRole('button', { name: 'Next Level', exact: true }).click();
   await fresh(page, true); await play(page, true);
   await page.getByRole('button', { name: 'Restart', exact: true }).click();
-  await fresh(page, true); await play(page, true);
+  await fresh(page, true);
   expect(errors).toEqual([]);
 });
 

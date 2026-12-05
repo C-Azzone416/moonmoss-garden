@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const NIB_LEFT = 'Nib left because there was no open Pond tile when he arrived.';
 // Real seeded routes: Quiet Hollow's Nib floats on Night 1 (0 stars); the tutorial Nib settles with 0 hearts.
-const FLOAT = [{ id: 'stone-bank', q: 1, r: -2, d: 4 }, { id: 'still-water', q: 1, r: -1, d: 0 }, { id: 'pond-bank', q: -2, r: 0, d: 0 }];
+const FLOAT = [{ id: 'stone-bank', q: 0, r: -2, d: 5 }, { id: 'still-water', q: 1, r: -2, d: 0 }, { id: 'pond-bank', q: 1, r: 0, d: 1 }, { id: 'chiming-flowers', q: -1, r: -1, d: 4 }, { id: 'still-water-ripple', q: -1, r: 0, d: 4 }];
 const ZERO = [{ id: 'pond-bank', q: 0, r: -2, d: 5 }, { id: 'moss-bank', q: 1, r: -2, d: 0 }, { id: 'chiming-flowers', q: 1, r: -1, d: 0 }];
 
 async function evidence(page: Page, label: string) {
@@ -38,7 +38,7 @@ async function plant(page: Page, hollow: boolean, step: typeof FLOAT[number]) {
 
 async function fresh(page: Page, garden: string) {
   await expect(page.locator('.first-run-shell h1')).toHaveText(garden);
-  await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
+  await expect(page.locator('.night-counter')).toHaveText(`Night 1 of ${garden === 'Quiet Hollow' ? 5 : 3}`);
   for (const selector of ['canvas', '.play-composition', 'dialog']) await expect(page.locator(selector)).toHaveCount(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.pod-card').first()).toBeFocused();
@@ -79,7 +79,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await page.getByRole('button', { name: 'Nightfall' }).click();
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
   await page.locator('[data-pod-id=still-water]').click();
-  await page.mouse.move(...Object.values(await pointAt(page, true, 1, -1)) as [number, number]);
+  await page.mouse.move(...Object.values(await pointAt(page, true, 1, -2)) as [number, number]);
   await expect(panel).toContainText('If you plant here');
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
   await page.locator('.how-to-play summary').click();
@@ -91,10 +91,14 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await expect(panel).toContainText(NIB_LEFT);
   await plant(page, true, FLOAT[2]);
   await page.getByRole('button', { name: 'Nightfall' }).click();
+  for (const step of FLOAT.slice(3)) {
+    await plant(page, true, step);
+    await page.getByRole('button', { name: 'Nightfall' }).click();
+  }
   const dialog = page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveAccessibleDescription('0 of 3 stars · Total 4');
-  await expect(dialog).toContainText('Score 4 = 2 hearts + 2 for your biggest moss patch.');
+  await expect(dialog).toHaveAccessibleDescription('0 of 3 stars · Total 2');
+  await expect(dialog).toContainText('Score 2 = 1 heart + 1 for your biggest moss patch.');
   await expect(dialog).toContainText('Full Moon: not earned');
   await expect(dialog).toContainText(NIB_LEFT);
   await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Garden picker', 'Close']);
