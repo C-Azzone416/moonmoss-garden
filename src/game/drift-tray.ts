@@ -1,4 +1,5 @@
 import { CRITTERS } from '../rules/critters';
+import type { Visitor } from '../rules/settling';
 import { rotate, select, type EveningController } from './evening-controller';
 
 export const CHIME_MARK = '✦';
@@ -18,14 +19,15 @@ export const DAWN_HINT = 'Dawn has arrived. Your garden is complete.';
 const HELPS: Record<string, readonly string[]> = { moss: ['Pip', 'Pebble'], pond: ['Nib'], moonflower: ['Pebble'], stone: ['Ringo'] };
 
 /** Which critters a pod's halves help, by name, without promising a score before placement. */
-export function helpsCue(halves: readonly { terrain: string; chime: boolean }[], visitors?: readonly string[]): string {
+export function helpsCue(halves: readonly { terrain: string; chime: boolean }[], visitors?: readonly Visitor[]): string {
   const names = new Set(halves.flatMap(half => [...HELPS[half.terrain], ...(half.chime ? ['Ringo'] : [])]));
-  return `Helps ${[...names].filter(name => !visitors || visitors.includes(name)).join(', ')}`;
+  const display = visitors ? [...names].flatMap(name => visitors.filter(v => CRITTERS[v.kind].nickname === name).map(v => v.name ?? name)) : [...names];
+  return `Helps ${display.join(', ')}`;
 }
 
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
-  const visitors = state.game.island.shape.id === 'quiet-hollow' ? state.game.island.visitors.map(v => CRITTERS[v.kind].nickname) : undefined;
+  const visitors = state.game.island.shape.id === 'quiet-hollow' ? state.game.island.visitors : undefined;
   const cue = (halves: Parameters<typeof helpsCue>[0]) => visitors && halves.some(half => half.chime)
     ? 'Ringo likes chimes · Pebble needs quiet' : helpsCue(halves, visitors);
   const slot = state.selection?.slot ?? null;
