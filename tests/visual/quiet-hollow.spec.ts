@@ -1,4 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
+import { QUIET_HOLLOW_DEALS } from '../../src/content/quiet-hollow-deals';
+import { newGame } from '../../src/rules/game';
+import { CERTIFICATES } from '../data/quiet-hollow-deals';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const small = { width: 1280, height: 720 }, wide = { width: 2722, height: 1534 };
@@ -157,4 +160,52 @@ test('wide direct Quiet Hollow → Dawn → fresh Restart keeps clues and previe
   await page.getByRole('button', { name: 'Restart', exact: true }).click();
   await fresh(page, true);
   expect(errors).toEqual([]);
+});
+
+
+test('selected Chime & Quiet deal survives a complete run and Restart', async ({ page }) => {
+  test.setTimeout(60_000);
+  const deal = QUIET_HOLLOW_DEALS.find(candidate => candidate.label === 'Chime & Quiet')!;
+  await page.setViewportSize(small);
+  await page.goto('/');
+  const select = page.getByLabel('Quiet Hollow deal');
+  await expect(select).toHaveValue('original');
+  await evidence(page, 'deals-picker');
+  await select.selectOption(deal.id);
+  await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
+  const title = page.locator('.first-run-shell h1');
+  const tray = page.locator('.drift-tray');
+  const panel = page.locator('.visitor-panel');
+  const offers = JSON.stringify(newGame(deal.island, deal.seed).drift.pods.map(pod => pod.id));
+  await expect(title).toContainText(deal.label);
+  await evidence(page, 'chime-deal-night1');
+  await expect(tray).toHaveAttribute('data-offers', offers);
+  await expect(page.locator('.pod-card').first()).toBeFocused();
+  const openingTitle = await title.textContent();
+  const openingPanel = await panel.textContent();
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  const moves = CERTIFICATES.find(certificate => certificate.id === deal.id)!.route;
+  for (const [i, move] of moves.entries()) {
+    await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of 5`);
+    await page.locator(`[data-pod-id="${move.take}"]`).click();
+    for (let j = 0; j < move.direction; j++) await page.keyboard.press('r');
+    const point = await pointAt(page, true, move.anchor.q, move.anchor.r);
+    await page.mouse.move(point.x, point.y);
+    await expect(page.locator('.drift-status')).toContainText('This pod fits');
+    await page.mouse.click(point.x, point.y);
+    await expect(tray).toHaveAttribute('data-locked', 'true');
+    await page.getByRole('button', { name: 'Nightfall', exact: true }).click();
+  }
+  const dialog = page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' });
+  await expect(dialog).toHaveAccessibleDescription('3 of 3 stars · Total 19');
+  await dialog.getByRole('button', { name: 'Restart' }).click();
+  await expect(title).toHaveText(openingTitle!);
+  await expect(tray).toHaveAttribute('data-offers', offers);
+  await expect(panel).toHaveText(openingPanel!);
+  await expect(page.locator('.night-counter')).toHaveText('Night 1 of 5');
+  await expect(tray).toHaveAttribute('data-selected', 'none');
+  await expect(tray).toHaveAttribute('data-locked', 'false');
+  await expect(page.locator('.game-hud').getByText('Hearts: 0', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.pod-card').first()).toBeFocused();
 });
