@@ -48,6 +48,21 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
   await expect(status).toContainText('planted or blocked ground');
   await expect(page.locator('.visitor-panel')).not.toContainText('would');
   await shot('invalid-centre');
+  if (width === 1280) {
+    // The invalid verdict is confirmed above (pointer stays on the empty first half); the occupied second half's X must show opaque-dark strokes and a pale halo over its planted tile.
+    const occupied = await pointAt(page, 0, 0);
+    const ink = await page.screenshot({ clip: { x: occupied.x - 16, y: occupied.y - 16, width: 32, height: 32 } });
+    const { dark, pale } = await page.evaluate(async b64 => {
+      const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let dark = 0, pale = 0;
+      for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; if (l < 80) dark++; else if (l > 240) pale++; }
+      return { dark, pale };
+    }, ink.toString('base64'));
+    expect(dark).toBeGreaterThan(20); expect(pale).toBeGreaterThan(10);
+  }
   await page.keyboard.press('r');
   await expect(status).toContainText('This pod fits');
   await shot('rotated');

@@ -38,7 +38,7 @@ function invalidMark() {
   }
   return mark;
 }
-/** Off both invalid-cross diagonals and clear of every terrain mark. */
+/** Off both invalid-cross strokes and clear of every terrain mark; the X's pale halo may extend behind the key, which is drawn above it. */
 export const CHIME_KEY = { x: 20, y: -7, r: 8 };
 
 /** Board-local coordinates make pointer mapping independent of the scene transform. */
