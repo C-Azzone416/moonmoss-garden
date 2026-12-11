@@ -57,9 +57,12 @@ describe('public omit guard', () => {
 
   it('fails a public bundle that contains a marker, in code or assets', () => {
     const plugin = playtestSdkPlugin({ env: {} });
-    expect(() => plugin.generateBundle.call(failer, {}, { 'a.js': { type: 'chunk', fileName: 'a.js', code: 'ok' } })).not.toThrow();
-    expect(() => plugin.generateBundle.call(failer, {}, { 'a.js': { type: 'chunk', fileName: 'a.js', code: '"/v1/reports"' } })).toThrow(/a\.js/);
-    expect(() => plugin.generateBundle.call(failer, {}, { 'x.html': { type: 'asset', fileName: 'x.html', source: new TextEncoder().encode('Framebriar') } })).toThrow(/x\.html/);
+    expect(plugin.generateBundle.order).toBe('post'); // after Vite emits index.html and CSS
+    expect(() => plugin.generateBundle.handler.call(failer, {}, { 'a.js': { type: 'chunk', fileName: 'a.js', code: 'ok' } })).not.toThrow();
+    expect(() => plugin.generateBundle.handler.call(failer, {}, { 'a.js': { type: 'chunk', fileName: 'a.js', code: '"/v1/reports"' } })).toThrow(/a\.js/);
+    expect(() => plugin.generateBundle.handler.call(failer, {}, { 'x.html': { type: 'asset', fileName: 'x.html', source: new TextEncoder().encode('Framebriar') } })).toThrow(/x\.html/);
+    expect(() => plugin.generateBundle.handler.call(failer, {}, { 'index.html': { type: 'asset', fileName: 'index.html', source: '<div class="playtest-feedback-panel"></div>' } })).toThrow(/index\.html/);
+    expect(() => plugin.generateBundle.handler.call(failer, {}, { 'assets/a.css': { type: 'asset', fileName: 'assets/a.css', source: '.playtest-feedback-panel{}' } })).toThrow(/a\.css/);
   });
 
   it('defines the private flag false for public builds', () => {

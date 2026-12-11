@@ -160,7 +160,11 @@ function sameStatus(a: PlaytestFeedbackStatus, b: PlaytestFeedbackStatus): boole
 
 export function createFramebriarPort(options: FramebriarPortOptions): PlaytestFeedbackPort {
   const { sdk, binding, transport, events = null, now = () => Date.now() } = options;
-  if (binding !== null && binding !== APPROVED_FRAMEBRIAR_BINDING && !transport) {
+  // Checked before any SDK factory runs. A malformed mock must not fall through to the real transport.
+  const callableTransport = transport !== undefined && transport !== null &&
+    typeof transport.fetchImpl === 'function' && typeof transport.send === 'function';
+  if (transport !== undefined && !callableTransport) throw new Error('A mock transport needs callable fetchImpl and send');
+  if (binding !== null && binding !== APPROVED_FRAMEBRIAR_BINDING && !callableTransport) {
     throw new Error('An unapproved feedback binding needs a mock transport');
   }
   const buildSha = options.buildSha !== null && /^[a-f0-9]{7,40}$/.test(options.buildSha) ? options.buildSha : null;

@@ -64,6 +64,18 @@ describe('export-only (no approved binding)', () => {
     expect(() => createFramebriarPort({ sdk: createFakeSdk(), binding: FIXTURE, buildSha: null, origin: ORIGIN })).toThrow(/mock transport/);
   });
 
+  it('refuses a malformed mock transport before any SDK factory runs', () => {
+    const fn = async () => { throw new Error('unused'); };
+    const malformed = [
+      {}, { fetchImpl: fn }, { send: fn }, { fetchImpl: 'fetch', send: fn }, { fetchImpl: fn, send: null }, null,
+    ] as unknown as FramebriarTransport[];
+    for (const transport of malformed) {
+      const sdk = createFakeSdk();
+      expect(() => createFramebriarPort({ sdk, binding: FIXTURE, buildSha: null, origin: ORIGIN, transport }), JSON.stringify(transport)).toThrow(/mock transport/);
+      expect(sdk.calls).toEqual([]);
+    }
+  });
+
   it('fails closed on an origin the binding does not authorize', () => {
     for (const origin of ['http://localhost:5175', 'https://example.test', undefined, 'null']) {
       const sdk = createFakeSdk();

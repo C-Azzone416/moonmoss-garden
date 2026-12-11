@@ -132,15 +132,20 @@ export function playtestSdkPlugin({ env = process.env, pinPath = DEFAULT_PIN, cw
       }
       return null;
     },
-    generateBundle(_options, bundle) {
-      if (root !== null) return;
-      const found = [];
-      for (const item of Object.values(bundle)) {
-        const text = item.type === 'chunk' ? item.code : typeof item.source === 'string' ? item.source : Buffer.from(item.source).toString('latin1');
-        const markers = findPublicMarkers(text);
-        if (markers.length) found.push(`${item.fileName}: ${markers.join(', ')}`);
-      }
-      if (found.length) this.error(`Public build contains playtest feedback markers:\n  ${found.join('\n  ')}`);
+    // order 'post': runs after Vite's own generateBundle hooks have emitted index.html and CSS,
+    // so the guard sees every public file, not just JS chunks.
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        if (root !== null) return;
+        const found = [];
+        for (const item of Object.values(bundle)) {
+          const text = item.type === 'chunk' ? item.code : typeof item.source === 'string' ? item.source : Buffer.from(item.source).toString('latin1');
+          const markers = findPublicMarkers(text);
+          if (markers.length) found.push(`${item.fileName}: ${markers.join(', ')}`);
+        }
+        if (found.length) this.error(`Public build contains playtest feedback markers:\n  ${found.join('\n  ')}`);
+      },
     },
   };
 }
