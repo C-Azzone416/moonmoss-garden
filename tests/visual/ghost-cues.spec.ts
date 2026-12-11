@@ -12,11 +12,18 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
     const signatures: string[] = [];
     let chimeAddsDrawing = true, secondChimeAddsDrawing = true, halvesMatch = true, legalityCross = true;
     const instructions = (graphics: any) => JSON.stringify(graphics.context.instructions, (key, value) => key === "texture" || key === "uid" || key === "style" ? undefined : value);
-    const hasCross = (shape: any) => shape.context.instructions.some((instruction: any) =>
-      JSON.stringify(instruction.data.path.instructions) === JSON.stringify([
-        { action: 'moveTo', data: [-19, -19] }, { action: 'lineTo', data: [19, 19] },
-        { action: 'moveTo', data: [19, -19] }, { action: 'lineTo', data: [-19, 19] },
-      ]));
+    const invalidMarks = (half: any) => half.children.filter((child: any) => child.label === 'invalid-mark');
+    const cross = [
+      { action: 'moveTo', data: [-18, -18] }, { action: 'lineTo', data: [18, 18] },
+      { action: 'moveTo', data: [18, -18] }, { action: 'lineTo', data: [-18, 18] },
+    ];
+    const hasCross = (half: any) => {
+      const marks = invalidMarks(half);
+      if (marks.length !== 1) return false;
+      const drawing = marks[0].context.instructions;
+      return drawing.length === 2 && drawing.every((instruction: any) => instruction.action === 'stroke'
+        && JSON.stringify(instruction.data.path.instructions.slice(-cross.length)) === JSON.stringify(cross));
+    };
     for (const terrain of terrains) {
       const half = { terrain, chime: false };
       const state = { ...base, selection: { ...base.selection!, pod: { id: 'controlled', halves: [half, half] } } };
@@ -26,7 +33,7 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
       const mark = instructions(first.children[1]);
       signatures.push(mark);
       halvesMatch &&= mark === instructions(second.children[1]) && first.children[1].context.instructions.some((i: any) => i.data.path.instructions.length > 0);
-      legalityCross &&= overlay.children.every((half: any) => !hasCross(half.children[0]));
+      legalityCross &&= overlay.children.every((half: any) => invalidMarks(half).length === 0);
       const withChime = { ...state, selection: { ...state.selection, pod: { id: 'controlled', halves: [{ ...half, chime: true }, half] } } };
       board.update(withChime);
       // The ghost has no ink cross: the terrain mark is unchanged and a separate gold labelled key sits on the flagged half only.
@@ -43,7 +50,7 @@ test('ghost halves retain terrain, chime and legality drawing cues', async ({ pa
         && secondChimeOverlay.children[1].children.filter((c: any) => c.label === 'chime-key').length === 1
         && secondChimeOverlay.children[0].children.every((c: any) => c.label !== 'chime-key');
       board.update({ ...state, selection: { ...state.selection, anchor: { q: 0, r: 0 } } });
-      legalityCross &&= (board.view.children[1] as any).children.every((half: any) => hasCross(half.children[0]));
+      legalityCross &&= (board.view.children[1] as any).children.every(hasCross);
     }
     board.view.destroy({ children: true });
     return { unique: new Set(signatures).size, chimeAddsDrawing, secondChimeAddsDrawing, halvesMatch, legalityCross };

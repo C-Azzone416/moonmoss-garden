@@ -3,7 +3,7 @@ import { FIRST_PLAYABLE_ISLAND } from '../content/first-playable';
 import type { GardenIsland } from '../rules';
 import { QUIET_HOLLOW_DEALS, type QuietHollowDeal } from '../content/quiet-hollow-deals';
 
-export const START_GOAL = 'Plant one pod each night for three nights, then see how happy your critters are at dawn.';
+export const START_GOAL = 'Tutorial: plant one pod each night for three nights, then see how happy your critters are at dawn.';
 
 /** The plain URL's first screen: title, goal and direct island choices. */
 export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHollowDeal) => void) {
@@ -37,7 +37,7 @@ export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHo
   };
   hollow.addEventListener('click', startHollow);
   const clue = document.createElement('small');
-  clue.textContent = `Quiet Hollow: ${QUIET_HOLLOW_CLUE}`;
+  clue.textContent = `Quiet Hollow, five nights: ${QUIET_HOLLOW_CLUE}`;
   button.addEventListener('click', start);
   const hollowChoice = document.createElement('div');
   hollowChoice.className = 'quiet-hollow-choice';

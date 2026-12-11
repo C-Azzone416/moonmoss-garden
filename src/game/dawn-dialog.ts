@@ -53,6 +53,16 @@ export function createDawnDialog(actions: { onRestart: () => void; onNext?: () =
   button('Close', () => dialog.close());
   if (forward) forward.autofocus = true;
   dialog.append(title, stars, body, buttons);
+  // Own every Tab step among the Dawn buttons (WebKit's plain Tab can skip buttons; Option+Tab also works).
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || event.ctrlKey || event.metaKey) return;
+    const controls = [...buttons.querySelectorAll('button')].filter(b => !b.disabled);
+    if (!controls.length) return;
+    event.preventDefault();
+    const at = controls.indexOf(document.activeElement as HTMLButtonElement);
+    const next = at < 0 ? (event.shiftKey ? controls.length - 1 : 0) : (at + (event.shiftKey ? controls.length - 1 : 1)) % controls.length;
+    controls[next].focus();
+  });
   const closed = () => actions.onClose();
   dialog.addEventListener('close', closed);
   return {
