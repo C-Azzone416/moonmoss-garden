@@ -8,9 +8,19 @@ import { spawnSync } from 'node:child_process';
 const script = resolve('scripts/setup-hooks.cjs');
 const node = process.execPath;
 
-test('hook setup preserves effective configuration and tolerates missing Git', () => {
+test.each([
+  { scenario: 'without an injected override', inherited: {} },
+  { scenario: 'with an inherited hook path override', inherited: {
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'core.hooksPath',
+    GIT_CONFIG_VALUE_0: '/inherited/hooks',
+  } },
+])('hook setup preserves effective configuration $scenario and tolerates missing Git', ({ inherited }) => {
   const dir = mkdtempSync(join(tmpdir(), 'hooks-test-'));
-  const env = { ...process.env, HOME: dir, XDG_CONFIG_HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(dir, 'global') };
+  const env = { ...process.env, ...inherited, HOME: dir, XDG_CONFIG_HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(dir, 'global') };
+  for (const key of Object.keys(env)) {
+    if (/^GIT_CONFIG_(?:COUNT|(?:KEY|VALUE)_\d+)$/.test(key)) delete env[key];
+  }
   delete env.GIT_DIR;
   delete env.GIT_WORK_TREE;
   delete env.GIT_INDEX_FILE;
