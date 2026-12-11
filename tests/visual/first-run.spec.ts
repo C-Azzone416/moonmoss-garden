@@ -24,7 +24,7 @@ test('plain URL is the labeled, playable game', async ({ page }) => {
   // Keyboard: focus a pod, activate it, rotate with R.
   await page.locator('.pod-card').nth(1).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.hint')).toContainText('open spot');
+  await expect(page.locator('.hint')).toContainText('must touch your planted garden');
   await page.keyboard.press('r');
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-direction', '1');
   await expect(page.locator('canvas')).toBeFocused();

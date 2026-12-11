@@ -41,7 +41,7 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
   await shot('idle');
   await page.locator('.pod-card').nth(2).click();
   await expect(canvas).toHaveAttribute('tabindex', '0');
-  await expect(page.locator('.hint')).toContainText('Dashes mark empty ground');
+  await expect(page.locator('.hint')).toContainText('must touch your planted garden');
   await shot('selected');
   let p = await pointAt(page, -1, 0);
   await page.mouse.move(p.x, p.y);
