@@ -16,7 +16,7 @@ export function firstRunHint(state: EveningController): string | null {
   if (game.phase === 'dawn') return DAWN_HINT;
   if (game.phase !== 'evening') return null;
   if (game.history.length) return 'Planted. Press Nightfall to see who settles, or Undo to try again.';
-  if (selection) return 'A pod covers two touching empty spots (dashes). Press R or right-click to rotate, hover an open spot to check both halves, then click to plant. Or focus the board: arrows move, R rotates, Enter / Space plants.';
+  if (selection) return 'Cover two empty dashed spots. One half must touch your planted garden. Use Rotate, R or right-click. Hover to preview. Click to plant. On the board, arrows move and Enter or Space plants.';
   return game.night === 1 && !game.residents.length ? 'First: choose a pod below.' : 'Choose a pod below for tonight.';
 }
 
