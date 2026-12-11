@@ -1,0 +1,29 @@
+/* Playtest feedback (private playtest builds only): small entries plus native modal dialogs. */
+.playtest-feedback-bar { position: fixed; left: 10px; bottom: 10px; z-index: 5; display: flex; gap: 6px; }
+.playtest-feedback-entry { min-width: 44px; min-height: 44px; padding: 6px 12px; font: 600 14px var(--font-display); color: var(--ink); background: var(--moon); border: 2px solid var(--ink); border-radius: 10px; opacity: .9; cursor: pointer; }
+.playtest-feedback-entry:hover { opacity: 1; }
+.playtest-feedback-dialog {
+  pointer-events: auto; width: min(460px, calc(100% - 48px)); max-height: calc(100% - 48px); overflow: auto; box-sizing: border-box; padding: 20px 24px;
+  color: var(--ink); background: var(--cream); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 0 7px 0 #2e2a4033;
+}
+.playtest-feedback-dialog::backdrop { background: #2e2a4066; }
+.playtest-feedback-dialog h2 { margin: 0 0 6px; font: 600 24px var(--font-display); }
+.playtest-feedback-dialog h3 { margin: 10px 0 4px; font: 600 17px var(--font-display); }
+.playtest-feedback-dialog p, .playtest-feedback-dialog label { font-size: 15px; }
+.playtest-feedback-dialog label:not(.playtest-feedback-check) { display: block; margin-top: 10px; font-weight: 700; }
+.playtest-feedback-status { min-height: 1.4em; margin: 6px 0; }
+.playtest-feedback-dialog textarea, .playtest-feedback-dialog input:not([type='checkbox']) { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
+.playtest-feedback-dialog textarea { resize: vertical; min-height: 110px; }
+.playtest-feedback-dialog textarea[readonly] { background: var(--moon); }
+.playtest-feedback-count { display: block; text-align: right; font-size: 12px; }
+.playtest-feedback-check { display: block; margin: 8px 0; font-size: 15px; }
+.playtest-feedback-check input { width: 20px; height: 20px; vertical-align: middle; margin-right: 6px; }
+.playtest-feedback-photo { margin: 8px 0; }
+.playtest-feedback-photo img { display: block; max-width: 100%; max-height: 180px; border: 2px solid var(--ink); border-radius: 10px; margin-bottom: 8px; }
+.playtest-feedback-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.playtest-feedback-dialog button { min-height: 44px; padding: 8px 16px; font: 600 16px var(--font-display); color: var(--ink); background: var(--moon); border: 2px solid var(--ink); border-radius: 10px; cursor: pointer; }
+.playtest-feedback-dialog button.playtest-feedback-primary { color: var(--cream); background: var(--ink); }
+.playtest-feedback-dialog button:disabled { opacity: .5; cursor: default; }
+.playtest-feedback-dialog :is(button, input, textarea):focus-visible, .playtest-feedback-entry:focus-visible { outline: 4px solid #3c6092; outline-offset: 3px; }
+@media (max-width: 650px) { .playtest-feedback-bar { left: 6px; bottom: auto; top: 6px; } }
+.playtest-feedback-dialog [hidden] { display: none !important; }
