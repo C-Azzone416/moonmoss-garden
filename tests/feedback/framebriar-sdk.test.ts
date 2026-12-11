@@ -44,7 +44,7 @@ function syntheticService(clock: () => number) {
         gameId, refreshToken: synthetic('refresh'),
         refreshExpiresAt: iso(clock() + (mode === 'short-enrollment' ? 2 * HOUR : 30 * DAY)),
       };
-      return json({ v: 1, scopeVersion: 2, gameId, token: synthetic('upload'), expiresAt: iso(clock() + HOUR), ...family });
+      return json({ v: 1, scopeVersion: 2, token: synthetic('upload'), expiresAt: iso(clock() + HOUR), ...family });
     }
     if (path === '/v1/access/refresh' && family && body.refreshToken === family.refreshToken) {
       return json({ v: 1, scopeVersion: 2, token: synthetic('upload'), expiresAt: iso(clock() + HOUR), ...family });
