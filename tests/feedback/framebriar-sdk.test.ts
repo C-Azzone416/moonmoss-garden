@@ -23,7 +23,8 @@ const codeOf = async (work: Promise<unknown>) => {
   throw new Error('expected rejection');
 };
 
-type Mode = 'ok' | 'denied' | 'offline' | 'wrong-game' | 'short-enrollment';
+// 'expired-invite': the service answers 401 for an expired invitation; 'denied': 403.
+type Mode = 'ok' | 'denied' | 'expired-invite' | 'offline' | 'wrong-game' | 'short-enrollment';
 
 /** An in-memory stand-in for the access service. Everything it issues is synthetic. */
 function syntheticService(clock: () => number) {
@@ -36,6 +37,7 @@ function syntheticService(clock: () => number) {
     calls.push({ path, body });
     if (mode === 'offline') throw new TypeError('Failed to fetch');
     if (mode === 'denied') return new Response(null, { status: 403 });
+    if (mode === 'expired-invite' && path === '/v1/access/redeem') return new Response(null, { status: 401 });
     if (path === '/v1/access/redeem') {
       const gameId = mode === 'wrong-game' ? 'another-game' : String(body.gameId);
       family = {
@@ -120,9 +122,12 @@ describe.skipIf(sdk === null)('pinned official SDK through the port', () => {
     expect(service.calls).toEqual([]);
   });
 
-  it('a denied invitation is not enrollment', async () => {
+  it.each([
+    ['expired invitation (401)', 'expired-invite'],
+    ['denied invitation (403)', 'denied'],
+  ] as const)('%s is not enrollment', async (_label, mode) => {
     const port = open();
-    service.setMode('denied');
+    service.setMode(mode);
     expect(await codeOf(port.connect(synthetic('invite')))).toBe('denied');
     expect(port.status()).toMatchObject({ connected: false, enrolled: false, notice: 'access-required' });
     expect(service.calls.map((c) => c.path)).toEqual(['/v1/access/redeem']);
