@@ -125,3 +125,18 @@ test('dialog keys do not reach game; busy holds until the adapter settles; teard
   expect((await state(page)).disposed).toBe(1);
   await expect(page.locator('.playtest-feedback-dialog')).toHaveCount(0);
 });
+
+test('enrolled but offline-expired saves locally; later Received is shown separately', async ({ page }) => {
+  await mount(page, { connected: false, expired: true, enrolled: true });
+  await page.getByRole('button', { name: 'Feedback' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Send feedback' });
+  await dlg.getByLabel('Your note').fill('late');
+  await dlg.getByRole('button', { name: 'Review' }).click();
+  await dlg.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(dlg.getByText('Saved locally. It is not received yet')).toBeVisible();
+  await expect(dlg).not.toContainText('Received:');
+  expect((await state(page)).sends).toEqual([['late', false]]);
+  await page.evaluate(() => (window as unknown as { __fb: { rs: Set<() => void> } }).__fb.rs.forEach(l => l()));
+  await expect(dlg.getByText('Received: a note saved earlier')).toBeVisible();
+  await expect(dlg.getByText('Saved locally. It is not received yet')).toBeVisible();
+});
