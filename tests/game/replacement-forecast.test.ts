@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED } from '../../src/content/quiet-hollow';
 import { replacementForecast, visitorPanelContent } from '../../src/game/visitor-panel';
 import { dawnTip } from '../../src/game/game-hud';
-import { newGame, plant, undo } from '../../src/rules/game';
+import { endEvening, newGame, plant, undo } from '../../src/rules/game';
 import { legalPlacements } from '../../src/rules/pods';
 
 const island = {
@@ -19,7 +19,8 @@ it('forecasts the night each draw is usable through planting, undo, and the fina
   for (let slot = 0; slot < 3; slot++) {
     const planted = plant(state, slot, legalPlacements(state.board, state.drift.pods[slot])[0]);
     expect(planted.drift.pods[2]).toEqual(forecast[0].pod);
-    expect(replacementForecast(planted)[0]).toEqual(forecast[1]);
+    expect(replacementForecast(planted)).toEqual(forecast);
+    expect(replacementForecast(endEvening(planted))[0].night).toBe(3);
     expect(replacementForecast(undo(planted))).toEqual(forecast);
   }
   expect(replacementForecast({ ...state, night: 4 }).map(f => f.night)).toEqual([5]);

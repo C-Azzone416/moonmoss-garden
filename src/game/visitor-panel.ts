@@ -51,9 +51,10 @@ const change = (before: number, after: number) => after === before ? `${before} 
 
 export function replacementForecast(state: GameState): readonly { night: number; pod: Pod }[] {
   if (state.phase === 'dawn') return [];
-  let drift = state.drift;
+  // Plant/Undo/Nightfall animation keep the pre-plant drift, so rows only change once the night advances.
+  let drift = state.history.length ? state.history[0].drift : state.drift;
   const result: { night: number; pod: Pod }[] = [];
-  for (let night = state.night + (state.history.length ? 1 : 0); night < state.island.shape.nights && result.length < 2 && drift.bag.length; night++) {
+  for (let night = state.night; night < state.island.shape.nights && result.length < 2 && drift.bag.length; night++) {
     drift = take(drift, 0, makeRng(hashSeed(state.seed, night)));
     result.push({ night: night + 1, pod: drift.pods[2] });
   }

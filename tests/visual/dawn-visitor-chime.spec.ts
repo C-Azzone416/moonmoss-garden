@@ -135,7 +135,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   expect(errors).toEqual([]);
 });
 
-test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation and locking, Next Level', async ({ page }) => {
+test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation and locking, Next Level', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.getByRole('button', { name: 'Tutorial' }).click();
@@ -194,6 +194,13 @@ test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation an
   await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Next Level', 'Close']);
   await expect(dialog.getByRole('button', { name: 'Next Level' })).toBeFocused();
   await evidence(page, 'tutorial-dawn');
+  // Every Tab step cycles Restart, Next Level, Close; plain Tab in both engines, Option+Tab too in WebKit.
+  for (const key of browserName === 'webkit' ? ['Tab', 'Alt+Tab'] : ['Tab']) {
+    for (const [press, expected] of [[key, 'Close'], [key, 'Restart'], [key, 'Next Level'], [key, 'Close'], [`Shift+${key}`, 'Next Level'], [`Shift+${key}`, 'Restart'], [`Shift+${key}`, 'Close'], [`Shift+${key}`, 'Next Level']]) {
+      await page.keyboard.press(press);
+      await expect(dialog.getByRole('button', { name: expected, exact: true })).toBeFocused();
+    }
+  }
   await page.keyboard.press('Enter');
   await fresh(page, 'Quiet Hollow');
   expect(errors).toEqual([]);
