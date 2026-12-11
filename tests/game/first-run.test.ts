@@ -38,7 +38,7 @@ describe('first-run shell state', () => {
   it('changes the hint on select and place, and hides it at dawn', () => {
     const start = eveningFixture('initial', 40);
     expect(firstRunHint(start)).toBe('First: choose a pod below.');
-    expect(firstRunHint(eveningFixture('selected', 40))).toMatch(/open spot/);
+    expect(firstRunHint(eveningFixture('selected', 40))).toMatch(/two touching empty spots/);
     expect(firstRunHint(eveningFixture('placed', 40))).toMatch(/Nightfall/);
     const next = eveningController(endEvening(eveningFixture('placed', 40).game));
     expect(firstRunHint(next)).toBe('Choose a pod below for tonight.');
