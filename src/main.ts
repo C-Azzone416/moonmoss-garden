@@ -18,6 +18,17 @@ import { PLACEHOLDER_ISLAND } from './rules/islands';
 import type { Critter } from './rules/critters';
 import type { Terrain } from './rules/island';
 
+/** One current frame of the Pixi stage only (no DOM, desktop or microphone), scaled down, as a PNG. */
+async function captureGameFrame(app: Application): Promise<Blob | null> {
+  const source = app.renderer.extract.canvas({ target: app.stage, clearColor: PALETTE.sky, resolution: 1 });
+  const scale = Math.min(1, 1280 / source.width);
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(source.width * scale));
+  out.height = Math.max(1, Math.round(source.height * scale));
+  out.getContext('2d')?.drawImage(source as CanvasImageSource, 0, 0, out.width, out.height);
+  return new Promise(resolve => out.toBlob(resolve, 'image/png'));
+}
+
 async function start() {
   const app = new Application();
   await app.init({ background: PALETTE.sky, resizeTo: window, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
@@ -82,6 +93,17 @@ async function start() {
       label.textContent = `Development fixture: ${fixtureName} (board only)`;
       overlay.appendChild(label);
     }
+  }
+  // Private playtest builds only: public builds drop this branch (and the panel chunk with its CSS).
+  // The board keeps initializing while the chunk loads; no modal is opened until the player asks.
+  if (__MOONMOSS_PRIVATE_FEEDBACK__) {
+    void Promise.all([import('./feedback/framebriar'), import('./feedback/playtest-feedback-panel')]).then(([adapter, ui]) => {
+      const port = adapter.createPlaytestFeedbackPort();
+      if (!port) return;
+      const panel = ui.mountFeedbackPanel(document.body, port, { capture: () => captureGameFrame(app) });
+      // A bfcache-persisted page keeps its UI (the adapter suspends and restores); only a real unload tears down.
+      window.addEventListener('pagehide', e => { if (!e.persisted) panel.destroy(); });
+    });
   }
   const layout = () => {
     const w = app.screen.width, h = app.screen.height, phone = w < 650;
