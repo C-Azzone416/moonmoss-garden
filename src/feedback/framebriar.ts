@@ -305,7 +305,7 @@ export function createFramebriarPort(options: FramebriarPortOptions): PlaytestFe
         await outbox.enqueue({ report: prepared.report, media: prepared.media, enrollmentRef: ref, includeDiagnostics: false });
       } catch (error) {
         const raw = (error as { code?: unknown } | null)?.code;
-        const code = typeof raw === 'string' && raw in ENQUEUE_CODES ? ENQUEUE_CODES[raw] : 'storage';
+        const code = typeof raw === 'string' && Object.hasOwn(ENQUEUE_CODES, raw) ? ENQUEUE_CODES[raw] : 'storage';
         // A dead or invalid prepared object must not be reused. Anything else may retry by the same ID.
         retry = code === 'enrollment-changed' || code === 'invalid-input' ? null : { notes: text, photo, ref, prepared };
         changed();

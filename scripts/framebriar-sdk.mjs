@@ -21,11 +21,13 @@ const RESOLVED_SDK = '\0' + VIRTUAL_SDK;
 export const DEFAULT_PIN = join(dirname(fileURLToPath(import.meta.url)), 'framebriar-pin.json');
 export const PRIVATE_OUT_DIR = 'dist-private';
 
-// Anything that would show the integration (or its service) in a public bundle.
+// Anything that would show the integration (or its service) in a public bundle. Private feedback
+// UI uses the reserved `playtest-feedback` prefix for its classes, IDs and CSS file, so leaked panel
+// markup or CSS fails the build too.
 export const PUBLIC_MARKERS = Object.freeze([
   /framebriar/i, /azurewebsites\.net/i, /\/v1\/access\//, /\/v1\/reports/,
   /createPlaytestAccess/, /createDurableFeedback/, /prepareLocalFeedback/, /playtest-access/i,
-  /moonmoss-playtest-sdk/,
+  /moonmoss-playtest-sdk/, /playtest-feedback/i,
 ]);
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');

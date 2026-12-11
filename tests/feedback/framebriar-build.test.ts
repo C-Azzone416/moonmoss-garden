@@ -7,7 +7,11 @@ import {
   findPublicMarkers, loadPin, playtestSdkPlugin, readPinnedFile, SDK_ENV, verifySdkDir, virtualSdkSource,
 } from '../../scripts/framebriar-sdk.mjs';
 
-const adapterSources = import.meta.glob('../../src/feedback/*.ts', { query: '?raw', import: 'default', eager: true });
+// Exactly the SDK adapter files. The private UI chunk, its CSS and capture UI are checked by the bundle guard.
+const adapterSources = import.meta.glob(
+  ['../../src/feedback/framebriar.ts', '../../src/feedback/framebriar-binding.ts', '../../src/feedback/playtest-sdk.d.ts'],
+  { query: '?raw', import: 'default', eager: true },
+);
 const sdkDir = process.env[SDK_ENV] || null;
 const failer = { error(message) { throw new Error(message); } };
 
@@ -22,6 +26,7 @@ describe('playtest SDK pin', () => {
   });
 
   it('adapter source imports only the virtual SDK and its own binding', () => {
+    expect(Object.keys(adapterSources)).toHaveLength(3);
     for (const [file, source] of Object.entries(adapterSources)) {
       const imports = [...source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
       for (const spec of imports) expect(spec, `${file} imports ${spec}`).toMatch(/^(virtual:moonmoss-playtest-sdk|\.\/framebriar-binding)$/);
@@ -45,7 +50,7 @@ describe('playtest SDK pin', () => {
 describe('public omit guard', () => {
   it('detects SDK and service markers', () => {
     expect(findPublicMarkers('const a = 1; export { a };')).toEqual([]);
-    for (const text of ['x.azurewebsites.net/api', 'fetch(`${e}/v1/access/redeem`)', 'createPlaytestAccess(', 'framebriar-enrollment-v2', 'virtual:moonmoss-playtest-sdk']) {
+    for (const text of ['x.azurewebsites.net/api', 'fetch(`${e}/v1/access/redeem`)', 'createPlaytestAccess(', 'framebriar-enrollment-v2', 'virtual:moonmoss-playtest-sdk', '.playtest-feedback-panel{display:grid}', 'id="playtest-feedback-export"']) {
       expect(findPublicMarkers(text), text).not.toEqual([]);
     }
   });
