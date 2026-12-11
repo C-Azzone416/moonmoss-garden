@@ -144,6 +144,10 @@ export const REMOVED_TOKEN_TEXT = '[removed]';
 export function stripCredentialShapes(notes: string): string {
   return String(notes).replace(BARE_TOKEN, REMOVED_TOKEN_TEXT);
 }
+/** True when something other than whitespace and credential-shaped tokens is left. */
+export function hasMeaningfulNotes(notes: string): boolean {
+  return String(notes).replace(BARE_TOKEN, '').trim() !== '';
+}
 
 const NOTICES: ReadonlySet<string> = new Set<PlaytestFeedbackNotice>([
   'expired', 'access-required', 'connection-uncertain', 'enrollment-response-rejected', 'migration-required',
@@ -246,7 +250,7 @@ export function createFramebriarPort(options: FramebriarPortOptions): PlaytestFe
   const captureContext = () => ({
     gameId, buildSha, scene: 'playtest', platform: 'web', input: 'unknown', capturedAt: new Date(now()).toISOString(),
   });
-  const reviewedNotes = (notes: string) => stripCredentialShapes(typeof notes === 'string' ? notes : '');
+  const typed = (notes: string) => (typeof notes === 'string' ? notes : '');
 
   // After an uncertain or failed local save, retrying the same note reuses the same report ID.
   let retry: { notes: string; photo: Blob | null; ref: string; prepared: SdkPrepared } | null = null;
@@ -288,11 +292,12 @@ export function createFramebriarPort(options: FramebriarPortOptions): PlaytestFe
       ensureLive();
       if (!access || !outbox) throw new PlaytestFeedbackError('unavailable');
       if (!current.enrolled) throw new PlaytestFeedbackError('not-enrolled');
-      const text = reviewedNotes(notes);
+      const text = stripCredentialShapes(typed(notes));
       if (photo !== null && (!(photo instanceof Blob) || photo.type !== 'image/png' || photo.size === 0 || photo.size > MAX_PHOTO_BYTES)) {
         throw new PlaytestFeedbackError('invalid-input');
       }
-      if (photo === null && text.trim() === '') throw new PlaytestFeedbackError('invalid-input');
+      // Text-only needs real text, not only credentials. A reviewed PNG may carry any notes.
+      if (photo === null && !hasMeaningfulNotes(typed(notes))) throw new PlaytestFeedbackError('invalid-input');
       let ref: string | null;
       try { ref = (await access.enrollmentState()).enrollmentRef; } catch { throw new PlaytestFeedbackError('storage'); }
       ensureLive();
@@ -324,8 +329,8 @@ export function createFramebriarPort(options: FramebriarPortOptions): PlaytestFe
     },
     async exportNote(notes: string) {
       ensureLive();
-      const text = reviewedNotes(notes);
-      if (text.trim() === '') throw new PlaytestFeedbackError('invalid-input');
+      if (!hasMeaningfulNotes(typed(notes))) throw new PlaytestFeedbackError('invalid-input');
+      const text = stripCredentialShapes(typed(notes));
       let prepared: SdkPrepared;
       try { prepared = await sdk.prepareLocalFeedback({ blob: null, captureContext: captureContext(), notes: text }); }
       catch { throw new PlaytestFeedbackError('invalid-input'); }

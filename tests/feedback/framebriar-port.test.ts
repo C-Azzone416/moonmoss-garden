@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  createFramebriarPort, createPlaytestFeedbackPort, PlaytestFeedbackError, REMOVED_TOKEN_TEXT, stripCredentialShapes,
+  createFramebriarPort, createPlaytestFeedbackPort, hasMeaningfulNotes, PlaytestFeedbackError, REMOVED_TOKEN_TEXT, stripCredentialShapes,
   type FramebriarBinding, type FramebriarTransport,
 } from '../../src/feedback/framebriar';
 import { APPROVED_FRAMEBRIAR_BINDING } from '../../src/feedback/framebriar-binding';
@@ -39,6 +39,9 @@ describe('credential-shaped notes', () => {
     expect(stripCredentialShapes(`${token}x`)).toBe(`${token}x`);
     expect(stripCredentialShapes(token.slice(1))).toBe(token.slice(1));
     expect(stripCredentialShapes('The moth liked the pond')).toBe('The moth liked the pond');
+    expect(hasMeaningfulNotes(` ${token}\n`)).toBe(false);
+    expect(hasMeaningfulNotes(`[note] ${token}`)).toBe(true);
+    expect(hasMeaningfulNotes(`${token}x`)).toBe(true);
   });
 });
 
@@ -58,6 +61,8 @@ describe('export-only (no approved binding)', () => {
     expect(sdk.prepared[0]).toMatchObject({ blob: null, notes: `moth stuck ${REMOVED_TOKEN_TEXT}` });
     expect(sdk.prepared[0].captureContext).toEqual({ gameId: 'moonmoss-garden', buildSha: null, scene: 'playtest', platform: 'web', input: 'unknown', capturedAt: expect.any(String) });
     expect(await codeOf(port.exportNote(`  ${token} `))).toBe('invalid-input');
+    expect(await codeOf(port.exportNote(`${token}\n\t${token}`))).toBe('invalid-input');
+    expect(sdk.prepared).toHaveLength(1);
   });
 
   it('refuses a fixture binding without mock transport', () => {
@@ -158,6 +163,15 @@ describe('fixture binding with mock transport', () => {
     expect(await codeOf(port.send('x', new Blob([], { type: 'image/png' })))).toBe('invalid-input');
     await port.send('', new Blob(['png'], { type: 'image/png' }));
     expect(sdk.prepared.at(-1)?.blob?.type).toBe('image/png');
+    // Credentials alone are not a note; with a reviewed PNG they are just removed.
+    const token = synthetic('only');
+    const before = sdk.prepared.length;
+    expect(await codeOf(port.send(` ${token}\n${token} `, null))).toBe('invalid-input');
+    expect(sdk.prepared).toHaveLength(before);
+    await port.send(` ${token} `, new Blob(['png'], { type: 'image/png' }));
+    expect(sdk.prepared.at(-1)?.notes).toBe(` ${REMOVED_TOKEN_TEXT} `);
+    await port.send(`pond ${token}`, null);
+    expect(sdk.prepared.at(-1)?.notes).toBe(`pond ${REMOVED_TOKEN_TEXT}`);
   });
 
   it('maps storage errors without leaking them and retries an uncertain save by the same report', async () => {
