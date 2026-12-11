@@ -155,7 +155,7 @@ function makeSettings(port: PlaytestFeedbackPort, online: () => boolean) {
   dialog.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
   dialog.addEventListener('close', () => { input.value = ''; note = ''; render(); });
   render();
-  return { element: dialog, render, input, connect, reset() { token++; busy = false; input.value = ''; } };
+  return { element: dialog, render, input, close, reset() { token++; busy = false; input.value = ''; } };
 }
 
 function makeFeedback(port: PlaytestFeedbackPort, options: FeedbackPanelOptions, online: () => boolean) {
@@ -317,7 +317,7 @@ export function mountFeedbackPanel(parent: HTMLElement, port: PlaytestFeedbackPo
     focus.focus();
   };
   const feedbackBtn = button('Feedback', () => open(feedback.element, feedbackBtn, feedback.area));
-  const settingsBtn = button('Settings', () => open(settings.element, settingsBtn, settings.input.disabled ? settings.connect : settings.input));
+  const settingsBtn = button('Settings', () => open(settings.element, settingsBtn, settings.input.disabled ? settings.close : settings.input));
   feedbackBtn.className = settingsBtn.className = 'playtest-feedback-entry';
   bar.append(feedbackBtn, settingsBtn);
   parent.append(bar, feedback.element, settings.element);

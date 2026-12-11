@@ -1,5 +1,5 @@
 /* Playtest feedback (private playtest builds only): small entries plus native modal dialogs. */
-.playtest-feedback-bar { position: fixed; left: 10px; bottom: 10px; z-index: 5; display: flex; gap: 6px; }
+.playtest-feedback-bar { position: fixed; left: 10px; bottom: 10px; z-index: 5; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 .playtest-feedback-entry { min-width: 44px; min-height: 44px; padding: 6px 12px; font: 600 14px var(--font-display); color: var(--ink); background: var(--moon); border: 2px solid var(--ink); border-radius: 10px; opacity: .9; cursor: pointer; }
 .playtest-feedback-entry:hover { opacity: 1; }
 .playtest-feedback-dialog {
@@ -15,7 +15,7 @@
 .playtest-feedback-dialog textarea, .playtest-feedback-dialog input:not([type='checkbox']) { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
 .playtest-feedback-dialog textarea { resize: vertical; min-height: 110px; }
 .playtest-feedback-dialog textarea[readonly] { background: var(--moon); }
-.playtest-feedback-count { display: block; text-align: right; font-size: 12px; }
+.playtest-feedback-count { display: block; margin: 8px 0 0; text-align: right; font-size: 12px; }
 .playtest-feedback-check { display: block; margin: 8px 0; font-size: 15px; }
 .playtest-feedback-check input { width: 20px; height: 20px; vertical-align: middle; margin-right: 6px; }
 .playtest-feedback-photo { margin: 8px 0; }
@@ -25,5 +25,6 @@
 .playtest-feedback-dialog button.playtest-feedback-primary { color: var(--cream); background: var(--ink); }
 .playtest-feedback-dialog button:disabled { opacity: .5; cursor: default; }
 .playtest-feedback-dialog :is(button, input, textarea):focus-visible, .playtest-feedback-entry:focus-visible { outline: 4px solid #3c6092; outline-offset: 3px; }
-@media (max-width: 650px) { .playtest-feedback-bar { left: 6px; bottom: auto; top: 6px; } }
+@media (max-width: 650px) { .playtest-feedback-bar { left: 6px; bottom: auto; top: 6px; flex-direction: row; } }
+.playtest-feedback-dialog input:disabled { color: #5a5670; background: var(--moon); border-style: dashed; opacity: .75; cursor: not-allowed; }
 .playtest-feedback-dialog [hidden] { display: none !important; }
