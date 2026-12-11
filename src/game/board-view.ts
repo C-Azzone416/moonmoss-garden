@@ -28,7 +28,17 @@ function chimeKey() {
   key.position.set(CHIME_KEY.x, CHIME_KEY.y);
   return key;
 }
-/** Off both invalid-cross diagonals and clear of every terrain mark. */
+/** Opaque dark X with a narrow pale halo: legible over any tile colour, drawn above the terrain mark. */
+export const INVALID_MARK = { halo: 0xfffdf8, haloWidth: 6.5, width: 3.5, reach: 18 };
+function invalidMark() {
+  const { reach: a } = INVALID_MARK;
+  const mark = new Graphics({ label: 'invalid-mark' });
+  for (const [color, width] of [[INVALID_MARK.halo, INVALID_MARK.haloWidth], [PALETTE.ink, INVALID_MARK.width]] as const) {
+    mark.moveTo(-a, -a).lineTo(a, a).moveTo(a, -a).lineTo(-a, a).stroke({ color, width, cap: 'round' });
+  }
+  return mark;
+}
+/** Off both invalid-cross strokes and clear of every terrain mark; the X's pale halo may extend behind the key, which is drawn above it. */
 export const CHIME_KEY = { x: 20, y: -7, r: 8 };
 
 /** Board-local coordinates make pointer mapping independent of the scene transform. */
@@ -136,9 +146,8 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
         half.position.set(p.x, p.y);
         const shape = new Graphics().poly(hexCorners(SIZE - 2))
           .fill({ color, alpha: candidate.legal ? 0.78 : 0.22 }).stroke({ color: PALETTE.ink, alpha: candidate.legal ? 0.8 : 0.45, width: 2 });
-        if (!candidate.legal) shape.moveTo(-19, -19).lineTo(19, 19).moveTo(19, -19).lineTo(-19, 19)
-          .stroke({ color: PALETTE.ink, alpha: 0.45, width: 1.5 });
         half.addChild(shape, terrainMark(pod.halves[i], false));
+        if (!candidate.legal) half.addChild(invalidMark());
         if (pod.halves[i].chime) half.addChild(chimeKey());
         overlay.addChild(half);
       }

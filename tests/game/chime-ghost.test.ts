@@ -58,3 +58,23 @@ it('keeps the key clear of the invalid cross diagonals and the terrain marks', (
   for (const [px, py] of [[11, -3], [-11, -3], [11, 5], [10, 0], [7, 0], [0, -9]]) expect(Math.hypot(x - px, y - py)).toBeGreaterThan(r + 0.75);
   expect(Math.hypot(x, y)).toBeLessThan(size * 0.86 - r);
 });
+
+it('draws invalid ghosts with an opaque dark X and pale halo above the terrain mark; legal ghosts have none', () => {
+  const board = createBoardView(idle.game.board);
+  board.update(aim(pod(true, false), 0, 1, 2));
+  const halves = board.view.children[1].children as unknown as { children: { label?: string }[] }[];
+  expect(ghost(aim(pod(true, false), 0, 1, 2))!.legal).toBe(false);
+  for (const half of halves) {
+    const marks = half.children.filter(c => c.label === 'invalid-mark');
+    expect(marks).toHaveLength(1);
+    expect(half.children.indexOf(marks[0])).toBe(half.children.length - (keys(half).length ? 2 : 1)); // above shape and terrain mark, chime key stays on top
+    const g = marks[0] as unknown as { context: { instructions: { data: { style?: { color: number; alpha?: number; width: number } } }[] } };
+    const strokes = g.context.instructions.map(i => i.data.style).filter(Boolean);
+    expect(strokes.map(s => [s!.color, s!.alpha ?? 1])).toEqual([[0xfffdf8, 1], [0x2e2a40, 1]]);
+    expect(strokes[1]!.width).toBeGreaterThanOrEqual(3);
+    expect(strokes[0]!.width).toBeGreaterThan(strokes[1]!.width);
+    expect(strokes[0]!.width - strokes[1]!.width).toBeLessThanOrEqual(4); // narrow halo
+  }
+  board.update(aim(pod(false, false), 1, -1, 0));
+  expect(board.view.children[1].children.every(h => (h as unknown as { children: { label?: string }[] }).children.every(c => c.label !== 'invalid-mark'))).toBe(true);
+});
