@@ -53,6 +53,18 @@ export function createDawnDialog(actions: { onRestart: () => void; onNext?: () =
   button('Close', () => dialog.close());
   if (forward) forward.autofocus = true;
   dialog.append(title, stars, body, buttons);
+  // Keep Tab and Shift+Tab (WebKit also reaches buttons via Alt+Tab) cycling inside the Dawn controls.
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || event.ctrlKey || event.metaKey) return;
+    const controls = [...buttons.querySelectorAll('button')].filter(b => !b.disabled);
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!first) return;
+    const current = document.activeElement;
+    const edge = event.shiftKey ? current === first || !controls.includes(current as HTMLButtonElement) : current === last || !controls.includes(current as HTMLButtonElement);
+    if (!edge) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  });
   const closed = () => actions.onClose();
   dialog.addEventListener('close', closed);
   return {
