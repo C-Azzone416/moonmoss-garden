@@ -72,6 +72,9 @@ body {
 .pod-half + .pod-half { margin-left: -2px; }
 .pod-half.moss { background: var(--moss); } .pod-half.pond { background: var(--pond); } .pod-half.moonflower { background: var(--moonflower); }
 .drift-status { display: block; margin-top: 10px; font-size: 14px; }
+.drift-status .footprint-description {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 @media (max-width: 650px) {
   .drift-tray { bottom: 8px; width: calc(100% - 20px); padding: 12px; }
   .pod-card { flex-direction: column; gap: 2px; font-size: 13px !important; }

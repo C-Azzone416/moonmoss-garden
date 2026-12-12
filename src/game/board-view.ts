@@ -1,8 +1,8 @@
 import { Container, Graphics } from 'pixi.js';
 import { cellAt, isOnIsland, wildHexes, type Board } from '../rules/board';
-import type { Critter } from '../rules/critters';
+import type { Critter, CritterKind } from '../rules/critters';
 import { BOARD_HEX_SIZE, critterPresentation } from './critter-presentation';
-import { critterToken } from './critter-token';
+import { critterArtGraphics, critterToken } from './critter-token';
 import { hexKey, neighbour, type Hex } from '../rules/hex';
 import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
@@ -10,20 +10,25 @@ import { PALETTE } from './palette';
 
 const SIZE = BOARD_HEX_SIZE;
 
-function terrainMark(half: ReturnType<typeof cellAt>, inkChime = true) {
+function terrainMark(half: ReturnType<typeof cellAt>) {
   const mark = new Graphics();
   if (half?.terrain === 'moss') mark.moveTo(-8, 5).lineTo(-4, -5).lineTo(0, 5).lineTo(5, -7).lineTo(8, 5);
   if (half?.terrain === 'pond') mark.moveTo(-11, -3).quadraticCurveTo(-5, -8, 0, -3).quadraticCurveTo(5, 2, 11, -3).moveTo(-9, 5).quadraticCurveTo(0, 0, 9, 5);
   if (half?.terrain === 'moonflower') mark.circle(0, 0, 3).circle(-7, 0, 2).circle(7, 0, 2).circle(0, -7, 2).circle(0, 7, 2);
   if (half?.terrain === 'stone') mark.ellipse(0, 0, 10, 6).moveTo(-4, 0).lineTo(4, 0);
   mark.stroke({ color: PALETTE.ink, alpha: 0.5, width: 1.5 });
-  if (inkChime && half?.chime) mark.moveTo(13, -19).lineTo(13, -9).moveTo(9, -13).lineTo(17, -13).stroke({ color: PALETTE.ink, width: 2 });
   return mark;
 }
 
-/** Legend-matching chime key (gold disk, ink border, four-point sparkle) for a flagged ghost half. */
+/** The same gold key and hanging pipes mark a chime before and after planting. */
 function chimeKey() {
-  const key = new Graphics({ label: 'chime-key' }).circle(0, 0, CHIME_KEY.r).fill(PALETTE.chime).stroke({ color: PALETTE.ink, width: 1.5 });
+  const key = new Graphics({ label: 'chime-key' });
+  key.moveTo(-5, -6).lineTo(0, -13).lineTo(5, -6).stroke({ color: PALETTE.ink, width: 1.5, join: 'round' });
+  for (const [x, length] of [[-5, 5], [0, 10], [5, 7]]) {
+    key.moveTo(x, 5).lineTo(x, 10).stroke({ color: PALETTE.ink, width: 1.5 });
+    key.roundRect(x - 1.5, 10, 3, length, 1).fill(PALETTE.chime).stroke({ color: PALETTE.ink, width: 1.3 });
+  }
+  key.circle(0, 0, CHIME_KEY.r).fill(PALETTE.chime).stroke({ color: PALETTE.ink, width: 1.5 });
   key.moveTo(0, -5.5).quadraticCurveTo(0.8, -0.8, 5.5, 0).quadraticCurveTo(0.8, 0.8, 0, 5.5).quadraticCurveTo(-0.8, 0.8, -5.5, 0).quadraticCurveTo(-0.8, -0.8, 0, -5.5).fill(PALETTE.ink);
   key.position.set(CHIME_KEY.x, CHIME_KEY.y);
   return key;
@@ -50,6 +55,8 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
   const minY = Math.min(...centers.map(p => p.y)) - SIZE;
   const maxY = Math.max(...centers.map(p => p.y)) + SIZE;
   const tiles = new Map<string, Container>();
+  const occupied = new Set(critters.map(c => hexKey(c.hex)));
+  const foreground: Graphics[] = [];
   for (const h of board.island.hexes) {
     const p = hexCenter(h, SIZE), cell = cellAt(board, h);
     const tile = new Container();
@@ -59,6 +66,14 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
     const paper = new Graphics().poly(hexCorners(SIZE - 2)).fill(cell ? PALETTE[cell.terrain] : PALETTE.cream);
     const mark = terrainMark(cell);
     tile.addChild(shadow, paper, mark);
+    if (cell?.chime) {
+      const key = chimeKey();
+      if (occupied.has(hexKey(h))) {
+        // Leave the face and heart badge clear. Paint over the edge of the paper token.
+        key.position.set(p.x + 25, p.y + CHIME_KEY.y);
+        foreground.push(key);
+      } else tile.addChild(key);
+    }
     view.addChild(tile);
     tiles.set(hexKey(h), tile);
   }
@@ -67,6 +82,7 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
     token.position.copyFrom(critter.position);
     view.addChild(token);
   }
+  for (const key of foreground) view.addChild(key);
   const highlight = new Graphics().poly(hexCorners(SIZE - 3)).stroke({ color: PALETTE.ink, width: 3, alpha: 0.7 });
   highlight.visible = false;
   view.addChild(highlight);
@@ -108,6 +124,16 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
   return {
     view, bounds: content.bounds,
     addNightfallOverlay(child: Container) { view.addChild(child); },
+    /** Set after each update, from the same prediction as the visitor panel. */
+    showLanding(at: Hex, kind: CritterKind) {
+      const marker = new Container({ label: 'visitor-landing' });
+      marker.position.copyFrom(hexCenter(at, SIZE));
+      const portrait = critterArtGraphics(kind);
+      portrait.scale.set(0.7);
+      portrait.position.set(-17, 10);
+      marker.addChild(new Graphics().circle(-17, 10, 16).fill(PALETTE.cream), portrait);
+      overlay.addChild(marker);
+    },
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
     update(state: EveningController) {
       // Updates own cancellation so settling tiles finish before content is rebuilt.
@@ -146,7 +172,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
         half.position.set(p.x, p.y);
         const shape = new Graphics().poly(hexCorners(SIZE - 2))
           .fill({ color, alpha: candidate.legal ? 0.78 : 0.22 }).stroke({ color: PALETTE.ink, alpha: candidate.legal ? 0.8 : 0.45, width: 2 });
-        half.addChild(shape, terrainMark(pod.halves[i], false));
+        half.addChild(shape, terrainMark(pod.halves[i]));
         if (!candidate.legal) half.addChild(invalidMark());
         if (pod.halves[i].chime) half.addChild(chimeKey());
         overlay.addChild(half);

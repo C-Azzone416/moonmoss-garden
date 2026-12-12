@@ -65,8 +65,8 @@ async function play(page: Page, hollow: boolean) {
     await page.mouse.move(point.x, point.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     const panel = page.locator('.visitor-panel');
-    await expect(panel).toContainText(`would settle here with ${hollow ? [1, 3, 1, 2, 3][i] : 1} heart`);
-    if (hollow && i === 1) await expect(panel).toContainText('Pebble would settle here with 3 hearts');
+    await expect(panel).toContainText(new RegExp(`would settle at (?:the mooring|row [1-5], spot [1-5]) with ${hollow ? [1, 3, 1, 2, 3][i] : 1} heart`));
+    if (hollow && i === 1) await expect(panel).toContainText('Pebble would settle at row 1, spot 3 with 3 hearts');
     await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
     await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
     if (hollow) {

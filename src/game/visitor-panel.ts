@@ -7,6 +7,7 @@ import { type Terrain } from '../rules/island';
 import { createCritterIcon } from './critter-art';
 import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
 import { departedNotes, habitatText, heartsText } from './heart-reasons';
+import { cellName } from './placement-fit';
 
 type PrefIcon = Terrain | 'chime';
 const upcomingNeeds: Record<CritterKind, string> = {
@@ -78,7 +79,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     details.push('If you plant here, after tonight:');
     const v = preview.visitor;
     details.push(v.status === 'settled'
-      ? `${entries[0].name} would settle here with ${heartsText(v.hearts)}.`
+      ? `${entries[0].name} would settle at ${cellName(state.island.shape, v.at)} with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
     const now = allHearts(state.board, state.residents);
     for (const resident of state.residents) {
@@ -101,17 +102,22 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
 } {
   const element = document.createElement('section');
   element.setAttribute('aria-label', 'Visitors');
+  const lineup = document.createElement('div');
+  const outcome = document.createElement('div');
+  outcome.setAttribute('aria-live', 'polite');
+  element.append(lineup, outcome);
+  let lastDetails: string[] = [];
   const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
     const { entries, details } = visitorPanelContent(state, nextPreview, message, !!planClue);
-    element.replaceChildren();
+    lineup.replaceChildren();
     const heading = document.createElement('h2');
     heading.textContent = 'Visitors';
-    element.append(heading);
+    lineup.append(heading);
     if (planClue && state.phase !== 'dawn') {
       const clue = document.createElement('p');
       clue.className = 'plan-clue';
       clue.textContent = planClue;
-      element.append(clue);
+      lineup.append(clue);
     }
     if (entries.length) {
       const list = document.createElement('ol');
@@ -138,7 +144,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         item.append(createCritterIcon(entry.critter, true), text);
         list.append(item);
       });
-      element.append(list);
+      lineup.append(list);
     }
     if (planClue && state.phase !== 'dawn') {
       const forecast = replacementForecast(state);
@@ -146,17 +152,19 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         const p = document.createElement('p');
         p.className = 'offer-forecast';
         p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${pod.halves.map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ')}`).join(' · ');
-        element.append(p);
+        lineup.append(p);
       }
     }
-    const outcome = document.createElement('div');
-    outcome.setAttribute('aria-live', 'polite');
-    for (const detail of details) {
+    // In compact layouts the prediction comes first, above the scrollable lineup.
+    if (nextPreview) element.scrollTop = 0;
+    // Keep the live region mounted and avoid repeating an unchanged prediction.
+    if (details.length === lastDetails.length && details.every((line, i) => line === lastDetails[i])) return;
+    lastDetails = details;
+    outcome.replaceChildren(...details.map(detail => {
       const paragraph = document.createElement('p');
       paragraph.textContent = detail;
-      outcome.append(paragraph);
-    }
-    element.append(outcome);
+      return paragraph;
+    }));
   };
   update(initial, preview);
   return { element, update, destroy: () => element.remove() };

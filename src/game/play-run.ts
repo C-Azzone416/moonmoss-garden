@@ -64,7 +64,11 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
         hud.update(game);
       }
       lastGame = game;
-      visitors.update(game, livePreview(state), report);
+      const prediction = livePreview(state);
+      if (prediction?.visitor.status === 'settled') {
+        island.showLanding(prediction.visitor.at, game.island.visitors[game.night - 1].kind);
+      }
+      visitors.update(game, prediction, report);
       // Dawn results open once per run; the HUD's Dawn results button reopens them.
       if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },

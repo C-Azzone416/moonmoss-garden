@@ -1,6 +1,7 @@
 import { CRITTERS } from '../rules/critters';
 import type { Visitor } from '../rules/settling';
 import { rotate, select, type EveningController } from './evening-controller';
+import { footprintDescription } from './placement-fit';
 
 export const CHIME_MARK = '✦';
 
@@ -75,12 +76,19 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   const skipButton = tray.querySelector<HTMLButtonElement>('.skip-motion')!;
   const rotateHint = tray.querySelector<HTMLElement>('.rotate-hint')!;
   let busy = false, skipping = false, wasLocked = false;
-  function render() {
+  function render(message?: string) {
     const model = trayPresentation(state);
     tray.dataset.selected = model.slot === null ? 'none' : String(model.slot);
     tray.dataset.direction = model.direction === null ? 'none' : String(model.direction);
     tray.dataset.offers = JSON.stringify(model.offers.map(offer => offer.id));
-    status.textContent = model.status;
+    const summary = message && !model.dawn ? message : model.status;
+    const footprint = footprintDescription(state);
+    if (footprint) {
+      const detail = document.createElement('span');
+      detail.className = 'footprint-description';
+      detail.textContent = ` ${footprint}`;
+      status.replaceChildren(summary, detail);
+    } else status.textContent = summary;
     tray.dataset.locked = String(model.locked);
     tray.dataset.phase = state.game.phase;
     tray.querySelector('.drift-title')!.textContent = model.dawn ? DAWN_HEADING : 'Evening drift';
@@ -113,15 +121,15 @@ export function createDriftTray(initial: EveningController, update: (state: Even
       }
       button.addEventListener('click', event => {
         const keyboardSelection = event.detail === 0 && document.activeElement === button;
-        const next = select(state, i); if (next !== state) change(next, keyboardSelection);
+        const next = select(state, i); if (next !== state) update(next, keyboardSelection);
       });
       return button;
     }));
     if (justLocked && !busy) nightfallButton.focus();
     else if (focusedSlot !== undefined && !model.locked && !model.dawn) offers.querySelector<HTMLButtonElement>(`[data-slot="${focusedSlot}"]`)?.focus();
   }
-  function change(next: EveningController, keyboardSelection = false) { state = next; render(); update(state, keyboardSelection); }
-  function turn() { if (!busy && state.selection) change(rotate(state)); }
+  // The session calls tray.update with the final fit reason. Announce only that render.
+  function turn() { if (!busy && state.selection) update(rotate(state)); }
   rotateButton.addEventListener('click', turn);
   const keydown = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() === 'r' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); turn(); }
@@ -133,6 +141,6 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   nightfallButton.addEventListener('click', () => { if (!busy) nightfall(); });
   skipButton.addEventListener('click', () => { skipping = !skipping; skipButton.setAttribute('aria-pressed', String(skipping)); skipButton.textContent = `Skip animations: ${skipping ? 'on' : 'off'}`; skip(skipping); });
   render();
-  return { element: tray, setBusy(value: boolean) { busy = value; render(); }, update(next: EveningController, message?: string) { state = next; render(); if (message && !trayPresentation(next).dawn) status.textContent = message; },
+  return { element: tray, setBusy(value: boolean) { busy = value; render(); }, update(next: EveningController, message?: string) { state = next; render(message); },
     destroy() { window.removeEventListener('keydown', keydown); window.removeEventListener('contextmenu', contextmenu); tray.remove(); } };
 }
