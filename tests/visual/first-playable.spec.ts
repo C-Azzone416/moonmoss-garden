@@ -1,3 +1,4 @@
+import { pointAt } from './board-point';
 import { test, expect, type Page } from '@playwright/test';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
@@ -11,38 +12,13 @@ const ROUTE = [
   { slot: 1, anchor: { q: -1, r: -1 }, direction: 4 },
 ] as const;
 
-async function pointAt(page: Page, anchor: { q: number; r: number }) {
-  return page.evaluate(async anchor => {
-    const content = '/src/content/first-playable.ts', geometry = '/src/game/geometry.ts';
-    const presentation = '/src/game/critter-presentation.ts';
-    const { FIRST_PLAYABLE_ISLAND } = await import(/* @vite-ignore */ content);
-    const { BOARD_HEX_SIZE } = await import(/* @vite-ignore */ presentation);
-    const { hexCenter } = await import(/* @vite-ignore */ geometry);
-    const centers = FIRST_PLAYABLE_ISLAND.shape.hexes.map((h: { q: number; r: number }) => hexCenter(h, BOARD_HEX_SIZE));
-    const b = {
-      minX: Math.min(...centers.map((p: { x: number }) => p.x)) - BOARD_HEX_SIZE,
-      maxX: Math.max(...centers.map((p: { x: number }) => p.x)) + BOARD_HEX_SIZE,
-      minY: Math.min(...centers.map((p: { y: number }) => p.y)) - BOARD_HEX_SIZE,
-      maxY: Math.max(...centers.map((p: { y: number }) => p.y)) + BOARD_HEX_SIZE,
-    };
-    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    // Independently project the known board bounds into the visible CSS slot.
-    const slot = rect('.board-slot');
-    const left = slot.left, right = slot.right, top = slot.top, bottom = slot.bottom;
-    const scale = Math.min(slot.width / (b.maxX - b.minX), slot.height / (b.maxY - b.minY), 3);
-    const p = hexCenter(anchor, 40);
-    return { x: (left + right) / 2 + (p.x - (b.minX + b.maxX) / 2) * scale,
-      y: (top + bottom) / 2 + (p.y - (b.minY + b.maxY) / 2) * scale };
-  }, anchor);
-}
-
 async function plantSelected(page: Page, step: typeof ROUTE[number]) {
   await page.locator('.pod-card').nth(step.slot).click();
   for (let i = 0; i < step.direction; i++) await page.keyboard.press('r');
   const help = page.locator('.how-to-play');
   const tallPreview = (await page.locator('.night-counter').textContent()) === 'Night 3 of 3';
   if (tallPreview) await help.locator('summary').click();
-  const point = await pointAt(page, step.anchor);
+  const point = await pointAt(page, false, step.anchor.q, step.anchor.r);
   await page.mouse.move(point.x, point.y);
   const visitors = page.locator('.visitor-panel');
   await expect(visitors).toContainText('would');
@@ -192,11 +168,11 @@ test('shared axis, stable copy, local help scroll and resized/scaled canvas hitb
     expect(panel.x).toBeGreaterThan(b.x + b.width);
     expect(panel.x + panel.width).toBeLessThan(viewport.width);
     await page.locator('.pod-card').nth(2).click();
-    const blocked = await pointAt(page, { q: -1, r: 0 });
+    const blocked = await pointAt(page, false, -1, 0);
     await page.mouse.move(blocked.x, blocked.y);
     await expect(page.locator('.drift-status')).toContainText('one half overlaps planted or blocked ground');
     expect(await slot.boundingBox()).toEqual(b);
-    const fits = await pointAt(page, { q: -2, r: 0 });
+    const fits = await pointAt(page, false, -2, 0);
     await page.mouse.move(fits.x, fits.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     expect(await slot.boundingBox()).toEqual(b);

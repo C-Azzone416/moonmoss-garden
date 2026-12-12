@@ -49,12 +49,15 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
       if (!destroyed) options.onChange?.(state, message);
     } else if (message) tray.update(state, message);
   });
+  function reduceMotion() {
+    return skipping || (options.reducedMotion?.() ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+  }
   function nightfall() {
     if (destroyed || animating || !state.game.history.length) return;
     const plan = planNightfall(state.game);
     cancelSettle(); activePointer = null; animating = true; syncKeyboardAccess(); tray.setBusy(true);
     overlay = createNightfallOverlay(state.game.residents); board.addNightfallOverlay?.(overlay.view);
-    driver.start(plan, skipping || (options.reducedMotion?.() ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)));
+    driver.start(plan, reduceMotion());
   }
   function cancelSettle() { activeSettle?.cancel(); activeSettle = undefined; }
   let placedSlot: number | null = null;
@@ -67,7 +70,10 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (restored === state || placedSlot === null) return;
     change(select(restored, placedSlot), 'Placement undone. Choose where to plant.');
     placedSlot = null;
-  }, nightfall, enabled => { skipping = enabled; if (enabled) driver.skip(); });
+  }, nightfall, enabled => {
+    skipping = enabled;
+    if (enabled) { cancelSettle(); driver.skip(); }
+  });
   const statusId = `garden-placement-status-${++boardStatusId}`;
   tray.element.querySelector('[role=status]')!.id = statusId;
   function change(next: EveningController, message?: string) {
@@ -106,7 +112,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     placedSlot = slot;
     change(next);
     const { anchor, direction } = candidate.placement;
-    activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
+    if (!reduceMotion()) activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
   }
   function clear(e: PointerEvent) {
     if (animating || !accepts(e)) return;

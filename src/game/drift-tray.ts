@@ -124,7 +124,11 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   function turn() { if (!busy && state.selection) change(rotate(state)); }
   rotateButton.addEventListener('click', turn);
   const keydown = (e: KeyboardEvent) => {
-    if (e.key.toLowerCase() === 'r' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); turn(); }
+    if (e.defaultPrevented || e.key.toLowerCase() !== 'r' || e.repeat || e.isComposing ||
+      e.ctrlKey || e.metaKey || e.altKey || busy || !state.selection) return;
+    if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input, textarea, select'))) return;
+    e.preventDefault();
+    turn();
   };
   const contextmenu = (e: MouseEvent) => { if (state.selection) { e.preventDefault(); turn(); } };
   window.addEventListener('keydown', keydown);

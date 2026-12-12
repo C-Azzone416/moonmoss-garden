@@ -1,32 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { pointAt } from './board-point';
+import { test, expect } from '@playwright/test';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
-
-// Map real island hexes through the same desktop layout as mountPlayRun.
-async function pointAt(page: Page, q: number, r: number) {
-  return page.evaluate(async ({ q, r }) => {
-    const content = '/src/content/first-playable.ts', geometry = '/src/game/geometry.ts';
-    const presentation = '/src/game/critter-presentation.ts';
-    const { FIRST_PLAYABLE_ISLAND } = await import(/* @vite-ignore */ content);
-    const { BOARD_HEX_SIZE } = await import(/* @vite-ignore */ presentation);
-    const { hexCenter } = await import(/* @vite-ignore */ geometry);
-    const centers = FIRST_PLAYABLE_ISLAND.shape.hexes.map((h: { q: number; r: number }) => hexCenter(h, BOARD_HEX_SIZE));
-    const b = {
-      minX: Math.min(...centers.map((p: { x: number }) => p.x)) - BOARD_HEX_SIZE,
-      maxX: Math.max(...centers.map((p: { x: number }) => p.x)) + BOARD_HEX_SIZE,
-      minY: Math.min(...centers.map((p: { y: number }) => p.y)) - BOARD_HEX_SIZE,
-      maxY: Math.max(...centers.map((p: { y: number }) => p.y)) + BOARD_HEX_SIZE,
-    };
-    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    // Independently project the known board bounds into the visible CSS slot.
-    const slot = rect('.board-slot');
-    const left = slot.left, right = slot.right, top = slot.top, bottom = slot.bottom;
-    const scale = Math.min(slot.width / (b.maxX - b.minX), slot.height / (b.maxY - b.minY), 3);
-    const p = hexCenter({ q, r }, 40);
-    return { x: (left + right) / 2 + (p.x - (b.minX + b.maxX) / 2) * scale,
-      y: (top + bottom) / 2 + (p.y - (b.minY + b.maxY) / 2) * scale };
-  }, { q, r });
-}
 
 for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal heart preview at ${width}`, async ({ page, browserName }) => {
   await page.setViewportSize({ width, height: width === 1280 ? 720 : 1534 });
@@ -43,14 +18,21 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
   await expect(canvas).toHaveAttribute('tabindex', '0');
   await expect(page.locator('.hint')).toContainText('must touch your planted garden');
   await shot('selected');
-  let p = await pointAt(page, -1, 0);
+  // Straddle the shared edge. The same east-facing pair fits only on the left.
+  const left = await pointAt(page, false, -2, 0), right = await pointAt(page, false, -1, 0);
+  const edge = (left.x + right.x) / 2;
+  await page.mouse.move(edge - 2, left.y);
+  await expect(status).toContainText('This pod fits');
+  await page.mouse.move(edge + 2, right.y);
+  await expect(status).toContainText('planted or blocked ground');
+  let p = await pointAt(page, false, -1, 0);
   await page.mouse.move(p.x, p.y);
   await expect(status).toContainText('planted or blocked ground');
   await expect(page.locator('.visitor-panel')).not.toContainText('would');
   await shot('invalid-centre');
   if (width === 1280) {
     // The invalid verdict is confirmed above (pointer stays on the empty first half); the occupied second half's X must show opaque-dark strokes and a pale halo over its planted tile.
-    const occupied = await pointAt(page, 0, 0);
+    const occupied = await pointAt(page, false, 0, 0);
     const ink = await page.screenshot({ clip: { x: occupied.x - 16, y: occupied.y - 16, width: 32, height: 32 } });
     const { dark, pale } = await page.evaluate(async b64 => {
       const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
@@ -68,17 +50,17 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
   await shot('rotated');
   for (let i = 0; i < 5; i++) await page.keyboard.press('r');
   await expect(status).toContainText('planted or blocked ground');
-  p = await pointAt(page, -1, 0);
+  p = await pointAt(page, false, -1, 0);
   await page.mouse.click(p.x, p.y);
   await expect(tray).toHaveAttribute('data-locked', 'false');
   await expect(status).toContainText('planted or blocked ground');
-  p = await pointAt(page, -2, 0);
+  p = await pointAt(page, false, -2, 0);
   await page.mouse.move(p.x, p.y);
   await expect(status).toContainText('This pod fits');
   await expect(page.locator('.visitor-panel')).toContainText('Garden hearts:');
   await expect(page.locator('.visitor-panel')).toContainText('Biggest moss patch:');
   await shot('legal-hearts');
-  p = await pointAt(page, -2, 0);
+  p = await pointAt(page, false, -2, 0);
   await page.mouse.click(p.x, p.y);
   await expect(tray).toHaveAttribute('data-locked', 'true');
   await expect(canvas).not.toHaveAttribute('tabindex', '0');

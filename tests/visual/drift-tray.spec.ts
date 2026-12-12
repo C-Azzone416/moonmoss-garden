@@ -16,3 +16,29 @@ test('drift controls expose oriented, marked offers and a usable rotate target',
     await rotate.click();
   }
 });
+
+test('only an unmodified game rotation consumes R', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tutorial' }).click();
+  const tray = page.locator('.drift-tray');
+  const consumed = (modifiers: KeyboardEventInit) => page.evaluate(init =>
+    !document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'r', bubbles: true, cancelable: true, ...init,
+    })), modifiers);
+  expect(await consumed({})).toBe(false);
+  await page.locator('.pod-card').first().click();
+  for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { repeat: true }, { isComposing: true }]) {
+    expect(await consumed(modifier)).toBe(false);
+    await expect(tray).toHaveAttribute('data-direction', '0');
+  }
+  await page.evaluate(() => {
+    const editor = document.createElement('div');
+    editor.contentEditable = 'true';
+    document.body.append(editor);
+    editor.focus();
+  });
+  expect(await consumed({})).toBe(false);
+  await page.locator('canvas').focus();
+  expect(await consumed({})).toBe(true);
+  await expect(tray).toHaveAttribute('data-direction', '1');
+});
