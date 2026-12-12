@@ -78,6 +78,13 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   function layout() {
     const canvas = app.canvas.getBoundingClientRect(), rect = slot.getBoundingClientRect();
     if (!canvas.width || !canvas.height || !rect.width || !rect.height) return;
+    // The compact layout scrolls hints and visitor details independently of the board.
+    // Include those regions in keyboard navigation only in that layout.
+    const compact = getComputedStyle(session.shell).overflowY === 'auto';
+    for (const panel of [session.shell, visitors.element]) {
+      if (compact) panel.tabIndex = 0;
+      else panel.removeAttribute('tabindex');
+    }
     // DOM rectangles are CSS pixels; Pixi uses app.screen, even on a scaled canvas.
     const sx = app.screen.width / canvas.width, sy = app.screen.height / canvas.height;
     const b = island.bounds;

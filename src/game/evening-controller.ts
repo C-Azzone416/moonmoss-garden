@@ -76,7 +76,9 @@ export function focusFootprint(state: EveningController): EveningController {
 export function moveFootprint(state: EveningController, key: string): EveningController {
   const direction = ({ ArrowRight: 0, ArrowUp: 2, ArrowLeft: 3, ArrowDown: 5 } as Record<string, number>)[key];
   if (direction === undefined || !state.selection) return state;
-  const focused = focusFootprint(state);
+  // Only arrows may recover an off-island pointer aim. Enter and clicks must still reject it.
+  const from = state.selection.anchor;
+  const focused = focusFootprint(from && !isOnIsland(state.game.board, from) ? aim(state, null) : state);
   const anchor = neighbour(focused.selection!.anchor!, direction);
   return isOnIsland(state.game.board, anchor) ? aim(focused, anchor) : focused;
 }
