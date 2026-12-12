@@ -1,5 +1,6 @@
-import { CRITTERS } from '../rules/critters';
-import type { Visitor } from '../rules/settling';
+import { CRITTERS, heartsFor, type CritterKind } from '../rules/critters';
+import type { GameState } from '../rules/game';
+import { legalPlacements, placePod, type Pod } from '../rules/pods';
 import { rotate, select, type EveningController } from './evening-controller';
 
 export const CHIME_MARK = '✦';
@@ -16,20 +17,59 @@ export const LOCKED_STATUS = 'Pod planted. This night is complete—choose Night
 export const DAWN_STATUS = 'Garden complete—dawn has arrived.';
 export const DAWN_HEADING = 'Garden complete';
 export const DAWN_HINT = 'Dawn has arrived. Your garden is complete.';
-const HELPS: Record<string, readonly string[]> = { moss: ['Pip', 'Pebble'], pond: ['Nib'], moonflower: ['Pebble'], stone: ['Ringo'] };
 
-/** Which critters a pod's halves help, by name, without promising a score before placement. */
-export function helpsCue(halves: readonly { terrain: string; chime: boolean }[], visitors?: readonly Visitor[]): string {
-  const names = new Set(halves.flatMap(half => [...HELPS[half.terrain], ...(half.chime ? ['Ringo'] : [])]));
-  const display = visitors ? [...names].flatMap(name => visitors.filter(v => CRITTERS[v.kind].nickname === name).map(v => v.name ?? name)) : [...names];
-  return `Helps ${display.join(', ')}`;
+const adviceOrder = Object.keys(CRITTERS) as CritterKind[];
+
+/** Incoming visitors need a habitat. Residents keep their spots, so an offer must
+ * be able to raise their hearts at that spot. The actual choice still needs aiming. */
+function helpsCue(game: GameState, pod: Pod): string {
+  if (game.phase === 'dawn' || game.history.length) return '';
+  const chime = pod.halves.some(half => half.chime);
+  const names = new Set<string>(), notes = new Set<string>();
+  for (const kind of adviceOrder) {
+    const definition = CRITTERS[kind];
+    const habitat = pod.halves.some(half => definition.terrains.includes(half.terrain));
+    const quietWarning = kind === 'tortoise' && chime;
+    // Ringo can settle on any terrain, but only chimes earn him hearts.
+    if (kind === 'goat-kid' && !chime) continue;
+    if (!habitat && !quietWarning) continue;
+    for (const [index, visitor] of game.island.visitors.entries()) {
+      if (visitor.kind !== kind) continue;
+      const resident = game.residents.find(r => r.id === visitor.id);
+      if (!resident && index < game.night - 1) continue;
+      const name = visitor.name ?? definition.nickname;
+      if (quietWarning) {
+        notes.add(`${name} needs quiet`);
+        continue;
+      }
+      if (resident) {
+        if (kind === 'tortoise') continue; // Extra tiles cannot undo a neighbour or chime.
+        const before = heartsFor(resident, game.board, game.residents);
+        if (!legalPlacements(game.board, pod).some(move =>
+          heartsFor(resident, placePod(game.board, move), game.residents) > before)) continue;
+      }
+      if (kind === 'goat-kid') notes.add(`${name} likes chimes`);
+      else names.add(name);
+    }
+  }
+  const cues = names.size ? [`Helps ${[...names].join(', ')}`, ...notes] : [...notes];
+  return cues.join(' · ') || 'Adds terrain';
+}
+
+// Hover, focus and rotation all share an immutable evening snapshot.
+const advice = new WeakMap<GameState, readonly string[]>();
+
+function offerCues(game: GameState): readonly string[] {
+  const cached = advice.get(game);
+  if (cached) return cached;
+  const cues = game.drift.pods.map(pod => helpsCue(game, pod));
+  advice.set(game, cues);
+  return cues;
 }
 
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
-  const visitors = state.game.island.shape.id === 'quiet-hollow' ? state.game.island.visitors : undefined;
-  const cue = (halves: Parameters<typeof helpsCue>[0]) => visitors && halves.some(half => half.chime)
-    ? 'Ringo likes chimes · Pebble needs quiet' : helpsCue(halves, visitors);
+  const cues = offerCues(state.game);
   const slot = state.selection?.slot ?? null;
   const direction = state.selection?.direction ?? null;
   const locked = state.game.history.length > 0;
@@ -41,8 +81,8 @@ export function trayPresentation(state: EveningController) {
       id: pod.id, selected: slot === i && !dawn,
       halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
       angle: slot === i && direction && !dawn ? -direction * 60 : 0,
-      helps: cue(pod.halves),
-      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ')}. ${cue(pod.halves)}.${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
+      helps: cues[i],
+      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ')}.${cues[i] ? ` ${cues[i]}.` : ''}${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
     })),
     status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
