@@ -10,7 +10,7 @@ export const shoot = (page: Page): Promise<Shot> => page.screenshot({ scale: 'cs
 export interface BoardGeometry { palette: Record<string, number>; scale: number; hexSize: number; hexes: HexProbe[]; tokens: TokenProbe[] }
 
 /**
- * Derives expected screen geometry from the real rules/geometry modules and the dev layout in main.ts
+ * Fixture `evening:<state>` mirrors the stationary (no sway) `?evening=<state>` route. Derives expected screen geometry from the real rules/geometry modules and the dev layout in main.ts
  * (62% x 57% fit, island centred at 37%/43%), so no screen coordinate is hard-coded. The view rotates
  * (sway) about the centre hex, which stays fixed; other hexes move by at most 0.02 rad * distance, which the
  * sampled radii below tolerate.
@@ -18,15 +18,16 @@ export interface BoardGeometry { palette: Record<string, number>; scale: number;
 export async function boardGeometry(page: Page, fixture: string): Promise<BoardGeometry> {
   return page.evaluate(async fixture => {
     const load = (path: string) => import(/* @vite-ignore */ path);
-    const [boardMod, islands, fixtures, presentation, geo, art, tokenMod, paletteMod] = await Promise.all([
+    const [boardMod, islands, fixtures, presentation, geo, art, tokenMod, paletteMod, eveningMod] = await Promise.all([
       load('/src/rules/board.ts'), load('/src/rules/islands.ts'), load('/src/game/critter-fixtures.ts'),
       load('/src/game/critter-presentation.ts'), load('/src/game/geometry.ts'), load('/src/game/critter-art.ts'),
-      load('/src/game/critter-token.ts'), load('/src/game/palette.ts'),
+      load('/src/game/critter-token.ts'), load('/src/game/palette.ts'), load('/src/game/evening-fixture.ts'),
     ]);
     const size: number = presentation.BOARD_HEX_SIZE;
     let board = boardMod.createBoard(islands.PLACEHOLDER_ISLAND);
     let critters: { id: string; kind: string; hex: { q: number; r: number } }[] = [];
-    if (fixture.startsWith('critters')) ({ board, critters } = fixtures.critterFixture(fixture === 'critters-three'));
+    if (fixture.startsWith('evening:')) board = eveningMod.eveningFixture(fixture.slice(8), size).game.board;
+    else if (fixture.startsWith('critters')) ({ board, critters } = fixtures.critterFixture(fixture === 'critters-three'));
     else {
       const terrains = ['moss', 'pond', 'moonflower', 'stone'];
       const count = fixture === 'empty' ? 0 : fixture === 'full' ? Infinity : 7;

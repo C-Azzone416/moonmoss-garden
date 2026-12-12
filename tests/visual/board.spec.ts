@@ -97,10 +97,11 @@ for (const size of SIZES) {
 
   test(`hover highlights the hex under the pointer at ${at}`, async ({ page }, testInfo) => {
     await page.setViewportSize(size);
-    await page.goto('/?debug=1&board=default');
+    // The evening route draws the same board view and hover code but never sways, so the pixel delta is exact.
+    await page.goto('/?debug=1&evening=initial');
     await expect(page.locator('canvas')).toBeVisible();
     await page.waitForTimeout(300);
-    const { hexes, hexSize } = await boardGeometry(page, 'default');
+    const { hexes, hexSize } = await boardGeometry(page, 'evening:initial');
     const distance = (h: Probe) => Math.hypot(h.x - hexes[0].x, h.y - hexes[0].y);
     const centre = hexes.find(h => h.key === '0,0')!;
     const edge = hexes.reduce((a, b) => distance(b) > distance(a) ? b : a);
