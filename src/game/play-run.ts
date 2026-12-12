@@ -1,27 +1,15 @@
 import type { Application, Container } from 'pixi.js';
 import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../content/first-playable';
-import { largestPatchSize } from '../rules/board';
-import { placePod } from '../rules/pods';
 import type { GardenIsland } from '../rules';
 import { QUIET_HOLLOW_CLUE, QUIET_HOLLOW_SEED } from '../content/quiet-hollow';
 import { newGame, type GameState } from '../rules/game';
-import { preview } from '../rules/preview';
 import { arrivalReason } from './heart-reasons';
 import { createBoardView } from './board-view';
-import { eveningController, ghost, type EveningController } from './evening-controller';
+import { eveningController, livePreview } from './evening-controller';
 import { createEveningSession } from './evening-session';
 import { createGameHud } from './game-hud';
 import { createDawnDialog } from './dawn-dialog';
-import { createVisitorPanel, plantedMessage, type PanelPreview } from './visitor-panel';
-
-/** The hover preview for a legal, unplanted ghost; rules decide everything. */
-function livePreview(state: EveningController): PanelPreview | null {
-  const candidate = ghost(state);
-  if (!candidate?.legal || !state.selection || state.game.history.length) return null;
-  const result = preview(state.game, state.selection.slot, candidate.placement);
-  const moss = { before: largestPatchSize(state.game.board, 'moss'), after: largestPatchSize(placePod(state.game.board, candidate.placement), 'moss') };
-  return { ...result, moss };
-}
+import { createVisitorPanel, plantedMessage } from './visitor-panel';
 
 /** After Nightfall: who arrived, why they have their hearts, and one change that would have helped. */
 function arrival(before: GameState, after: GameState): string {
@@ -64,7 +52,11 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
         hud.update(game);
       }
       lastGame = game;
-      visitors.update(game, livePreview(state), report);
+      const prediction = livePreview(state);
+      if (prediction?.visitor.status === 'settled') {
+        island.showLanding(prediction.visitor.at, game.island.visitors[game.night - 1].kind);
+      }
+      visitors.update(game, prediction, report);
       // Dawn results open once per run; the HUD's Dawn results button reopens them.
       if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },
@@ -78,6 +70,13 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   function layout() {
     const canvas = app.canvas.getBoundingClientRect(), rect = slot.getBoundingClientRect();
     if (!canvas.width || !canvas.height || !rect.width || !rect.height) return;
+    // The compact layout scrolls hints and visitor details independently of the board.
+    // Include those regions in keyboard navigation only in that layout.
+    const compact = getComputedStyle(session.shell).overflowY === 'auto';
+    for (const panel of [session.shell, visitors.element]) {
+      if (compact) panel.tabIndex = 0;
+      else panel.removeAttribute('tabindex');
+    }
     // DOM rectangles are CSS pixels; Pixi uses app.screen, even on a scaled canvas.
     const sx = app.screen.width / canvas.width, sy = app.screen.height / canvas.height;
     const b = island.bounds;

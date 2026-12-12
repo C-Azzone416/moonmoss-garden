@@ -1,3 +1,6 @@
+import { PALETTE } from '../../src/game/palette';
+import { pointAt } from './board-point';
+import { sampleDiscs, shoot } from './render-evidence';
 import { test, expect, type Page } from '@playwright/test';
 
 // v1 is desktop-only (docs/decisions.md).
@@ -67,9 +70,21 @@ for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at 
     expect(box.top).toBeGreaterThanOrEqual(0); expect(box.bottom).toBeLessThanOrEqual(r.h);
   }
   expect(r.shell.bottom).toBeLessThanOrEqual(r.tray.top);
-  // Board pixels (non-sky) must appear in the gap between shell and tray.
-  const shot = await page.screenshot({ clip: { x: 0, y: Math.ceil(r.shell.bottom), width: r.w, height: Math.floor(r.tray.top - r.shell.bottom) } });
-  expect(shot.length).toBeGreaterThan(2000);
+  await expect(page.locator('.critter-cue')).toBeHidden();
+  const visitors = page.locator('.visitor-panel');
+  for (const wish of ['Earns a heart per 2 hexes of its moss patch', 'Needs a free Pond tile to settle']) {
+    await expect(visitors.getByText(wish)).toBeVisible();
+    await expect(visitors.getByText(wish)).toBeInViewport({ ratio: 1 });
+  }
+  const center = await pointAt(page, false, 0, 0);
+  const outer = await pointAt(page, false, 0, -2);
+  const radius = (center.y - outer.y) / 6;
+  const [stone, paper] = await sampleDiscs(page, await shoot(page), [
+    { ...center, r: radius, color: PALETTE.stone },
+    { ...outer, r: radius, color: PALETTE.cream },
+  ], PALETTE.ink, PALETTE.cream);
+  expect(stone.match / stone.total).toBeGreaterThan(0.7);
+  expect(paper.match / paper.total).toBeGreaterThan(0.9);
 });
 
 // One pod per night is intentional; after planting, the cards must be visibly unavailable, not silently inert.
@@ -137,10 +152,4 @@ test('multi-night play: cards lock after planting, unlock on Undo and Nightfall'
   await expect(page.locator('.hint')).toHaveText('Dawn has arrived. Your garden is complete.');
   await expect(page.locator('.drift-title')).toHaveText('Garden complete');
   await expect(page.locator('.drift-title')).not.toContainText('Evening');
-});
-
-test('plain URL shows the critter cue', async ({ page }) => {
-  await startGarden(page);
-  await expect(page.locator('.critter-cue')).toContainText('Pip likes big connected Moss');
-  await expect(page.locator('.critter-cue')).toContainText('Ringo lives anywhere and likes nearby chimes');
 });

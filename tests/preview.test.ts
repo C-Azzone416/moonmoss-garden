@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { allHearts, bestSpot, createBoard, hex, plant, withinRange, endEvening, legalPlacements, newGame, plantEvening, preview, type GardenIsland, type CritterKind, type Critter, type Cell, type Hex } from '../src/rules';
+import { allHearts, bestSpot, createBoard, dawnScore, hex, plant, withinRange, endEvening, legalPlacements, newGame, plantEvening, preview, type GardenIsland, type CritterKind, type Critter, type Cell, type Hex } from '../src/rules';
 
 const kinds: CritterKind[] = ['tortoise', 'goat-kid', 'roly-poly', 'axolotl'];
 const island: GardenIsland = {
@@ -18,6 +18,7 @@ it('matches actual nightfall for every offered move across seeded games', () => 
         const p = preview(state, index, move);
         const before = allHearts(state.board, state.residents);
         const actual = endEvening(plantEvening(state, index, move));
+        expect(p.dawn).toEqual(actual.phase === 'dawn' ? dawnScore(actual) : undefined);
         const after = allHearts(actual.board, actual.residents);
         const visitor = actual.residents.find(c => c.id === `${night - 1}`);
         expect(p.visitor).toEqual(visitor ? { status: 'settled', at: visitor.hex, hearts: after.get(visitor.id) } : { status: 'floated', hearts: 0 });
@@ -89,6 +90,21 @@ it('reports a placement that flips the visitor best spot', () => {
 it('reports float and zero hearts when no open accepted hex exists', () => {
   const { state, move } = fixture('axolotl', [], [], [moss, moss], hex(1, 0), 0);
   expect(preview(state, 0, move)).toEqual({ visitor: { status: 'floated', hearts: 0 }, residents: [], total: { before: 0, after: 0 } });
+});
+
+it('projects the final moss score without Full Moon when the last visitor floats', () => {
+  const state = newGame({
+    shape: { ...island.shape, nights: 1 },
+    visitors: [{ id: 'nib', kind: 'axolotl' }],
+    pods: island.pods.filter(p => p.halves.every(h => h.terrain === 'moss')),
+  }, 1);
+  const move = legalPlacements(state.board, state.drift.pods[0])[0];
+  const shown = preview(state, 0, move);
+  expect(shown.visitor.status).toBe('floated');
+  expect(shown.dawn).toEqual({ hearts: 0, quilt: 2, fullMoon: 0, total: 2, stars: 2 });
+  expect(Object.isFrozen(shown.dawn)).toBe(true);
+  expect(state.phase).toBe('evening');
+  expect(state.floated).toBe(0);
 });
 
 it('applies mooring distance then r and q tie breaks in the preview', () => {

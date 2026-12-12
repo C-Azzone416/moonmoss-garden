@@ -2,11 +2,12 @@ import { expect, it } from 'vitest';
 import { visitorPanelContent, createVisitorPanel, plantedMessage } from '../../src/game/visitor-panel';
 import { type GameState } from '../../src/rules/game';
 import { type CritterKind } from '../../src/rules/critters';
+import { FIRST_PLAYABLE_ISLAND } from '../../src/content/first-playable';
 
 const kinds: CritterKind[] = ['roly-poly', 'axolotl', 'goat-kid', 'tortoise'];
 const state = (night = 1) => ({
   phase: 'evening', night,
-  island: { shape: { nights: 3 }, visitors: kinds.map((kind, i) => ({ id: String(i), kind })) },
+  island: { shape: FIRST_PLAYABLE_ISLAND.shape, visitors: kinds.map((kind, i) => ({ id: String(i), kind })) },
   // Every earlier visitor settled, so no departure notes; 'resident' is an extra settled tortoise.
   residents: [{ id: 'resident', kind: 'tortoise', hex: { q: 0, r: 0 } }, ...kinds.slice(0, night - 1).map((kind, i) => ({ id: String(i), kind, hex: { q: 9, r: i } }))],
 } as unknown as GameState);
@@ -41,16 +42,16 @@ it('describes the visitor outcome, every resident\'s hearts now and after tonigh
   const settled = visitorPanelContent(withBoard(), { ...base, visitor: { status: 'settled', at: { q: 1, r: -2 }, hearts: 2 } });
   expect(settled.details).toEqual([
     'If you plant here, after tonight:',
-    'Pip would settle here with 2 hearts.',
-    'Pebble: 3 → 2 hearts (−1).',
+    'Pip would settle at row 1, spot 2 with 2 hearts.',
     'Garden hearts: 3 → 4 (+1).',
     'Biggest moss patch: 2 → 4 (+2).',
+    'Pebble: 3 → 2 hearts (−1).',
   ]);
   expect(settled.details.join(' ')).not.toMatch(/\(1, -2\)|because|caused/);
   const one = visitorPanelContent(withBoard(), { ...base, residents: [], total: { before: 3, after: 4 }, moss: { before: 2, after: 2 }, visitor: { status: 'settled', at: { q: 1, r: -2 }, hearts: 1 } });
   expect(one.details).toEqual([
-    'If you plant here, after tonight:', 'Pip would settle here with 1 heart.', 'Pebble: 3 hearts (no change).',
-    'Garden hearts: 3 → 4 (+1).', 'Biggest moss patch: 2 (no change).',
+    'If you plant here, after tonight:', 'Pip would settle at row 1, spot 2 with 1 heart.',
+    'Garden hearts: 3 → 4 (+1).', 'Biggest moss patch: 2 (no change).', 'Pebble: 3 hearts (no change).',
   ]);
   expect(visitorPanelContent(withBoard(), { ...base, visitor: { status: 'floated', hearts: 0 } }).details[1]).toBe('Pip would float away with 0 hearts.');
 });
@@ -67,7 +68,7 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     constructor(public tag: string) {}
     setAttribute(k: string, v: string) { this.attributes[k] = v; }
     append(...nodes: Element[]) { this.children.push(...nodes); }
-    replaceChildren() { this.children = []; }
+    replaceChildren(...nodes: Element[]) { this.children = nodes; }
     remove() { this.removed = true; }
   }
   const old = globalThis.document;
@@ -77,8 +78,10 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     const root = panel.element as unknown as Element;
     expect(root.tag).toBe('section');
     expect(root.attributes['aria-label']).toBe('Visitors');
-    expect(root.children[1].tag).toBe('ol');
-    const [tonight, next] = root.children[1].children;
+    const [lineup, live] = root.children;
+    expect(live.attributes['aria-live']).toBe('polite');
+    expect(lineup.children[1].tag).toBe('ol');
+    const [tonight, next] = lineup.children[1].children;
     expect(tonight.dataset.kind).toBe('roly-poly');
     const [icon, text] = tonight.children;
     // The heading names the visitor, so the art is hidden with no species tooltip.
@@ -90,8 +93,9 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     expect(next.children[0].attributes).toEqual({ 'aria-hidden': 'true' });
     expect(next.children[1].children[0].textContent).toBe('Nib · Night 2');
     panel.update(state(2), null, '<img src=x>');
-    expect(root.children[2].children[0].textContent).toBe('<img src=x>');
-    expect(root.children[2].children[0].children).toHaveLength(0);
+    expect(root.children[1]).toBe(live);
+    expect(live.children[0].textContent).toBe('<img src=x>');
+    expect(live.children[0].children).toHaveLength(0);
     panel.destroy();
     expect(root.removed).toBe(true);
   } finally { Object.defineProperty(globalThis, 'document', { configurable: true, value: old }); }

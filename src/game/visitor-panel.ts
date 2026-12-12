@@ -7,6 +7,7 @@ import { type Terrain } from '../rules/island';
 import { createCritterIcon } from './critter-art';
 import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
 import { departedNotes, habitatText, heartsText } from './heart-reasons';
+import { cellName } from './placement-fit';
 
 type PrefIcon = Terrain | 'chime';
 const upcomingNeeds: Record<CritterKind, string> = {
@@ -70,25 +71,31 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     title: `${visitor.name ?? CRITTERS[visitor.kind].nickname} · Night ${state.night + index}${index ? '' : ' · Tonight'}`,
     prefs: visitorPrefs(visitor.kind),
   }));
-  // Lasting reasons come first and survive later hovers, placements and Nightfalls.
-  const details: string[] = departedNotes(state);
-  if (message) details.push(...message.split('\n'));
+  // Put the current prediction and totals first, even when the panel has to scroll.
+  const details: string[] = [];
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
     details.push('If you plant here, after tonight:');
     const v = preview.visitor;
     details.push(v.status === 'settled'
-      ? `${entries[0].name} would settle here with ${heartsText(v.hearts)}.`
+      ? `${entries[0].name} would settle at ${cellName(state.island.shape, v.at)} with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
+    if (preview.dawn) {
+      const { total, stars, fullMoon } = preview.dawn;
+      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
+    }
+    details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
+    if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
     const now = allHearts(state.board, state.residents);
     for (const resident of state.residents) {
       const before = now.get(resident.id)!;
       const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
       details.push(`${state.island.visitors.find(v => v.id === resident.id)?.name ?? CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
     }
-    details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
-    if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
-  } else if (entries.length && !message) {
+  }
+  details.push(...departedNotes(state));
+  if (message && !preview?.dawn) details.push(...message.split('\n'));
+  if (!preview && entries.length && !message) {
     details.push('Place a pod to preview tonight.');
   }
   return { entries, details };
@@ -101,17 +108,24 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
 } {
   const element = document.createElement('section');
   element.setAttribute('aria-label', 'Visitors');
+  const lineup = document.createElement('div');
+  const outcome = document.createElement('div');
+  outcome.setAttribute('aria-live', 'polite');
+  element.append(lineup, outcome);
+  let lastDetails: string[] = [];
   const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
     const { entries, details } = visitorPanelContent(state, nextPreview, message, !!planClue);
-    element.replaceChildren();
+    lineup.replaceChildren();
     const heading = document.createElement('h2');
     heading.textContent = 'Visitors';
-    element.append(heading);
+    lineup.append(heading);
     if (planClue && state.phase !== 'dawn') {
       const clue = document.createElement('p');
       clue.className = 'plan-clue';
-      clue.textContent = planClue;
-      element.append(clue);
+      clue.textContent = state.floated
+        ? 'Visitors keep their chosen spots. Check the preview to see how their hearts change.'
+        : planClue;
+      lineup.append(clue);
     }
     if (entries.length) {
       const list = document.createElement('ol');
@@ -138,7 +152,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         item.append(createCritterIcon(entry.critter, true), text);
         list.append(item);
       });
-      element.append(list);
+      lineup.append(list);
     }
     if (planClue && state.phase !== 'dawn') {
       const forecast = replacementForecast(state);
@@ -146,17 +160,19 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         const p = document.createElement('p');
         p.className = 'offer-forecast';
         p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${pod.halves.map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ')}`).join(' · ');
-        element.append(p);
+        lineup.append(p);
       }
     }
-    const outcome = document.createElement('div');
-    outcome.setAttribute('aria-live', 'polite');
-    for (const detail of details) {
+    // In compact layouts the prediction comes first, above the scrollable lineup.
+    if (nextPreview) element.scrollTop = 0;
+    // Keep the live region mounted and avoid repeating an unchanged prediction.
+    if (details.length === lastDetails.length && details.every((line, i) => line === lastDetails[i])) return;
+    lastDetails = details;
+    outcome.replaceChildren(...details.map(detail => {
       const paragraph = document.createElement('p');
       paragraph.textContent = detail;
-      outcome.append(paragraph);
-    }
-    element.append(outcome);
+      return paragraph;
+    }));
   };
   update(initial, preview);
   return { element, update, destroy: () => element.remove() };

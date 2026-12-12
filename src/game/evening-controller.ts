@@ -1,8 +1,9 @@
 import { plant, undo, type GameState } from '../rules/game';
-import { isLegalPlacement, type Direction, type Placement, type Pod } from '../rules/pods';
+import { preview, type Preview } from '../rules/preview';
+import { isLegalPlacement, placePod, type Direction, type Placement, type Pod } from '../rules/pods';
 import { pixelHex } from './geometry';
 import { neighbour, type Hex } from '../rules/hex';
-import { isOnIsland, wildHexes } from '../rules/board';
+import { isOnIsland, largestPatchSize, wildHexes } from '../rules/board';
 
 // Invariants: selection always refers to the exact current offer; a ghost is derived
 // from that offer, the current board and rotation; only a legal ghost may plant.
@@ -56,6 +57,28 @@ export function ghost(state: EveningController): Ghost | null {
   return Object.freeze({ placement, legal });
 }
 
+type AimPreview = Preview & { readonly moss: { readonly before: number; readonly after: number } };
+// A rotation keeps the same game but creates a new controller. Share one simulation
+// across the card, board and visitor panel only for that exact immutable aim.
+const predictions = new WeakMap<EveningController, AimPreview>();
+
+export function livePreview(state: EveningController): AimPreview | null {
+  const { game, selection } = state;
+  if (!selection?.anchor || game.phase !== 'evening' || game.history.length) return null;
+  const cached = predictions.get(state);
+  if (cached) return cached;
+  const candidate = ghost(state);
+  if (!candidate?.legal) return null;
+  const result = preview(game, selection.slot, candidate.placement);
+  const moss = Object.freeze({
+    before: largestPatchSize(game.board, 'moss'),
+    after: largestPatchSize(placePod(game.board, candidate.placement), 'moss'),
+  });
+  const prediction = Object.freeze({ ...result, moss });
+  predictions.set(state, prediction);
+  return prediction;
+}
+
 export function place(state: EveningController): EveningController {
   const candidate = ghost(state);
   if (!candidate?.legal || !state.selection) return state;
@@ -76,7 +99,9 @@ export function focusFootprint(state: EveningController): EveningController {
 export function moveFootprint(state: EveningController, key: string): EveningController {
   const direction = ({ ArrowRight: 0, ArrowUp: 2, ArrowLeft: 3, ArrowDown: 5 } as Record<string, number>)[key];
   if (direction === undefined || !state.selection) return state;
-  const focused = focusFootprint(state);
+  // Only arrows may recover an off-island pointer aim. Enter and clicks must still reject it.
+  const from = state.selection.anchor;
+  const focused = focusFootprint(from && !isOnIsland(state.game.board, from) ? aim(state, null) : state);
   const anchor = neighbour(focused.selection!.anchor!, direction);
   return isOnIsland(state.game.board, anchor) ? aim(focused, anchor) : focused;
 }

@@ -1,4 +1,5 @@
 import { eveningController, focusFootprint, moveFootprint, ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
+import { isOnIsland } from '../rules/board';
 import { neighbour, type Hex } from '../rules/hex';
 import { createDriftTray } from './drift-tray';
 import { createFirstRunShell } from './first-run-shell';
@@ -49,16 +50,20 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
       if (!destroyed) options.onChange?.(state, message);
     } else if (message) tray.update(state, message);
   });
+  function reduceMotion() {
+    return skipping || (options.reducedMotion?.() ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+  }
   function nightfall() {
     if (destroyed || animating || !state.game.history.length) return;
     const plan = planNightfall(state.game);
     cancelSettle(); activePointer = null; animating = true; syncKeyboardAccess(); tray.setBusy(true);
     overlay = createNightfallOverlay(state.game.residents); board.addNightfallOverlay?.(overlay.view);
-    driver.start(plan, skipping || (options.reducedMotion?.() ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)));
+    driver.start(plan, reduceMotion());
   }
   function cancelSettle() { activeSettle?.cancel(); activeSettle = undefined; }
   let placedSlot: number | null = null;
   let activePointer: number | null = null;
+  let mouseAimed = false;
   const tray = createDriftTray(state, (next, keyboardSelection) => {
     change(keyboardSelection ? focusFootprint(next) : next);
     if (keyboardSelection) canvas.focus();
@@ -67,11 +72,15 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (restored === state || placedSlot === null) return;
     change(select(restored, placedSlot), 'Placement undone. Choose where to plant.');
     placedSlot = null;
-  }, nightfall, enabled => { skipping = enabled; if (enabled) driver.skip(); });
+  }, nightfall, enabled => {
+    skipping = enabled;
+    if (enabled) { cancelSettle(); driver.skip(); }
+  });
   const statusId = `garden-placement-status-${++boardStatusId}`;
   tray.element.querySelector('[role=status]')!.id = statusId;
   function change(next: EveningController, message?: string) {
     if (next === state && !message) return;
+    if (next.selection?.pod !== state.selection?.pod) mouseAimed = false;
     state = next;
     board.update(state);
     shell.update(state);
@@ -86,7 +95,11 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
       y: (e.clientY - rect.top) * screen.height / rect.height };
   }
   function accepts(e: PointerEvent) { return activePointer === null ? e.pointerType === 'mouse' : e.pointerId === activePointer; }
-  function move(e: PointerEvent) { if (!animating && accepts(e)) change(board.snap(state, point(e))); }
+  function move(e: PointerEvent) {
+    if (animating || !accepts(e)) return;
+    mouseAimed = e.pointerType === 'mouse' && !!state.selection;
+    change(board.snap(state, point(e)));
+  }
   function down(e: PointerEvent) {
     if (animating || e.button !== 0 || activePointer !== null) return;
     activePointer = e.pointerId;
@@ -106,22 +119,40 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     placedSlot = slot;
     change(next);
     const { anchor, direction } = candidate.placement;
-    activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
+    if (!reduceMotion()) activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
   }
   function clear(e: PointerEvent) {
     if (animating || !accepts(e)) return;
+    if (e.type === 'pointercancel') mouseAimed = false;
     activePointer = null; change(board.snap(state, null));
   }
   function focus() { if (!animating) change(focusFootprint(state)); }
+  const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+  // Mouse selection can leave focus on the card, Rotate, or the page itself.
+  // Hand off just the first plain arrow after aiming outside the island.
+  function recoverAim(e: KeyboardEvent) {
+    if (!mouseAimed || activePointer !== null || animating || !state.selection ||
+        e.defaultPrevented || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || !arrows.includes(e.key)) return;
+    const { anchor } = state.selection;
+    if (anchor && isOnIsland(state.game.board, anchor)) return;
+    const target = e.target;
+    if (!(target instanceof HTMLElement) || target.isContentEditable) return;
+    if (target !== document.body && !(tray.element.contains(target) &&
+        target.matches('button.pod-card[aria-pressed="true"]:enabled, button.rotate:enabled'))) return;
+    keydown(e);
+    canvas.focus({ preventScroll: true });
+  }
   function keydown(e: KeyboardEvent) {
     if (animating || !state.selection || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+    if (arrows.includes(e.key)) {
+      mouseAimed = false;
       e.preventDefault(); change(moveFootprint(state, e.key));
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (!e.repeat) { focus(); attemptPlacement(); }
     }
   }
+  window.addEventListener('keydown', recoverAim);
   canvas.addEventListener('focus', focus);
   canvas.addEventListener('keydown', keydown);
   canvas.addEventListener('pointermove', move);
@@ -137,6 +168,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (destroyed) return;
     destroyed = true;
     cancelSettle(); driver.dispose(); overlay?.destroy(); overlay = undefined;
+    window.removeEventListener('keydown', recoverAim);
     canvas.removeEventListener('focus', focus); canvas.removeEventListener('keydown', keydown); restoreAttributes();
     canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointerleave', clear);

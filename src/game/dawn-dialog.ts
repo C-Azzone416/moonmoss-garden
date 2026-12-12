@@ -14,8 +14,8 @@ export function dawnSummary(state: GameState) {
     meter: '★'.repeat(score.stars) + '☆'.repeat(count - score.stars),
     lines: [
       scoreSentence(score),
-      score.fullMoon ? `Full Moon: +${score.fullMoon}, every visitor settled with a heart.`
-        : `Full Moon: not earned (+${FULL_MOON_BONUS} needs every visitor settled with a heart).`,
+      score.fullMoon ? `Full Moon +${score.fullMoon} — every visitor is here at Dawn with at least one heart.`
+        : `Full Moon: not earned. For +${FULL_MOON_BONUS}, every visitor must be here at Dawn with at least one heart.`,
       ...departedNotes(state),
       dawnTip(state, score),
     ],

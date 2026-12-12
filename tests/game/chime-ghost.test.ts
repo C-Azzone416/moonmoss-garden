@@ -1,12 +1,14 @@
 import { expect, it } from 'vitest';
 import { createBoardView, CHIME_KEY } from '../../src/game/board-view';
 import { BOARD_HEX_SIZE as size } from '../../src/game/critter-presentation';
-import { eveningController, ghost, rotate, select, snap, type EveningController } from '../../src/game/evening-controller';
+import { eveningController, ghost, place, rotate, select, snap, undoPlacement, type EveningController } from '../../src/game/evening-controller';
 import { hexCenter } from '../../src/game/geometry';
 import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../../src/content/first-playable';
-import { newGame } from '../../src/rules/game';
+import { endEvening, newGame } from '../../src/rules/game';
 import { neighbour } from '../../src/rules/hex';
-import type { Pod } from '../../src/rules/pods';
+import { legalPlacements, type Pod } from '../../src/rules/pods';
+import { QUIET_HOLLOW_ISLAND } from '../../src/content/quiet-hollow';
+import { footprintDescription } from '../../src/game/placement-fit';
 
 const idle = eveningController(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED));
 const pod = (...chimes: [boolean, boolean]): Pod => ({ id: 'probe', halves: [{ terrain: 'moonflower', chime: chimes[0] }, { terrain: 'moonflower', chime: chimes[1] }] });
@@ -57,6 +59,44 @@ it('keeps the key clear of the invalid cross diagonals and the terrain marks', (
   expect(Math.abs(x + y) / Math.SQRT2).toBeGreaterThan(r); expect(Math.abs(x - y) / Math.SQRT2).toBeGreaterThan(r);
   for (const [px, py] of [[11, -3], [-11, -3], [11, 5], [10, 0], [7, 0], [0, -9]]) expect(Math.hypot(x - px, y - py)).toBeGreaterThan(r + 0.75);
   expect(Math.hypot(x, y)).toBeLessThan(size * 0.86 - r);
+});
+
+it('tracks either chime through six rotations, planting, Undo and a resident on the same cell', () => {
+  // A single chime-bearing pond guarantees Nib settles on the marked half.
+  const pond = { terrain: 'pond', chime: true } as const;
+  const flower = { terrain: 'moonflower', chime: false } as const;
+  for (const side of [0, 1]) {
+    const pods = QUIET_HOLLOW_ISLAND.pods.map(({ id }): Pod => ({ id, halves: side ? [flower, pond] : [pond, flower] }));
+    const game = newGame({ ...QUIET_HOLLOW_ISLAND, pods }, 3);
+    const board = createBoardView(game.board);
+    const chimes = () => board.view.getChildrenByLabel('chime-key', true);
+    let selected = select(eveningController(game), 0);
+    for (let direction = 0; direction < 6; direction++, selected = rotate(selected)) {
+      const { anchor } = legalPlacements(game.board, game.drift.pods[0]).find(p => p.direction === direction)!;
+      const at = side ? neighbour(anchor, direction) : anchor;
+      const center = hexCenter(at, size);
+      const aimed = snap(selected, hexCenter(anchor, size), size);
+      expect(footprintDescription(aimed)).toContain(`${side ? 'Second' : 'First'} half, pond with wind chime`);
+      const planted = place(aimed);
+      for (const state of [aimed, planted]) {
+        board.update(state);
+        expect(chimes()).toHaveLength(1);
+        expect(chimes()[0].parent?.position).toMatchObject(center);
+        expect(chimes()[0].height).toBeGreaterThan(30); // hanger and pipes extend past the disk
+      }
+      board.update(undoPlacement(planted));
+      expect(chimes()).toHaveLength(0);
+      const after = endEvening(planted.game);
+      expect(after.residents[0].hex).toEqual(at);
+      board.update(eveningController(after));
+      const content = board.view.children[0];
+      expect(chimes()).toHaveLength(1);
+      expect(content.children.indexOf(chimes()[0])).toBeGreaterThan(content.children.findIndex(c => c.label === 'critter:axolotl'));
+      expect(chimes()[0].x - center.x).toBeCloseTo(25);
+      expect(chimes()[0].y - center.y).toBeCloseTo(CHIME_KEY.y);
+    }
+    board.view.destroy({ children: true });
+  }
 });
 
 it('draws invalid ghosts with an opaque dark X and pale halo above the terrain mark; legal ghosts have none', () => {
