@@ -42,15 +42,15 @@ it('describes the visitor outcome, every resident\'s hearts now and after tonigh
   expect(settled.details).toEqual([
     'If you plant here, after tonight:',
     'Pip would settle here with 2 hearts.',
-    'Pebble: 3 → 2 hearts (−1).',
     'Garden hearts: 3 → 4 (+1).',
     'Biggest moss patch: 2 → 4 (+2).',
+    'Pebble: 3 → 2 hearts (−1).',
   ]);
   expect(settled.details.join(' ')).not.toMatch(/\(1, -2\)|because|caused/);
   const one = visitorPanelContent(withBoard(), { ...base, residents: [], total: { before: 3, after: 4 }, moss: { before: 2, after: 2 }, visitor: { status: 'settled', at: { q: 1, r: -2 }, hearts: 1 } });
   expect(one.details).toEqual([
-    'If you plant here, after tonight:', 'Pip would settle here with 1 heart.', 'Pebble: 3 hearts (no change).',
-    'Garden hearts: 3 → 4 (+1).', 'Biggest moss patch: 2 (no change).',
+    'If you plant here, after tonight:', 'Pip would settle here with 1 heart.',
+    'Garden hearts: 3 → 4 (+1).', 'Biggest moss patch: 2 (no change).', 'Pebble: 3 hearts (no change).',
   ]);
   expect(visitorPanelContent(withBoard(), { ...base, visitor: { status: 'floated', hearts: 0 } }).details[1]).toBe('Pip would float away with 0 hearts.');
 });

@@ -3,6 +3,8 @@ import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../../src/content/fi
 import { QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED } from '../../src/content/quiet-hollow';
 import { dawnSummary } from '../../src/game/dawn-dialog';
 import { departedNotes } from '../../src/game/heart-reasons';
+import { visitorPanelContent } from '../../src/game/visitor-panel';
+import { preview } from '../../src/rules/preview';
 import { endEvening, newGame, plant, type GameState, type GardenIsland } from '../../src/rules/game';
 import { legalPlacements } from '../../src/rules/pods';
 import { allHearts } from '../../src/rules/critters';
@@ -27,6 +29,14 @@ it('keeps a lasting reason only after the night a visitor floats, through to a z
   expect(departedNotes(state)).toEqual([NIB_LEFT]);
   state = endEvening(night(endEvening(state), 'pond-bank', { q: 1, r: 0, d: 1 }));
   state = endEvening(night(state, 'chiming-flowers', { q: -1, r: -1, d: 4 }));
+  const slot = state.drift.pods.findIndex(pod => pod.id === 'still-water-ripple');
+  const shown = preview(state, slot, { pod: state.drift.pods[slot], anchor: { q: -1, r: 0 }, direction: 4 });
+  const aiming = visitorPanelContent(state, shown).details;
+  expect(aiming[1]).toMatch(/^Ripple would settle/);
+  expect(aiming[2]).toBe('Dawn total 2 · 0 stars · Full Moon +0');
+  expect(aiming[3]).toMatch(/^Garden hearts/);
+  expect(aiming.slice(4)).toContain(NIB_LEFT);
+  expect(visitorPanelContent(state).details[0]).toBe(NIB_LEFT);
   state = endEvening(night(state, 'still-water-ripple', { q: -1, r: 0, d: 4 }));
   expect(state.phase).toBe('dawn');
   expect(departedNotes(state)).toEqual([NIB_LEFT]);

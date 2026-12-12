@@ -70,10 +70,8 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     title: `${visitor.name ?? CRITTERS[visitor.kind].nickname} · Night ${state.night + index}${index ? '' : ' · Tonight'}`,
     prefs: visitorPrefs(visitor.kind),
   }));
-  // Lasting reasons come first and survive later hovers, placements and Nightfalls.
-  const details: string[] = departedNotes(state);
-  // Give the final projection the previous arrival report's space while aiming.
-  if (message && !preview?.dawn) details.push(...message.split('\n'));
+  // Put the current prediction and totals first, even when the panel has to scroll.
+  const details: string[] = [];
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
     details.push('If you plant here, after tonight:');
@@ -81,19 +79,22 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     details.push(v.status === 'settled'
       ? `${entries[0].name} would settle here with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
+    if (preview.dawn) {
+      const { total, stars, fullMoon } = preview.dawn;
+      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
+    }
+    details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
+    if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
     const now = allHearts(state.board, state.residents);
     for (const resident of state.residents) {
       const before = now.get(resident.id)!;
       const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
       details.push(`${state.island.visitors.find(v => v.id === resident.id)?.name ?? CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
     }
-    details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
-    if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
-    if (preview.dawn) {
-      const { total, stars, fullMoon } = preview.dawn;
-      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
-    }
-  } else if (entries.length && !message) {
+  }
+  details.push(...departedNotes(state));
+  if (message && !preview?.dawn) details.push(...message.split('\n'));
+  if (!preview && entries.length && !message) {
     details.push('Place a pod to preview tonight.');
   }
   return { entries, details };
