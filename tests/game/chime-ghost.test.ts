@@ -81,7 +81,7 @@ it('tracks either chime through six rotations, planting, Undo and a resident on 
       for (const state of [aimed, planted]) {
         board.update(state);
         expect(chimes()).toHaveLength(1);
-        expect(chimes()[0].parent.position).toMatchObject(center);
+        expect(chimes()[0].parent?.position).toMatchObject(center);
         expect(chimes()[0].height).toBeGreaterThan(30); // hanger and pipes extend past the disk
       }
       board.update(undoPlacement(planted));
