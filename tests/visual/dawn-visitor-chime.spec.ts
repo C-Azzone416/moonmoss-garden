@@ -78,7 +78,12 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await expect(panel).not.toContainText('left because'); // planted, not yet Nightfall
   await page.getByRole('button', { name: 'Nightfall' }).click();
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
-  await page.locator('[data-pod-id=still-water]').click();
+  await expect(panel.locator('.plan-clue')).toContainText('Visitors keep their chosen spots.');
+  await expect(panel.locator('.plan-clue')).not.toContainText('Nib');
+  const water = page.locator('[data-pod-id=still-water]');
+  await expect(water.locator('.pod-name small')).toHaveText('Helps Ripple');
+  await expect(water).toHaveAccessibleName(/^Pod 1: pond and pond\. Helps Ripple\.$/);
+  await water.click();
   await page.mouse.move(...Object.values(await pointAt(page, true, 1, -2)) as [number, number]);
   await expect(panel).toContainText('If you plant here');
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
@@ -132,6 +137,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   for (const [selector, count] of [['.play-composition', 0], ['dialog', 0], ['canvas', 1], ['.start-screen', 1]] as const) await expect(page.locator(selector)).toHaveCount(count);
   await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
   await fresh(page, 'Quiet Hollow');
+  await expect(page.locator('.plan-clue')).toContainText('Nib and Ripple');
   expect(errors).toEqual([]);
 });
 

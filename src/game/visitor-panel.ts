@@ -110,7 +110,9 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
     if (planClue && state.phase !== 'dawn') {
       const clue = document.createElement('p');
       clue.className = 'plan-clue';
-      clue.textContent = planClue;
+      clue.textContent = state.floated
+        ? 'Visitors keep their chosen spots. Check the preview to see how their hearts change.'
+        : planClue;
       element.append(clue);
     }
     if (entries.length) {
