@@ -52,6 +52,7 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
     await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.visitor-entry h3').first()).toBeInViewport({ ratio: 1 });
     await expect(visitors.getByText(/^Biggest moss patch:/)).toBeInViewport({ ratio: 1 });
+    await expect(visitors.getByText('Dawn total 9 · 3 stars · Full Moon +4')).toBeInViewport({ ratio: 1 });
     const slotBefore = await page.locator('.board-slot').boundingBox();
     const reference = help.locator('.help-reference');
     await reference.focus();
@@ -106,7 +107,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     for (const label of ['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']) await expect(key.getByRole('img', { name: label })).toBeVisible();
     await expect(key).toContainText('Pip (Roly-poly) Lives on Moss. +1 heart per 2 hexes in its moss patch, up to 3.');
     await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
-    await expect(hud).toContainText('Dawn score = all hearts + size of your biggest moss patch, +4 Full Moon if all 3 visitors settle and keep a heart. Stars at 2 / 4 / 6.');
+    await expect(hud).toContainText('Dawn score = all hearts + size of your biggest moss patch. Full Moon adds 4 points if all 3 visitors are here at Dawn with at least one heart each. Stars at 2 / 4 / 6.');
     await expect(hud.getByRole('button', { name: 'Dawn results' })).toBeHidden();
     await expect(visitors).toContainText('Pip · Night 1 · Tonight');
     // Visitor art is decorative beside the name: visible, but no species image name.

@@ -72,7 +72,8 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   }));
   // Lasting reasons come first and survive later hovers, placements and Nightfalls.
   const details: string[] = departedNotes(state);
-  if (message) details.push(...message.split('\n'));
+  // Give the final projection the previous arrival report's space while aiming.
+  if (message && !preview?.dawn) details.push(...message.split('\n'));
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
     details.push('If you plant here, after tonight:');
@@ -88,6 +89,10 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     }
     details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
     if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
+    if (preview.dawn) {
+      const { total, stars, fullMoon } = preview.dawn;
+      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
+    }
   } else if (entries.length && !message) {
     details.push('Place a pod to preview tonight.');
   }

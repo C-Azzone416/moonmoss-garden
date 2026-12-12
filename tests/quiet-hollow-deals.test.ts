@@ -17,13 +17,14 @@ function replay(island: GardenIsland, seed: number, route: readonly RouteStep[])
     expect(slot).toBeGreaterThanOrEqual(0);
     const placement = { pod: state.drift.pods[slot], anchor: step.anchor, direction: step.direction };
     expect(isLegalPlacement(state.board, placement)).toBe(true);
-    const shown = preview(state, slot, placement);
+    const { dawn, ...shown } = preview(state, slot, placement);
     const pending = plantEvening(state, slot, placement);
     // Planting is a real pending evening; the visitor only arrives at Nightfall.
     expect(pending.phase).toBe('evening');
     expect(pending.residents).toEqual(state.residents);
     expect(pending.history).toHaveLength(1);
     state = endEvening(pending);
+    expect(dawn).toEqual(state.phase === 'dawn' ? dawnScore(state) : undefined);
     const hearts = [...allHearts(state.board, state.residents).values()];
     expect(shown.total.after).toBe(hearts.reduce((a, b) => a + b, 0));
     return { offers, shown, hearts, moss: largestPatchSize(state.board, 'moss'),
