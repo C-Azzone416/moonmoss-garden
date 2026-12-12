@@ -66,7 +66,7 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
   await page.mouse.click(point.x, point.y);
   const controls = await page.locator('.drift-tray').evaluate(el => {
     const r = el.getBoundingClientRect();
-    return [...el.querySelectorAll('button:not([hidden]), output')].every(child => {
+    return [...el.querySelectorAll('button:not([hidden]), [role=status]')].every(child => {
       const c = child.getBoundingClientRect();
       return c.left >= r.left && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom;
     });
