@@ -21,7 +21,7 @@ test('only an unmodified game rotation consumes R', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Tutorial' }).click();
   const tray = page.locator('.drift-tray');
-  const consumed = (modifiers: KeyboardEventInit) => page.evaluate(init =>
+  const consumed = (modifiers: Pick<KeyboardEventInit, 'metaKey' | 'ctrlKey' | 'altKey' | 'repeat' | 'isComposing'>) => page.evaluate(init =>
     !document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'r', bubbles: true, cancelable: true, ...init,
     })), modifiers);
