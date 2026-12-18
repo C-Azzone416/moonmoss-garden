@@ -85,7 +85,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, Dawn dialog with the f
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
   await page.locator('.how-to-play summary').click();
   for (const step of route.steps.slice(1)) {
-    await plantOffered(page, step);
+    if (step.take !== null) await plantOffered(page, step);
     await expect(panel).toContainText(NIB_LEFT);
     await finishNight(page, step);
     await expect(panel).toContainText(NIB_LEFT);
