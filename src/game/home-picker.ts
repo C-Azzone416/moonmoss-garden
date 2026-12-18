@@ -81,9 +81,8 @@ export function homePrompt(model: HomePickerModel): string {
     const lead = model.reason === 'no-fit' ? 'None of these pods fit, and ' : '';
     return `${lead}${model.reason === 'no-fit' ? model.visitor : sentence(model.visitor)} has no free home and will float away. Press Nightfall.`;
   }
-  // The legend already says whose home is being chosen; the note only adds the situation and the next step.
-  const lead = model.reason === 'planted' ? 'Pod planted.' : 'No offered pod fits.';
-  return `${lead} Press Nightfall once a home is chosen.`;
+  // The legend says whose home is being chosen and the tray says the pod is planted; only no-fit needs explaining.
+  return `${model.reason === 'no-fit' ? 'No offered pod fits. ' : ''}Press Nightfall once a home is chosen.`;
 }
 
 /** What the chosen home would do, straight from the rules' own Nightfall. Null when nothing is chosen. */

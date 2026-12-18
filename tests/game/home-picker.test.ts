@@ -92,7 +92,7 @@ describe('Nightfall gate', () => {
     expect(text).toContain(`V0 would settle at ${pick.label}`);
     for (const r of plan.residents) expect(text).toContain(`${r.before} hearts`.replace('1 hearts', '1 heart'));
     expect(chosenSummary(g, model, null)).toBe('');
-    expect(homePrompt(model)).toMatch(/^Pod planted\. Press Nightfall once a home is chosen\./);
+    expect(homePrompt(model)).toBe('Press Nightfall once a home is chosen.');
   });
 });
 
@@ -106,7 +106,7 @@ describe('no-fit', () => {
     expect(model.reason).toBe('no-fit');
     expect(model.homes.map(h => h.at)).toEqual(eveningHomes(g).map(s => s.at));
     expect(model.required).toBe(true);
-    expect(homePrompt(model)).toMatch(/^No offered pod fits/);
+    expect(homePrompt(model)).toBe('No offered pod fits. Press Nightfall once a home is chosen.');
     expect(nightfallGate(g, null).ok).toBe(false);
     const choice = model.homes[model.homes.length - 1];
     expect(nightfallGate(g, choice.at)).toEqual({ ok: true, home: choice.at });

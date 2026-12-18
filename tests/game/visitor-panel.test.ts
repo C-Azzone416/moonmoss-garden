@@ -56,6 +56,26 @@ it('describes the visitor outcome, every resident\'s hearts now and after tonigh
   expect(visitorPanelContent(withBoard(), { ...base, visitor: { status: 'floated', hearts: 0 } }).details[1]).toBe('Pip would float away with 0 hearts.');
 });
 
+it('on choose islands lists only what the placement changes; classic keeps every row', () => {
+  const choose = { ...state(), board: { island: {}, cells: new Map() }, island: { ...state().island, settlement: 'choose' } } as unknown as GameState;
+  const at = { q: 1, r: -2 };
+  const unchanged = { residents: [], total: { before: 3, after: 3 }, moss: { before: 2, after: 2 }, homes: [{ at, hearts: 1 }], visitor: { status: 'settled', at, hearts: 1 } } as never;
+  expect(visitorPanelContent(choose, unchanged).details).toEqual([
+    'If you plant here, with the best available home:', 'Pip would settle at row 1, spot 2 with 1 heart.']);
+  const changed = { ...(unchanged as object), residents: [{ id: 'resident', before: 3, after: 2 }], total: { before: 3, after: 4 }, moss: { before: 2, after: 2 } } as never;
+  expect(visitorPanelContent(choose, changed).details).toEqual([
+    'If you plant here, with the best available home:', 'Pip would settle at row 1, spot 2 with 1 heart.',
+    'Garden hearts: 3 → 4 (+1).', 'Pebble: 3 → 2 hearts (−1).']);
+  const floated = { ...(unchanged as object), visitor: { status: 'floated', hearts: 0 } } as never;
+  expect(visitorPanelContent(choose, floated).details[1]).toBe('Pip would float away with 0 hearts.');
+  const dawn = { ...(unchanged as object), dawn: { total: 12, stars: 2, fullMoon: 4 } } as never;
+  expect(visitorPanelContent(choose, dawn).details).toContain('Projected Dawn total 12 · 2 stars · Full Moon +4');
+  const classic = { ...state(), board: { island: {}, cells: new Map() } } as unknown as GameState;
+  expect(visitorPanelContent(classic, { ...(unchanged as object), homes: undefined } as never).details).toEqual([
+    'If you plant here, after tonight:', 'Pip would settle at row 1, spot 2 with 1 heart.',
+    'Garden hearts: 3 (no change).', 'Biggest moss patch: 2 (no change).', 'Pebble: 3 hearts (no change).']);
+});
+
 it('shows a Nightfall report one sentence per line', () => {
   expect(visitorPanelContent(state(2), null, 'Pip settled with 1 heart because its moss patch is 2 hexes.\nWould have helped: 2 more moss hexes joined to Pip\'s patch (+1 heart).').details)
     .toEqual(['Pip settled with 1 heart because its moss patch is 2 hexes.', 'Would have helped: 2 more moss hexes joined to Pip\'s patch (+1 heart).']);

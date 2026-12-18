@@ -86,7 +86,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
     // Choose islands: the home is picked after planting, so this is the best tentative home, not the result.
-    const tentative = state.island.settlement === 'choose' && !!preview.homes;
+    const choose = state.island.settlement === 'choose', tentative = choose && !!preview.homes;
     details.push(tentative ? 'If you plant here, with the best available home:' : 'If you plant here, after tonight:');
     const v = preview.visitor;
     details.push(v.status === 'settled'
@@ -96,12 +96,15 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
       const { total, stars, fullMoon } = preview.dawn;
       details.push(`${tentative ? 'Projected Dawn total' : 'Dawn total'} ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
     }
-    details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
-    if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
+    // Choose islands show only what this placement changes; classic keeps every row.
+    const changed = (before: number, after: number) => !choose || before !== after;
+    if (changed(preview.total.before, preview.total.after)) details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
+    if (preview.moss && changed(preview.moss.before, preview.moss.after)) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
     const now = allHearts(state.board, state.residents);
     for (const resident of state.residents) {
       const before = now.get(resident.id)!;
       const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
+      if (choose && after === before) continue;
       details.push(`${state.island.visitors.find(v => v.id === resident.id)?.name ?? CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
     }
   }
