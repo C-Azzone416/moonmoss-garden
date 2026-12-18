@@ -3,7 +3,7 @@ import {
   QUIET_HOLLOW_V7_DEALS, QUIET_HOLLOW_V7_ISLAND, QUIET_HOLLOW_V7_SEED, QUIET_HOLLOW_V7_SHAPE,
 } from '../src/content/quiet-hollow-v7';
 import { QUIET_HOLLOW_ISLAND } from '../src/content/quiet-hollow';
-import { allHearts, dawnScore, endEvening, eveningHomes, newGame, noPodFits, plantEvening, preview, validateIsland } from '../src/rules';
+import { allHearts, type Hex, dawnScore, endEvening, eveningHomes, newGame, noPodFits, plantEvening, preview, validateIsland } from '../src/rules';
 import { V7_CERTIFICATES, type V7Route } from './data/quiet-hollow-v7-certificates';
 
 function replay(deal: (typeof QUIET_HOLLOW_V7_DEALS)[number], route: V7Route) {
@@ -15,7 +15,7 @@ function replay(deal: (typeof QUIET_HOLLOW_V7_DEALS)[number], route: V7Route) {
     else {
       const slot = offers.indexOf(step.take);
       expect(slot).toBeGreaterThanOrEqual(0);
-      const placement = { pod: state.drift.pods[slot], anchor: step.anchor!, direction: step.direction! as 0 };
+      const placement = { pod: state.drift.pods[slot], anchor: step.anchor, direction: step.direction };
       const shown = preview(state, slot, placement, step.home);
       pending = plantEvening(state, slot, placement);
       expect(shown.homes).toEqual(eveningHomes(pending));
@@ -80,16 +80,21 @@ describe('Quiet Hollow v7 content', () => {
           // best route's choice (often a tie), yet its position costs later hearts or moss and ends below three stars.
           const n = competing.steps.findIndex((s, i) => JSON.stringify(s.home) !== JSON.stringify(best.steps[i].home));
           const options = best.nights[n].homes;
-          const hearts = (h?: { q: number; r: number }) => options.find(o => o[0] === h!.q && o[1] === h!.r)![2];
+          const hearts = (h?: Hex) => options.find(o => o[0] === h!.q && o[1] === h!.r)![2];
+          // Documented top-ranked home: first of the best-first eligible list.
+          expect(competing.steps[n].home).toEqual({ q: options[0][0], r: options[0][1] });
           expect(hearts(competing.steps[n].home)).toBeGreaterThanOrEqual(hearts(best.steps[n].home));
           expect(competing.steps.map(s => s.take)).toEqual(best.steps.map(s => s.take));
         }
-        expect(noFit).toBeDefined();
-        expect(noFit!.steps.some(s => s.take === null)).toBe(true);
-        expect(noFit!.score.stars).toBeLessThan(3);
+        expect(noFit.steps.some(s => s.take === null)).toBe(true);
+        expect(noFit.score.stars).toBeLessThan(3);
       });
     });
   }
+
+  it('certifies every deal exactly once', () => {
+    expect(V7_CERTIFICATES.map(c => c.id)).toEqual(QUIET_HOLLOW_V7_DEALS.map(d => d.id));
+  });
 
   it('has a genuinely competing home choice in at least two deals', () => {
     expect(V7_CERTIFICATES.filter(c => c.routes.competing).map(c => c.id)).toEqual(['original', 'moss-first']);
