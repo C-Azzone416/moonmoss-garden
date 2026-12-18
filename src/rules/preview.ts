@@ -26,7 +26,7 @@ export function preview(state: GameState, driftIndex: number, placement: Placeme
   const choose = state.island.settlement === 'choose';
   // Choose mode with no home picked yet: show the best home tentatively, and list all of them.
   const homes = choose ? eveningHomes(planted) : undefined;
-  const result = endEvening(planted, choose ? home ?? homes![0]?.at : undefined);
+  const result = endEvening(planted, home ?? homes?.[0]?.at);
   const after = allHearts(result.board, result.residents);
   const arriving = result.residents.find(c => c.id === state.island.visitors[state.night - 1].id);
   const visitor: PreviewVisitor = arriving

@@ -1,6 +1,7 @@
 import { largestPatchSize } from './board';
 import { allHearts } from './critters';
 import { endEvening, newGame, plant, type GameState, type GardenIsland } from './game';
+import { type Hex } from './hex';
 import { type Placement } from './pods';
 
 /** Dawn totals; stars counts targets met, including equality. */
@@ -37,7 +38,9 @@ export function dawnScore(state: GameState): DawnScore {
 /** Return 'skip' only when no placement is possible; placements use the exact offered pod. */
 export type GardenMove = 'skip' | { readonly driftIndex: number; readonly placement: Placement };
 export interface GardenResult { readonly state: GameState; readonly score: DawnScore }
-export function playGarden(island: GardenIsland, seed: number | string, chooseMove: (state: GameState) => GardenMove): GardenResult {
+export function playGarden(island: GardenIsland, seed: number | string, chooseMove: (state: GameState) => GardenMove,
+  /** Called on the planted (or no-fit) evening state; its Hex goes to endEvening. Required in effect for 'choose' islands, which throw if no eligible home is given. */
+  chooseHome?: (state: GameState) => Hex | undefined): GardenResult {
   let state = newGame(island, seed);
   while (state.phase === 'evening') {
     const move = chooseMove(state);
@@ -45,7 +48,7 @@ export function playGarden(island: GardenIsland, seed: number | string, chooseMo
       if (!move || typeof move !== 'object') throw new Error('Invalid chooser result');
       state = plant(state, move.driftIndex, move.placement);
     }
-    state = endEvening(state);
+    state = endEvening(state, chooseHome?.(state));
   }
   return Object.freeze({ state, score: dawnScore(state) });
 }

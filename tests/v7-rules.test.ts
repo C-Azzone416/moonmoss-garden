@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allHearts, createBoard, dawnScore, endEvening, eveningHomes, hex, hexKey, homeChoices, isLegalPlacement, legalPlacements,
-  neighbour, newGame, noPodFits, placePod, plantEvening, podFits, podFootprint, preview, undo, validateIsland,
+  neighbour, newGame, playGarden, noPodFits, placePod, plantEvening, podFits, podFootprint, preview, undo, validateIsland,
   type Cell, type CritterKind, type GardenIsland, type Placement, type Pod,
 } from '../src/rules';
 
@@ -171,4 +171,27 @@ it('scoring parity: preview dawn equals actual dawn with trihexes in a choose ga
       expect(p.visitor.status).toBe(home ? 'settled' : 'floated');
     }
   }
+});
+
+it('preview in auto mode rejects a home exactly like the real path', () => {
+  const s = newGame(garden(), 5); const m = legalPlacements(s.board, s.drift.pods[0])[0];
+  expect(() => preview(s, 0, m, hex(0, 0))).toThrow();
+  expect(() => endEvening(plantEvening(s, 0, m), hex(0, 0))).toThrow();
+});
+
+describe('playGarden choose mode', () => {
+  const g = garden({ settlement: 'choose', pods: Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, halves: [pond, moss] as [Cell, Cell] })) }, ['axolotl', 'goat-kid', 'roly-poly']);
+  const mover = (s: ReturnType<typeof newGame>) => ({ driftIndex: 0, placement: legalPlacements(s.board, s.drift.pods[0])[0] });
+  it('never chooses quietly, and replays an explicit chooser', () => {
+    expect(() => playGarden(g, 4, mover)).toThrow(/home/i);
+    const last = (s: ReturnType<typeof newGame>) => eveningHomes(s).at(-1)?.at;
+    const a = playGarden(g, 4, mover, last), b = playGarden(g, 4, mover, last);
+    expect(a.state.residents).toEqual(b.state.residents);
+    expect(a.score).toEqual(dawnScore(a.state));
+    const best = playGarden(g, 4, mover, s => eveningHomes(s)[0]?.at);
+    expect(best.state.residents.length).toBeGreaterThanOrEqual(a.state.residents.length);
+  });
+  it('legacy three-argument callers still work in auto mode', () => {
+    expect(playGarden(garden(), 4, mover).state.phase).toBe('dawn');
+  });
 });
