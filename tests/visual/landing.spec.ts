@@ -34,7 +34,7 @@ test('Chime & Quiet 11 predicts the best home for Ringo, draws the pod chime, an
   await selectDeal(page, 'chime-first');
   await page.locator(`[data-pod-id="${pod.id}"]`).click();
   for (let i = 0; i < placement.direction; i++) await page.keyboard.press('r');
-  const panel = page.locator('.visitor-panel [aria-live]');
+  const panel = page.locator('.visitor-panel > div[aria-live]');
   const aim = await pointAt(page, true, placement.anchor.q, placement.anchor.r);
   const at = (h: { q: number; r: number }) => pointAt(page, true, h.q, h.r);
   const spots = [await at(home), await at(chime), ...(plain ? [await at(plain)] : [])];
@@ -68,7 +68,7 @@ test('Original 3 describes six turns, shows the best home only for fitting turns
   const anchor = legalPlacements(g.board, pod)[0].anchor;
   await selectDeal(page, 'original');
   await page.locator(`[data-pod-id="${pod.id}"]`).press('Enter');
-  const canvas = page.locator('canvas'), panel = page.locator('.visitor-panel [aria-live]');
+  const canvas = page.locator('canvas'), panel = page.locator('.visitor-panel > div[aria-live]');
   const p = await pointAt(page, true, anchor.q, anchor.r);
   await page.mouse.move(p.x, p.y);
   const kind = g.island.visitors[0].kind;
@@ -101,8 +101,8 @@ test('Chime & Quiet 11 keeps the projection, picker and Dawn in sync through rot
   const route = routeFor('chime-first'), last = route.steps.length - 1, step = route.steps[last];
   await selectDeal(page, 'chime-first');
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
-  await replayRoute(page, route.steps.slice(0, last), {}, async () => {});
-  const panel = page.locator('.visitor-panel [aria-live]');
+  await replayRoute(page, route.steps.slice(0, last), {}, undefined, route.steps.length);
+  const panel = page.locator('.visitor-panel > div[aria-live]');
   const before = route.nights[last].before, pod = before.drift.pods.find(p => p.id === step.take)!, index = before.drift.pods.indexOf(pod);
   const anchor = await pointAt(page, true, step.anchor!.q, step.anchor!.r);
   const card = page.locator(`[data-pod-id="${step.take}"]`);

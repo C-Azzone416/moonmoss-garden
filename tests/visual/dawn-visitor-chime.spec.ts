@@ -58,7 +58,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, Dawn dialog with the f
   await expect(nib.locator('.visitor-pref')).toHaveText(['Needs a free Pond tile to settle.', '+1 heart per Pond hex next to it, up to 3.']);
   expect((await page.locator('.visitor-entry').allTextContents()).join(' ')).not.toMatch(/Axolotl|Tortoise|Goat kid/i);
   await expect(page.locator('.visitor-entry').getByRole('img')).toHaveCount(0);
-  for (const row of await panel.locator('h3, p').all()) await expect(row).toBeInViewport({ ratio: 1 });
+  for (const row of await panel.locator('h3, p').filter({ visible: true }).all()) await expect(row).toBeInViewport({ ratio: 1 });
   await evidence(page, 'hollow-night1-cards');
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
 

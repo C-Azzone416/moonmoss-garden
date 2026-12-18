@@ -15,9 +15,14 @@ for (const hollow of [false, true]) test(`placement guidance teaches adjacency a
   await open(page, hollow);
   const hint = page.locator('.hint'), status = page.locator('.drift-status'), tray = page.locator('.drift-tray');
   await page.locator('.pod-card').nth(1).click();
-  await expect(hint).toContainText('Cover two empty dashed spots');
-  await expect(hint).toContainText('One half must touch your planted garden');
-  await expect(hint).toContainText('Use Rotate, R or right-click');
+  if (hollow) { // choose islands: the exact hint, with the selected pod's real tile count (pair or trio) from the rules
+    const cells = start('original').drift.pods[1].extension ? 3 : 2;
+    await expect(hint).toHaveText(`Cover ${cells} empty dashed spots; at least one must touch your planted garden. Rotate with R or right-click, click to plant.`);
+  } else {
+    await expect(hint).toContainText('Cover two empty dashed spots');
+    await expect(hint).toContainText('One half must touch your planted garden');
+    await expect(hint).toContainText('Use Rotate, R or right-click');
+  }
   // Nothing clips: shell sits fully on screen above the tray.
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {

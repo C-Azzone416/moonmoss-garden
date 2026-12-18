@@ -90,9 +90,9 @@ export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = 
 
 /** Replay a whole certified route, optionally observing each night after it lands. */
 export async function replayRoute(page: Page, steps: readonly V7Step[], opts: DriveOptions = {},
-  after?: (index: number, step: V7Step) => Promise<void>) {
+  after?: (index: number, step: V7Step) => Promise<void>, nights = steps.length) {
   for (const [i, step] of steps.entries()) {
-    await expect(page.locator('.night-counter')).toContainText(`Night ${i + 1} of ${steps.length}`);
+    await expect(page.locator('.night-counter')).toContainText(`Night ${i + 1} of ${nights}`);
     await driveNight(page, step, opts);
     if (after) await after(i, step);
   }

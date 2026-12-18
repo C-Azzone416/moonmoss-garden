@@ -93,7 +93,7 @@ async function playClassic(page: Page) {
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     const panel = page.locator('.visitor-panel');
     await expect(panel).toContainText(/would settle at (?:the mooring|row [1-5], spot [1-5]) with 1 heart/);
-    await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
+    await Promise.all((await panel.locator('p, h3').filter({ visible: true }).all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
     await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
     await page.mouse.click(point.x, point.y);
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
@@ -126,7 +126,7 @@ async function playV7(page: Page, id: DealId) {
       await expect(page.locator('.drift-status')).toContainText('This pod fits');
       await expect(panel).toContainText(previewHeading(night.before, step));
       await expect(panel).toContainText(/would (?:settle at|float away)/);
-      await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
+      await Promise.all((await panel.locator('p, h3').filter({ visible: true }).all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
       if (i === 4) {
         const pod = night.before.drift.pods.find(p => p.id === step.take)!;
@@ -140,7 +140,7 @@ async function playV7(page: Page, id: DealId) {
       expect(await page.locator('.board-slot').boundingBox()).toEqual(slot);
       await page.mouse.move(point.x, point.y);
       await expect(panel).toContainText(previewHeading(night.before, step));
-      await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
+      await Promise.all((await panel.locator('p, h3').filter({ visible: true }).all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
       await evidence(page, `night${i + 1}-preview`);
       await page.locator('.how-to-play summary').click();

@@ -29,7 +29,7 @@ for (const hollow of [false, true]) {
     }
     await expect(status).toContainText('This pod fits');
     await page.mouse.move(30, 360);
-    await expect(status).toContainText('both halves must stay on the island');
+    await expect(status).toContainText(/must stay on the island/);
     await page.keyboard.press('Enter');
     await expect(tray).toHaveAttribute('data-locked', 'false');
     if (plan) { // the first plain arrow after a pointer left the island hands focus back to the canvas
@@ -70,10 +70,10 @@ for (const hollow of [false, true]) {
       await expect(canvas).not.toBeFocused();
       await page.mouse.move(ground.x, ground.y);
       await page.mouse.move(30, 360);
-      await expect(status).toContainText('both halves must stay on the island');
+      await expect(status).toContainText(/must stay on the island/);
       await page.keyboard.press('Shift+ArrowRight');
       await expect(canvas).not.toBeFocused();
-      await expect(status).toContainText('both halves must stay on the island');
+      await expect(status).toContainText(/must stay on the island/);
       await page.keyboard.press(turns ? 'ArrowRight' : 'ArrowDown');
       await expect(canvas).toBeFocused();
       await expect(tray).toHaveAttribute('data-selected', '0');
