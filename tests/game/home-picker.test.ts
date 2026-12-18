@@ -146,10 +146,12 @@ describe('board home markers', () => {
 
   it('survives board updates and clears on demand', () => {
     board.setHomes(model.homes.map(h => h.at), null);
+    const layer = board.view.children.find(c => c.label === 'home-markers')!;
     board.update(eveningController(g));
-    expect(board.view.children.find(c => c.label === 'home-markers')!.children).toHaveLength(model.homes.length);
+    expect(layer.children).toHaveLength(model.homes.length);
     board.setHomes([], null);
-    expect(board.view.children.find(c => c.label === 'home-markers')!.children).toHaveLength(0);
+    expect(layer.destroyed).toBe(true);
+    expect(board.view.children.some(c => c.label === 'home-markers')).toBe(false);
     expect(board.homeAt(hexCenter(model.homes[0].at, size))).toBeNull();
   });
 });

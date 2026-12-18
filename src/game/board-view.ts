@@ -123,8 +123,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
   const overlay = new Container();
   view.addChild(overlay);
   // Home markers live apart from the ghost overlay so board updates never clear them.
-  const homeLayer = new Container({ label: 'home-markers' });
-  view.addChild(homeLayer);
+  let homeLayer: Container | undefined;
   let homeKeys = new Set<string>();
   let active: { cancel(): void } | undefined;
   return {
@@ -143,8 +142,17 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
     /** Mark the eligible homes (and the chosen one). Pass [] to clear. Presentation only; the rules own eligibility. */
     setHomes(candidates: readonly Hex[], chosen: Hex | null = null) {
-      homeLayer.removeChildren().forEach(child => child.destroy({ children: true }));
       homeKeys = new Set(candidates.map(hexKey));
+      if (!candidates.length) {
+        homeLayer?.destroy({ children: true });
+        homeLayer = undefined;
+        return;
+      }
+      if (!homeLayer) {
+        homeLayer = new Container({ label: 'home-markers' });
+        view.addChild(homeLayer);
+      }
+      homeLayer.removeChildren().forEach(child => child.destroy({ children: true }));
       for (const hex of candidates) {
         const picked = !!chosen && hexKey(chosen) === hexKey(hex);
         const marker = new Graphics({ label: picked ? 'home-marker-chosen' : 'home-marker' });
