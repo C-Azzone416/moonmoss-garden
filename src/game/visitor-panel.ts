@@ -6,19 +6,14 @@ import { type Preview } from '../rules/preview';
 import { type Terrain } from '../rules/island';
 import { createCritterIcon } from './critter-art';
 import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
-import { departedNotes, habitatText, heartsText } from './heart-reasons';
+import { departedNotes, habitatText, HEART_RULES, heartsText } from './heart-reasons';
 import { cellName } from './placement-fit';
 
 type PrefIcon = Terrain | 'chime';
 const upcomingNeeds: Record<CritterKind, string> = {
   'roly-poly': 'moss patch', axolotl: 'ponds', 'goat-kid': 'wind chimes', tortoise: 'space and quiet',
 };
-const scoring: Record<CritterKind, { readonly icons: readonly PrefIcon[]; readonly text: string }> = {
-  'roly-poly': { icons: ['moss'], text: 'Earns a heart per 2 hexes of its moss patch, up to 3.' },
-  axolotl: { icons: ['pond'], text: 'Earns a heart for each adjacent Pond, up to 3.' },
-  'goat-kid': { icons: ['chime'], text: 'Earns a heart for each wind chime on or next to it, up to 3.' },
-  tortoise: { icons: [], text: 'Starts with 3 hearts; loses one per neighbour or nearby wind chime.' },
-};
+const earnIcons: Record<CritterKind, readonly PrefIcon[]> = { 'roly-poly': ['moss'], axolotl: ['pond'], 'goat-kid': ['chime'], tortoise: [] };
 
 /** Where a visitor can settle, then how it earns hearts, as short icon-and-text lines from the rules. */
 export function visitorPrefs(kind: CritterKind) {
@@ -26,7 +21,7 @@ export function visitorPrefs(kind: CritterKind) {
   return [
     { icons: anywhere ? [] : CRITTERS[kind].terrains,
       text: anywhere ? 'Settles on any free planted tile.' : `Needs a free ${habitat} tile to settle.` },
-    scoring[kind],
+    { icons: earnIcons[kind], text: HEART_RULES[kind].gives },
   ];
 }
 

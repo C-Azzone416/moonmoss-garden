@@ -90,7 +90,7 @@ describe('game HUD', () => {
       expect(stars.textContent).toBe(`Stars: ${count} of 3`);
       expect(tip.textContent).toEqual(count === 3 ? 'All 3 stars! Restart to play this garden again.' : expect.stringMatching(/^Tip: 1 more point for the next star\. /));
     }
-    expect(heading.textContent).toContain('game complete');
+    expect(heading.textContent).toBe('Dawn');
     expect(hearts.textContent).toBe(`Hearts: ${dawnScore(base).hearts}`);
     expect(total.textContent).toBe(`Total: ${points}`);
     expect(message.textContent).toBe(scoreSentence(dawnScore(base)));

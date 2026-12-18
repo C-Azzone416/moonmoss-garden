@@ -67,7 +67,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
   await fresh(page, 'Quiet Hollow');
   const panel = page.locator('.visitor-panel'), nib = page.locator('.visitor-entry[data-kind=axolotl]');
-  await expect(nib.locator('.visitor-pref')).toHaveText(['Needs a free Pond tile to settle.', 'Earns a heart for each adjacent Pond, up to 3.']);
+  await expect(nib.locator('.visitor-pref')).toHaveText(['Needs a free Pond tile to settle.', '+1 heart per Pond hex next to it, up to 3.']);
   expect((await page.locator('.visitor-entry').allTextContents()).join(' ')).not.toMatch(/Axolotl|Tortoise|Goat kid/i);
   await expect(page.locator('.visitor-entry').getByRole('img')).toHaveCount(0);
   for (const row of await panel.locator('h3, p').all()) await expect(row).toBeInViewport({ ratio: 1 });
@@ -81,8 +81,8 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await expect(panel.locator('.plan-clue')).toContainText('Visitors keep their chosen spots.');
   await expect(panel.locator('.plan-clue')).not.toContainText('Nib');
   const water = page.locator('[data-pod-id=still-water]');
-  await expect(water.locator('.pod-name small')).toHaveText('Helps Ripple');
-  await expect(water).toHaveAccessibleName(/^Pod 1: pond and pond\. Helps Ripple\.$/);
+  await expect(water.locator('.pod-name small')).toHaveText('Pond + Pond');
+  await expect(water).toHaveAccessibleName(/^Pod 1: pond and pond\.$/);
   await water.click();
   await page.mouse.move(...Object.values(await pointAt(page, true, 1, -2)) as [number, number]);
   await expect(panel).toContainText('If you plant here');

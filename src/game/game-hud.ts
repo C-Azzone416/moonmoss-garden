@@ -92,7 +92,7 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
     const score = complete ? dawnScore(state) : null;
     const heartTotal = score?.hearts ?? [...scores!.values()].reduce((sum, value) => sum + value, 0);
     // The first-run shell owns the single Night counter; the HUD heading only marks Dawn.
-    heading.textContent = complete ? 'Dawn — game complete!' : 'Your garden';
+    heading.textContent = complete ? 'Dawn' : 'Your garden';
     hearts.textContent = `Hearts: ${heartTotal}`;
     total.textContent = score ? `Total: ${score.total}` : '';
     stars.textContent = score ? `Stars: ${score.stars} of 3` : '';

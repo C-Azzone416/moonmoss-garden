@@ -110,7 +110,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     }
     await expect(page.locator('.night-counter')).toHaveText('Night 3 of 3 · Dawn');
     await expect(hud).toHaveAttribute('data-phase', 'dawn');
-    await expect(hud.locator('h2')).toHaveText('Dawn — game complete!');
+    await expect(hud.locator('h2')).toHaveText('Dawn');
     const total = Number((await hud.getByText(/^Total: \d+$/).textContent())!.split(': ')[1]);
     const stars = [2, 4, 6].filter(t => total >= t).length;
     await expect(hud).toContainText(`Stars: ${stars} of 3`);
