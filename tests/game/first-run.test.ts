@@ -38,10 +38,22 @@ describe('first-run shell state', () => {
   it('changes the hint on select and place, and hides it at dawn', () => {
     const start = eveningFixture('initial', 40);
     expect(firstRunHint(start)).toBe('First: choose a pod below.');
-    expect(firstRunHint(eveningFixture('selected', 40))).toMatch(/One half must touch your planted garden/);
+    expect(firstRunHint(eveningFixture('selected', 40))).toMatch(/one touching your garden/);
     expect(firstRunHint(eveningFixture('placed', 40))).toMatch(/Nightfall/);
     const next = eveningController(endEvening(eveningFixture('placed', 40).game));
     expect(firstRunHint(next)).toBe('Choose a pod below for tonight.');
     expect(firstRunHint({ ...next, game: { ...next.game, phase: 'dawn' } })).toBe('Dawn has arrived. Your garden is complete.');
+  });
+});
+
+describe('preference copy appears once', () => {
+  it('keeps species wishes out of the shell and pod cards; the visitor panel owns them', async () => {
+    const { trayPresentation } = await import('../../src/game/drift-tray');
+    const { visitorPrefs } = await import('../../src/game/visitor-panel');
+    const state = eveningFixture('initial', 40);
+    // The DOM-free shell text: goal and every hint stay species-free (the .critter-cue node is asserted gone in first-run.spec).
+    for (const name of EVENING_FIXTURE_STATES) expect(`${GOAL} ${firstRunHint(eveningFixture(name, 40))}`).not.toMatch(/Pip|Nib|Pebble|Ringo|likes|wants space/);
+    for (const o of trayPresentation(state).offers) expect(`${o.label} ${o.detail}`).not.toMatch(/Pip|Nib|Ripple|Pebble|Ringo|Helps|likes|quiet/);
+    expect(visitorPrefs('roly-poly')).toHaveLength(2);
   });
 });

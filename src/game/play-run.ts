@@ -61,8 +61,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },
   });
-  // Visitor wishes and the HUD legend replace the shell's generic critter cue during a run.
-  session.shell.querySelector<HTMLElement>('.critter-cue')!.hidden = true;
+  // Visitor wishes live in the visitor panel and the HUD reference, not the shell.
   session.shell.querySelector('h1')!.textContent = options.dealLabel ? `${content.shape.name} — ${options.dealLabel}` : content.shape.name;
   composition.append(session.shell, slot, session.element, panels, dawn.element);
   overlay.append(composition);

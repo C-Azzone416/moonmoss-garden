@@ -70,9 +70,9 @@ for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at 
     expect(box.top).toBeGreaterThanOrEqual(0); expect(box.bottom).toBeLessThanOrEqual(r.h);
   }
   expect(r.shell.bottom).toBeLessThanOrEqual(r.tray.top);
-  await expect(page.locator('.critter-cue')).toBeHidden();
+  await expect(page.locator('.critter-cue')).toHaveCount(0);
   const visitors = page.locator('.visitor-panel');
-  for (const wish of ['Earns a heart per 2 hexes of its moss patch', 'Needs a free Pond tile to settle']) {
+  for (const wish of ['+1 heart per 2 hexes in its moss patch', 'Needs a free Pond tile to settle']) {
     await expect(visitors.getByText(wish)).toBeVisible();
     await expect(visitors.getByText(wish)).toBeInViewport({ ratio: 1 });
   }
@@ -110,13 +110,13 @@ test('multi-night play: cards lock after planting, unlock on Undo and Nightfall'
   };
   const expectLocked = async () => {
     for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toBeDisabled();
-    await expect(page.locator('.drift-status')).toHaveText('Pod planted. This night is complete—choose Nightfall to see who settles, or Undo to try again.');
+    await expect(page.locator('.drift-status')).toHaveText('Pod planted for tonight.');
     await expect(page.getByRole('button', { name: 'Nightfall' })).toBeFocused();
     await expect(page.getByRole('button', { name: 'Nightfall' })).toHaveClass(/primary/);
   };
   const expectOpen = async () => { for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toBeEnabled(); await expect(tray).toHaveAttribute('data-locked', 'false'); };
   await expectOpen();
-  for (const c of await cards.all()) await expect(c).toContainText(/Helps /);
+  for (const c of await cards.all()) await expect(c).toContainText(/^Pod \d(Moss|Pond|Moonflower|Stone)/);
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
   const plan: Array<['mouse' | 'touch', number]> = [['mouse', 0], ['touch', 1], ['mouse', 2]];
   for (const [night, [type, slot]] of plan.entries()) {
@@ -131,7 +131,7 @@ test('multi-night play: cards lock after planting, unlock on Undo and Nightfall'
     if (night < 2) { await expect(page.locator('.night-counter')).toHaveText(`Night ${night + 2} of 3`); await expectOpen(); await expect(page.locator('.hint')).toHaveText('Choose a pod below for tonight.'); }
   }
   await expect(page.locator('.night-counter')).toContainText('Dawn');
-  await expect(page.locator('.drift-status')).toHaveText('Garden complete—dawn has arrived.');
+  await expect(page.locator('.drift-status')).toHaveText('Dawn has arrived.');
   await expect(tray).toHaveAttribute('data-phase', 'dawn');
   for (let i = 0; i < 3; i++) {
     await expect(cards.nth(i)).toBeDisabled();
@@ -148,7 +148,7 @@ test('multi-night play: cards lock after planting, unlock on Undo and Nightfall'
   for (let i = 0; i < 3; i++) await cards.nth(i).dispatchEvent('click');
   await page.keyboard.press('r');
   await expect(tray).toHaveAttribute('data-selected', 'none');
-  await expect(page.locator('.drift-status')).toHaveText('Garden complete—dawn has arrived.');
+  await expect(page.locator('.drift-status')).toHaveText('Dawn has arrived.');
   await expect(page.locator('.hint')).toHaveText('Dawn has arrived. Your garden is complete.');
   await expect(page.locator('.drift-title')).toHaveText('Garden complete');
   await expect(page.locator('.drift-title')).not.toContainText('Evening');

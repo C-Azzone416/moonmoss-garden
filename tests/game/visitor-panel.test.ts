@@ -18,10 +18,10 @@ it('presents all kinds by name and night, with separate settling and scoring lin
   expect(names.map(n => n.critter)).toEqual(kinds);
   expect(names.map(n => n.title)).toEqual(['Pip · Night 1 · Tonight', 'Nib · Night 2 · Tonight', 'Ringo · Night 3 · Tonight', 'Pebble · Night 4 · Tonight']);
   expect(names.map(n => n.prefs.map(p => p.text))).toEqual([
-    ['Needs a free Moss tile to settle.', 'Earns a heart per 2 hexes of its moss patch, up to 3.'],
-    ['Needs a free Pond tile to settle.', 'Earns a heart for each adjacent Pond, up to 3.'],
-    ['Settles on any free planted tile.', 'Earns a heart for each wind chime on or next to it, up to 3.'],
-    ['Needs a free Moss or Moonflower tile to settle.', 'Starts with 3 hearts; loses one per neighbour or nearby wind chime.'],
+    ['Needs a free Moss tile to settle.', '+1 heart per 2 hexes in its moss patch, up to 3.'],
+    ['Needs a free Pond tile to settle.', '+1 heart per Pond hex next to it, up to 3.'],
+    ['Settles on any free planted tile.', '+1 heart per wind chime ✦ on or next to its spot, up to 3.'],
+    ['Needs a free Moss or Moonflower tile to settle.', 'Starts at 3 hearts; −1 per critter next to it and −1 per wind chime ✦ on or next to it.'],
   ]);
   expect(names.map(n => n.prefs.map(p => p.icons))).toEqual([[['moss'], ['moss']], [['pond'], ['pond']], [[], ['chime']], [['moss', 'moonflower'], []]]);
   expect(JSON.stringify(names.map(n => [n.title, n.prefs]))).not.toMatch(/Roly-poly|Axolotl|Goat kid|Tortoise/i);
