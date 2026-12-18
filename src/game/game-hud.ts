@@ -2,7 +2,8 @@ import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { dawnScore, FULL_MOON_BONUS, type DawnScore } from '../rules/dawn';
 import type { GameState } from '../rules/game';
 import { createCritterIcon } from './critter-art';
-import { HEART_RULES, heartsText, keyLine, livesText } from './heart-reasons';
+import { fillProgress, fillReadout } from './fill-progress';
+import { HEART_RULES, heartsText, livesText } from './heart-reasons';
 import './game-hud.css';
 
 export const KEY_ORDER: readonly CritterKind[] = ['roly-poly', 'axolotl', 'goat-kid', 'tortoise'];
@@ -22,6 +23,9 @@ export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): 
   const stars = state.island.shape.stars;
   if (score.stars >= stars.length) return 'All 3 stars! Restart to play this garden again.';
   const need = stars[score.stars] - score.total;
+  // Points can meet the next star while the planted-hex requirement is still short: say so, never "0 more points".
+  const fill = fillProgress(state);
+  if (need <= 0 && fill?.short) return `Tip: your points reach the next star, but ${fill.short} more ${fill.short === 1 ? 'hex' : 'hexes'} must be planted (${fill.filled} of ${fill.need}).`;
   const lead = `Tip: ${need} more ${need === 1 ? 'point' : 'points'} for the next star.`;
   if (!score.fullMoon) {
     const hearts = allHearts(state.board, state.residents);
@@ -45,6 +49,8 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
   const hearts = document.createElement('p');
   const total = document.createElement('p');
   const stars = document.createElement('p');
+  const fill = document.createElement('p');
+  fill.className = 'fill-readout';
   const message = document.createElement('p');
   message.setAttribute('aria-live', 'polite');
   const tip = document.createElement('p');
@@ -60,9 +66,7 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
     const text = document.createElement('span');
     const name = document.createElement('strong');
     name.textContent = `${CRITTERS[kind].nickname} (${CRITTERS[kind].name})`;
-    const line = document.createElement('span');
-    line.textContent = ` ${keyLine(kind)}`;
-    text.append(name, line);
+    text.append(name);
     item.append(createCritterIcon(kind), text);
     key.append(item);
   }
@@ -83,7 +87,8 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
   reference.setAttribute('aria-label', 'Scoring and creature reference');
   reference.append(explanation, key);
   help.append(summary, reference);
-  element.append(heading, hearts, total, stars, message, tip, help, results);
+  // The fill line exists only on islands with a planted-hex target; classic HUD structure is unchanged.
+  element.append(heading, hearts, ...(fillProgress(initial) ? [fill] : []), total, stars, message, tip, help, results);
 
   function update(state: GameState, notice?: string) {
     const complete = state.phase === 'dawn';
@@ -92,8 +97,10 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
     const score = complete ? dawnScore(state) : null;
     const heartTotal = score?.hearts ?? [...scores!.values()].reduce((sum, value) => sum + value, 0);
     // The first-run shell owns the single Night counter; the HUD heading only marks Dawn.
-    heading.textContent = complete ? 'Dawn — game complete!' : 'Your garden';
+    heading.textContent = complete ? 'Dawn' : 'Your garden';
     hearts.textContent = `Hearts: ${heartTotal}`;
+    // Shown only on islands with a planted-hex target (the same source as the Dawn results).
+    fill.textContent = fillReadout(state) ?? ''; fill.hidden = !fill.textContent;
     total.textContent = score ? `Total: ${score.total}` : '';
     stars.textContent = score ? `Stars: ${score.stars} of 3` : '';
     message.textContent = notice ?? (score ? scoreSentence(score) : '');

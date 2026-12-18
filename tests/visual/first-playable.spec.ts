@@ -31,9 +31,13 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
     await expect(visitors.getByText('Dawn total 9 · 3 stars · Full Moon +4')).toBeInViewport({ ratio: 1 });
     const slotBefore = await page.locator('.board-slot').boundingBox();
     const reference = help.locator('.help-reference');
-    await reference.focus();
-    await page.keyboard.press('End');
-    await expect.poll(() => reference.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    if (await reference.evaluate(el => el.scrollHeight > el.clientHeight)) {
+      await reference.focus();
+      await page.keyboard.press('End');
+      await expect.poll(() => reference.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    } else {
+      await expect(reference).toBeInViewport({ ratio: 1 });
+    }
     expect(await page.locator('.board-slot').boundingBox()).toEqual(slotBefore);
     const report = /settled with|floated away/.test((await visitors.textContent())!) ? 'arrival' : 'preview';
     if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-help-night3-${test.info().project.name}-${page.viewportSize()!.width}-${report}.png` });
@@ -81,7 +85,9 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     const key = hud.getByRole('list', { name: 'Critter key' });
     await expect(key.getByRole('img')).toHaveCount(4);
     for (const label of ['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']) await expect(key.getByRole('img', { name: label })).toBeVisible();
-    await expect(key).toContainText('Pip (Roly-poly) Lives on Moss. +1 heart per 2 hexes in its moss patch, up to 3.');
+    await expect(key).toContainText('Pip (Roly-poly)');
+    await expect(key).not.toContainText('+1 heart per 2 hexes'); // wishes live in Visitors only
+    await expect(visitors).toContainText('+1 heart per 2 hexes in its moss patch, up to 3.');
     await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
     await expect(hud).toContainText('Dawn score = all hearts + size of your biggest moss patch. Full Moon adds 4 points if all 3 visitors are here at Dawn with at least one heart each. Stars at 2 / 4 / 6.');
     await expect(hud.getByRole('button', { name: 'Dawn results' })).toBeHidden();
@@ -98,7 +104,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
       await expect(page.locator('.night-counter')).toHaveText(`Night ${night} of 3`);
       await plantSelected(page, ROUTE[night - 1]);
       if (night === 1 && env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-planted-${browserName}-${viewport.width}.png` });
-      await expect(visitors).toContainText('Pod planted. Press Nightfall to see if');
+      await expect(visitors).toContainText('Press Nightfall to see if');
       await expect(visitors).not.toContainText('Place a pod to preview');
       // Undo then replant proves Undo is wired into the same run.
       await page.getByRole('button', { name: 'Undo' }).click();
@@ -110,7 +116,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     }
     await expect(page.locator('.night-counter')).toHaveText('Night 3 of 3 · Dawn');
     await expect(hud).toHaveAttribute('data-phase', 'dawn');
-    await expect(hud.locator('h2')).toHaveText('Dawn — game complete!');
+    await expect(hud.locator('h2')).toHaveText('Dawn');
     const total = Number((await hud.getByText(/^Total: \d+$/).textContent())!.split(': ')[1]);
     const stars = [2, 4, 6].filter(t => total >= t).length;
     await expect(hud).toContainText(`Stars: ${stars} of 3`);

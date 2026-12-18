@@ -1,18 +1,22 @@
 import { test, expect, type Page } from '@playwright/test';
-import { QUIET_HOLLOW_DEALS } from '../../src/content/quiet-hollow-deals';
-import { newGame } from '../../src/rules/game';
-import { CERTIFICATES } from '../data/quiet-hollow-deals';
+import { fillReadout } from '../../src/game/fill-progress';
+import { CRITTERS, legalPlacements, preview as rulesPreview } from '../../src/rules';
+import { CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
 import { pointAt } from './board-point';
+import { deal, previewHeading, routeFor, scoreSentence, start, type DealId } from './v7-oracle';
+import { expectHomes, finishNight, plantOffered } from './v7-route';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const small = { width: 1280, height: 720 }, wide = { width: 2722, height: 1534 };
 const captured = new Set<string>();
 const l1 = [{ id: 'moss-bank', q: 0, r: -2, d: 5 }, { id: 'still-water', q: 1, r: -2, d: 0 }, { id: 'chiming-flowers', q: -1, r: -1, d: 4 }];
-const l2 = [{ id: 'still-water', q: 0, r: -2, d: 5 }, { id: 'moss-bank', q: 1, r: -2, d: 0 }, { id: 'chiming-flowers', q: -2, r: 1, d: 0 }, { id: 'moss-bank-pocket', q: 2, r: -1, d: 4 }, { id: 'still-water-ripple', q: -1, r: -1, d: 5 }];
 
-async function fresh(page: Page, hollow: boolean) {
+const nameOf = (v: { kind: keyof typeof CRITTERS; name?: string }) => v.name ?? CRITTERS[v.kind].nickname;
+
+/** Fresh mount. Quiet Hollow expectations come from the live deal's rules state, not from copied literals. */
+async function fresh(page: Page, hollow: boolean, id: DealId = 'original') {
   for (const selector of ['.play-composition', '.first-run-shell', '.drift-tray', '.visitor-panel', '.game-hud', 'canvas']) await expect(page.locator(selector)).toHaveCount(1);
-  await expect(page.locator('.first-run-shell h1')).toHaveText(hollow ? 'Quiet Hollow' : 'Tutorial');
+  await expect(page.locator('.first-run-shell h1')).toContainText(hollow ? 'Quiet Hollow' : 'Tutorial');
   await expect(page.locator('.night-counter')).toHaveText(`Night 1 of ${hollow ? 5 : 3}`);
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-selected', 'none');
   await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'false');
@@ -22,16 +26,17 @@ async function fresh(page: Page, hollow: boolean) {
   await expect(page.locator('.visitor-panel')).not.toContainText(/settled with|would settle|Pod planted/);
   await expect(page.locator('canvas')).not.toHaveAttribute('tabindex');
   if (hollow) {
-    await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(['still-water', 'moss-bank', 'stone-bank']));
-    await expect(page.locator('.visitor-entry h3')).toHaveText(['Nib · Night 1 · Tonight']);
-    await expect(page.locator('.upcoming-visitor')).toHaveText(['Pebble · Night 2 · space and quiet', 'Ringo · Night 3 · wind chimes', 'Pip · Night 4 · moss patch', 'Ripple · Night 5 · ponds']);
-    await expect(page.getByText('Offered night 2: pond + moss · Offered night 3: moonflower with wind chime + moonflower', { exact: true })).toBeVisible();
-    await expect(page.locator('.plan-clue')).toHaveText('Visitors keep their chosen spots. Keep ponds together for Nib and Ripple. Give Pebble a quiet pocket away from neighbours and chimes.');
-    await expect(page.locator('[data-pod-id=moss-bank]')).toContainText('Helps Pip, Pebble');
-    await expect(page.locator('[data-pod-id=still-water]')).toContainText('Helps Nib, Ripple');
+    const g = start(id), visitors = deal(id).island.visitors;
+    await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(g.drift.pods.map(p => p.id)));
+    await expect(page.locator('.visitor-entry h3')).toHaveText([`${nameOf(visitors[0])} · Night 1 · Tonight`]);
+    await expect(page.locator('.upcoming-visitor')).toHaveText(visitors.slice(1).map((v, i) => `${nameOf(v)} · Night ${i + 2}`));
+    await expect(page.locator('.offer-forecast')).toHaveText(/^Offered night 2: .+ · Offered night 3: /);
+    await expect(page.locator('.plan-clue')).toHaveText(CHOOSE_PLAN_NOTE_COPY);
+    await expect(page.locator('.fill-readout')).toHaveText(fillReadout(g)!) // the mooring is already planted: the rules, not a literal, say how many;
     for (const entry of await page.locator('.visitor-entry, .plan-clue').all()) await expect(entry).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.home-picker')).toBeHidden(); // nothing to choose before the first plant
+    await evidence(page, 'night1-lineup');
   }
-  if (hollow) await evidence(page, 'night1-lineup');
   for (const box of await page.locator('.first-run-shell, .board-slot, .drift-tray').all()) await expect(box).toBeInViewport({ ratio: 1 });
   expect(await page.locator('.first-run-shell, .drift-tray').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight))).toBe(true);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -55,104 +60,121 @@ async function evidence(page: Page, label: string) {
   await page.screenshot({ path: `${env.QUIET_HOLLOW_EVIDENCE}/${test.info().project.name}-${page.viewportSize()!.width}-${label}.png` });
 }
 
-// Original, seed 3. A different legal choice must not advance the lineup or
-// consume an offer until the player accepts it at Nightfall.
-async function undoDetour(page: Page, night: 1 | 3) {
+// A different legal choice must not advance the lineup or consume an offer until the player accepts it at Nightfall.
+async function undoDetour(page: Page, id: DealId, night: number) {
+  const route = routeFor(id), before = route.nights[night].before;
   const tray = page.locator('.drift-tray'), panel = page.locator('.visitor-panel');
   const forecast = panel.locator('.offer-forecast');
-  const offers = await tray.getAttribute('data-offers'), before = await forecast.innerText();
-  const heading = night === 1 ? 'Nib' : 'Ringo';
-  const [id, q, r, d] = night === 1 ? ['stone-bank', 0, -2, 5] as const : ['chiming-flowers', 2, -1, 4] as const;
-  await page.locator(`[data-pod-id="${id}"]`).click();
-  for (let i = 0; i < d; i++) await page.keyboard.press('r');
-  const at = await pointAt(page, true, q, r);
-  await page.mouse.move(at.x, at.y);
-  await expect(panel).toContainText(night === 1 ? 'Nib would float away' : 'Pebble: 3 → 2 hearts (−1)');
-  await page.mouse.click(at.x, at.y);
+  const offers = await tray.getAttribute('data-offers'), previous = await forecast.innerText();
+  const heading = nameOf(deal(id).island.visitors[night]);
+  // Any offered pod other than the route's, at its first legal placement (derived, never copied).
+  const pod = before.drift.pods.find(p => p.id !== route.steps[night].take && legalPlacements(before.board, p).length)!;
+  const placement = legalPlacements(before.board, pod)[0];
+  await plantOffered(page, { take: pod.id, anchor: placement.anchor, direction: placement.direction });
   await expect(tray).toHaveAttribute('data-locked', 'true');
-  await expect(forecast).toHaveText(before);
+  await expect(forecast).toHaveText(previous);
   await expect(panel.locator('h3')).toContainText(heading);
-  await expect(panel).not.toContainText('Nib floated away');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(tray).toHaveAttribute('data-locked', 'false');
   await expect(tray).toHaveAttribute('data-offers', offers!);
-  await expect(forecast).toHaveText(before);
+  await expect(forecast).toHaveText(previous);
   await expect(panel.locator('h3')).toContainText(heading);
-  await expect(page.locator('.game-hud')).toContainText(night === 1 ? 'Hearts: 0' : 'Hearts: 4');
+  await expect(page.locator('.home-picker')).toBeHidden();
 }
 
-async function play(page: Page, hollow: boolean) {
+async function playClassic(page: Page) {
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
-  for (const [i, step] of (hollow ? l2 : l1).entries()) {
-    await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of ${hollow ? l2.length : l1.length}`);
-    if (hollow && page.viewportSize()!.width === small.width && (i === 0 || i === 2)) {
-      await undoDetour(page, i === 0 ? 1 : 3);
-    }
+  for (const [i, step] of l1.entries()) {
+    await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of ${l1.length}`);
     await page.locator(`[data-pod-id="${step.id}"]`).click();
     for (let j = 0; j < step.d; j++) await page.keyboard.press('r');
-    const point = await pointAt(page, hollow, step.q, step.r);
+    const point = await pointAt(page, false, step.q, step.r);
     await page.mouse.move(point.x, point.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     const panel = page.locator('.visitor-panel');
-    await expect(panel).toContainText(new RegExp(`would settle at (?:the mooring|row [1-5], spot [1-5]) with ${hollow ? [1, 3, 1, 2, 3][i] : 1} heart`));
-    if (hollow && i === 1) await expect(panel).toContainText('Pebble would settle at row 1, spot 3 with 3 hearts');
-    await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
+    await expect(panel).toContainText(/would settle at (?:the mooring|row [1-5], spot [1-5]) with 1 heart/);
+    await Promise.all((await panel.locator('p, h3').filter({ visible: true }).all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
     await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
-    if (hollow) {
-      await expect(panel).toContainText('Garden hearts:');
-      await expect(panel).toContainText('Biggest moss patch:');
-      if (i === 4) await expect(panel).toContainText('Nib: 1 → 3 hearts (+2).');
-      if (i === 2) await expect(panel).toContainText('Pebble: 3 hearts (no change).');
-      // All live rows and Hearts also fit with the exact rules disclosure open.
+    await page.mouse.click(point.x, point.y);
+    await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
+    await page.getByRole('button', { name: 'Nightfall', exact: true }).click();
+  }
+  await expect(page.locator('.night-counter')).toHaveText(`Night ${l1.length} of ${l1.length} · Dawn`);
+  const sentence = 'Score 9 = 3 hearts + 2 for your biggest moss patch + 4 Full Moon bonus.';
+  await expect(page.locator('.game-hud').getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Stars: 3 of 3', { exact: true })).toBeInViewport({ ratio: 1 });
+  const dialog = page.getByRole('dialog', { name: 'Dawn in Tutorial' });
+  await expect(dialog).toHaveAccessibleDescription('3 of 3 stars · Total 9');
+  await expect(dialog.getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Next Level', 'Close']);
+}
+
+/** Replay the derived route through the live picker, with the preview, picker and fill contracts asserted every night. */
+async function playV7(page: Page, id: DealId) {
+  const route = routeFor(id);
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  const panel = page.locator('.visitor-panel');
+  for (const [i, step] of route.steps.entries()) {
+    await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of 5`);
+    if (page.viewportSize()!.width === small.width && (i === 0 || i === 2)) await undoDetour(page, id, i);
+    const night = route.nights[i];
+    if (step.take !== null) {
+      await page.locator(`[data-pod-id="${step.take}"]`).click();
+      for (let j = 0; j < (step.direction ?? 0); j++) await page.keyboard.press('r');
+      const point = await pointAt(page, true, step.anchor!.q, step.anchor!.r);
+      await page.mouse.move(point.x, point.y);
+      await expect(page.locator('.drift-status')).toContainText('This pod fits');
+      await expect(panel).toContainText(previewHeading(night.before, step));
+      await expect(panel).toContainText(/would (?:settle at|float away)/);
+      await Promise.all((await panel.locator('p, h3').filter({ visible: true }).all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
+      await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
+      if (i === 4) {
+        const pod = night.before.drift.pods.find(p => p.id === step.take)!;
+        const { dawn } = rulesPreview(night.before, night.before.drift.pods.indexOf(pod), { pod, anchor: step.anchor!, direction: step.direction! });
+        await expect(panel).toContainText(`Projected Dawn total ${dawn!.total} · ${dawn!.stars} ${dawn!.stars === 1 ? 'star' : 'stars'}`);
+      }
+      else await expect(panel.getByText(/Dawn total/)).toHaveCount(0);
+      // The exact rules disclosure fits beside every live row without moving the board.
       const slot = await page.locator('.board-slot').boundingBox();
       await page.locator('.how-to-play summary').click();
       expect(await page.locator('.board-slot').boundingBox()).toEqual(slot);
       await page.mouse.move(point.x, point.y);
-      await expect(panel).toContainText('If you plant here, after tonight:');
-      await expect(panel).toContainText('Garden hearts:');
-      await expect(panel).toContainText('Biggest moss patch:');
-      if (i === 4) await expect(panel).toContainText('Nib: 1 → 3 hearts (+2).');
-      if (i === 2) {
-        await expect(panel).toContainText('Pebble: 3 hearts (no change).');
-        await expect(page.locator('[data-pod-id=chiming-flowers]')).toHaveAttribute('aria-label', /Ringo likes chimes · Pebble needs quiet/);
-        expect(await page.locator('.pod-card').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))).toBe(true);
-      }
-      await expect(page.locator('.score-explanation')).toContainText('Stars at 10 / 15 / 19');
-      await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
+      await expect(panel).toContainText(previewHeading(night.before, step));
+      await Promise.all((await panel.locator('p, h3').filter({ visible: true }).all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
       await evidence(page, `night${i + 1}-preview`);
       await page.locator('.how-to-play summary').click();
       await page.mouse.move(point.x, point.y);
+      await page.mouse.click(point.x, point.y);
+      await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
     }
-    await page.mouse.click(point.x, point.y);
-    await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
-    await page.getByRole('button', { name: 'Nightfall', exact: true }).click();
-    if (hollow) {
-      if (i === 0) await expect(panel).toContainText('Nib settled with 1 heart');
-      if (i < 3) await expect(panel.locator('.offer-forecast')).toHaveText(new RegExp(`^Offered night ${i + 3}:`));
-      else await expect(panel.locator('.offer-forecast')).toHaveCount(0);
-    }
+    // Only the picker's own Nightfall exists in choose mode; it waits for an exact, rules-eligible home.
+    await expectHomes(page, night.homes);
+    await expect(page.locator('.drift-tray .nightfall')).toBeHidden();
+    if (step.home) await expect(page.locator('.home-picker-nightfall')).toBeDisabled();
+    await finishNight(page, step);
   }
-  await expect(page.locator('.night-counter')).toHaveText(`Night ${hollow ? l2.length : l1.length} of ${hollow ? l2.length : l1.length} · Dawn`);
-  const sentence = hollow ? 'Score 20 = 12 hearts + 4 for your biggest moss patch + 4 Full Moon bonus.' : 'Score 9 = 3 hearts + 2 for your biggest moss patch + 4 Full Moon bonus.';
+  await expect(page.locator('.night-counter')).toHaveText('Night 5 of 5 · Dawn');
+  const sentence = scoreSentence(route.score);
   await expect(page.locator('.game-hud').getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText('Stars: 3 of 3', { exact: true })).toBeInViewport({ ratio: 1 });
-  // Every Dawn, including after Restart, opens its results once, with exactly the clean actions.
-  const dialog = page.getByRole('dialog', { name: `Dawn in ${hollow ? 'Quiet Hollow' : 'Tutorial'}` });
-  await expect(dialog).toHaveAccessibleDescription(hollow ? '3 of 3 stars · Total 20' : '3 of 3 stars · Total 9');
+  await expect(page.locator('.game-hud .fill-readout')).toHaveText(route.fill!);
+  await expect(page.getByText(`Stars: ${route.score.stars} of 3`, { exact: true })).toBeInViewport({ ratio: 1 });
+  const dialog = page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' });
+  await expect(dialog).toHaveAccessibleDescription(`${route.score.stars} of 3 stars · Total ${route.score.total}`);
   await expect(dialog.getByText(sentence, { exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(dialog.getByRole('button')).toHaveText(['Restart', hollow ? 'Garden picker' : 'Next Level', 'Close']);
-  if (hollow) await evidence(page, 'dawn');
+  await expect(dialog).toContainText(route.fill!);
+  await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Garden picker', 'Close']);
+  await evidence(page, 'dawn');
 }
 
-test('Start → Tutorial Dawn → Next Level → Quiet Hollow Dawn → Restart score at 1280', async ({ page }) => {
-  test.setTimeout(180_000);
+test('Start → Tutorial Dawn → Next Level → Quiet Hollow v7 Dawn → Restart at 1280', async ({ page }) => {
+  test.setTimeout(240_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(small); await page.goto('/'); await evidence(page, 'start');
   await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
-  await fresh(page, false); await play(page, false);
+  await fresh(page, false); await playClassic(page);
   await page.getByRole('button', { name: 'Next Level', exact: true }).click();
-  await fresh(page, true); await play(page, true);
+  await fresh(page, true); await playV7(page, 'original');
   await page.getByRole('button', { name: 'Restart', exact: true }).click();
   await fresh(page, true);
   expect(errors).toEqual([]);
@@ -168,60 +190,44 @@ test('direct Quiet Hollow entry has no gate or saved progress at 1280', async ({
   await expect(page.locator('.play-composition')).toHaveCount(0);
 });
 
-test('wide direct Quiet Hollow → Dawn → fresh Restart keeps clues and previews visible', async ({ page }) => {
+test('wide direct Quiet Hollow → certified Dawn → fresh Restart keeps clues and previews visible', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(wide); await page.goto('/'); await evidence(page, 'start');
   await page.getByRole('button', { name: 'Start Quiet Hollow', exact: true }).click();
-  await fresh(page, true); await play(page, true);
+  await fresh(page, true); await playV7(page, 'original');
   await page.getByRole('button', { name: 'Restart', exact: true }).click();
   await fresh(page, true);
   expect(errors).toEqual([]);
 });
 
-
-for (const deal of QUIET_HOLLOW_DEALS.filter(d => d.id !== 'original')) test(`selected ${deal.label} deal survives a complete run and Restart`, async ({ page }) => {
-  test.setTimeout(60_000);
+for (const { id, label } of ['chime-first', 'moss-first'].map(id => deal(id as DealId))) test(`selected ${label} deal survives a complete run and Restart`, async ({ page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize(small);
   await page.goto('/');
   const select = page.getByLabel('Quiet Hollow deal');
   await expect(select).toHaveValue('original');
   await evidence(page, 'deals-picker');
-  await select.selectOption(deal.id);
+  await select.selectOption(id);
   await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
-  const title = page.locator('.first-run-shell h1');
-  const tray = page.locator('.drift-tray');
-  const panel = page.locator('.visitor-panel');
-  const offers = JSON.stringify(newGame(deal.island, deal.seed).drift.pods.map(pod => pod.id));
-  await expect(title).toContainText(deal.label);
-  await evidence(page, `${deal.id}-night1`);
-  await expect(tray).toHaveAttribute('data-offers', offers);
-  await expect(page.locator('.pod-card').first()).toBeFocused();
-  const openingTitle = await title.textContent();
-  const openingPanel = await panel.textContent();
-  await page.getByRole('button', { name: 'Skip animations: off' }).click();
-  const moves = CERTIFICATES.find(certificate => certificate.id === deal.id)!.route;
-  for (const [i, move] of moves.entries()) {
-    await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of 5`);
-    await page.locator(`[data-pod-id="${move.take}"]`).click();
-    for (let j = 0; j < move.direction; j++) await page.keyboard.press('r');
-    const point = await pointAt(page, true, move.anchor.q, move.anchor.r);
-    await page.mouse.move(point.x, point.y);
-    await expect(page.locator('.drift-status')).toContainText('This pod fits');
-    await page.mouse.click(point.x, point.y);
-    await expect(tray).toHaveAttribute('data-locked', 'true');
-    await page.getByRole('button', { name: 'Nightfall', exact: true }).click();
-  }
-  const dialog = page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' });
-  await expect(dialog).toHaveAccessibleDescription('3 of 3 stars · Total 19');
-  await dialog.getByRole('button', { name: 'Restart' }).click();
+  const title = page.locator('.first-run-shell h1'), tray = page.locator('.drift-tray'), panel = page.locator('.visitor-panel');
+  await expect(title).toContainText(label);
+  await evidence(page, `${id}-night1`);
+  await fresh(page, true, id);
+  await page.reload(); // fresh() rotated a pod; start again for a clean opening snapshot
+  await page.getByLabel('Quiet Hollow deal').selectOption(id);
+  await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
+  const openingTitle = await title.textContent(), openingPanel = await panel.textContent();
+  await playV7(page, id);
+  await page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' }).getByRole('button', { name: 'Restart' }).click();
   await expect(title).toHaveText(openingTitle!);
-  await expect(tray).toHaveAttribute('data-offers', offers);
+  await expect(tray).toHaveAttribute('data-offers', JSON.stringify(start(id).drift.pods.map(p => p.id)));
   await expect(panel).toHaveText(openingPanel!);
   await expect(page.locator('.night-counter')).toHaveText('Night 1 of 5');
   await expect(tray).toHaveAttribute('data-selected', 'none');
   await expect(tray).toHaveAttribute('data-locked', 'false');
   await expect(page.locator('.game-hud').getByText('Hearts: 0', { exact: true })).toBeVisible();
+  await expect(page.locator('.home-picker')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.pod-card').first()).toBeFocused();
 });

@@ -1,24 +1,19 @@
 import { visibleVisitors, type GameState } from '../rules/game';
-import { take, type Pod } from '../rules/pods';
+import { noPodFits, take, type Pod } from '../rules/pods';
 import { hashSeed, makeRng } from '../rules/rng';
 import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { type Preview } from '../rules/preview';
 import { type Terrain } from '../rules/island';
 import { createCritterIcon } from './critter-art';
 import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
-import { departedNotes, habitatText, heartsText } from './heart-reasons';
+import { departedNotes, habitatText, HEART_RULES, heartsText } from './heart-reasons';
 import { cellName } from './placement-fit';
 
 type PrefIcon = Terrain | 'chime';
 const upcomingNeeds: Record<CritterKind, string> = {
   'roly-poly': 'moss patch', axolotl: 'ponds', 'goat-kid': 'wind chimes', tortoise: 'space and quiet',
 };
-const scoring: Record<CritterKind, { readonly icons: readonly PrefIcon[]; readonly text: string }> = {
-  'roly-poly': { icons: ['moss'], text: 'Earns a heart per 2 hexes of its moss patch, up to 3.' },
-  axolotl: { icons: ['pond'], text: 'Earns a heart for each adjacent Pond, up to 3.' },
-  'goat-kid': { icons: ['chime'], text: 'Earns a heart for each wind chime on or next to it, up to 3.' },
-  tortoise: { icons: [], text: 'Starts with 3 hearts; loses one per neighbour or nearby wind chime.' },
-};
+const earnIcons: Record<CritterKind, readonly PrefIcon[]> = { 'roly-poly': ['moss'], axolotl: ['pond'], 'goat-kid': ['chime'], tortoise: [] };
 
 /** Where a visitor can settle, then how it earns hearts, as short icon-and-text lines from the rules. */
 export function visitorPrefs(kind: CritterKind) {
@@ -26,7 +21,7 @@ export function visitorPrefs(kind: CritterKind) {
   return [
     { icons: anywhere ? [] : CRITTERS[kind].terrains,
       text: anywhere ? 'Settles on any free planted tile.' : `Needs a free ${habitat} tile to settle.` },
-    scoring[kind],
+    { icons: earnIcons[kind], text: HEART_RULES[kind].gives },
   ];
 }
 
@@ -39,9 +34,17 @@ function prefIcon(icon: PrefIcon): HTMLElement {
   return span;
 }
 
+/** Choose islands in the picker's phase: the pod is planted, or no offered pod fits. The picker owns the prompt then. */
+export function homePickerOwnsPrompt(state: GameState): boolean {
+  return state.island.settlement === 'choose' && state.phase === 'evening' &&
+    (state.history.length > 0 || noPodFits(state.board, state.drift.pods));
+}
+
 /** After planting, the panel points at the next step instead of the preview prompt. */
-export function plantedMessage(state: GameState): string {
-  return `Pod planted. Press Nightfall to see if ${(state.island.visitors[state.night - 1].name ?? CRITTERS[state.island.visitors[state.night - 1].kind].nickname)} settles.`;
+export function plantedMessage(state: GameState): string | undefined {
+  // On choose islands the home picker owns the planted prompt; say nothing here.
+  if (state.island.settlement === 'choose') return undefined;
+  return `Press Nightfall to see if ${(state.island.visitors[state.night - 1].name ?? CRITTERS[state.island.visitors[state.night - 1].kind].nickname)} settles.`;
 }
 
 /** A rules preview plus the biggest moss patch before and after, for the score half of dawn. */
@@ -49,6 +52,13 @@ export type PanelPreview = Preview & { readonly moss?: { readonly before: number
 
 const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const change = (before: number, after: number) => after === before ? `${before} (no change)` : `${before} → ${after} (${signed(after - before)})`;
+
+/** Choose islands: one generic note, no species-specific repetition (Visitors keep the homes they were given). */
+export const CHOOSE_PLAN_NOTE = 'Visitors stay in the homes you choose, so those tiles stay occupied.';
+
+/** Every cell of an offered pod, trio extension included, as "moss + pond with wind chime + stone". */
+export const forecastCells = (pod: Pod) => [...pod.halves, ...(pod.extension ? [pod.extension.cell] : [])]
+  .map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ');
 
 export function replacementForecast(state: GameState): readonly { night: number; pod: Pod }[] {
   if (state.phase === 'dawn') return [];
@@ -75,27 +85,32 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   const details: string[] = [];
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
-    details.push('If you plant here, after tonight:');
     const v = preview.visitor;
+    // Before the player chooses, the preview uses the home that earns the most hearts tonight.
+    const choose = state.island.settlement === 'choose';
+    details.push(choose && v.status === 'settled' ? 'Preview using the home with the most hearts:' : 'If you plant here, after tonight:');
     details.push(v.status === 'settled'
       ? `${entries[0].name} would settle at ${cellName(state.island.shape, v.at)} with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
     if (preview.dawn) {
       const { total, stars, fullMoon } = preview.dawn;
-      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
+      details.push(`${choose ? 'Projected Dawn total' : 'Dawn total'} ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
     }
-    details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
-    if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
+    // Choose islands show only what this placement changes; classic keeps every row.
+    const changed = (before: number, after: number) => !choose || before !== after;
+    if (changed(preview.total.before, preview.total.after)) details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
+    if (preview.moss && changed(preview.moss.before, preview.moss.after)) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
     const now = allHearts(state.board, state.residents);
     for (const resident of state.residents) {
       const before = now.get(resident.id)!;
       const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
+      if (choose && after === before) continue;
       details.push(`${state.island.visitors.find(v => v.id === resident.id)?.name ?? CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
     }
   }
   details.push(...departedNotes(state));
   if (message && !preview?.dawn) details.push(...message.split('\n'));
-  if (!preview && entries.length && !message) {
+  if (!preview && entries.length && !message && !homePickerOwnsPrompt(state)) {
     details.push('Place a pod to preview tonight.');
   }
   return { entries, details };
@@ -114,6 +129,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
   element.append(lineup, outcome);
   let lastDetails: string[] = [];
   const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
+    const choose = state.island.settlement === 'choose';
     const { entries, details } = visitorPanelContent(state, nextPreview, message, !!planClue);
     lineup.replaceChildren();
     const heading = document.createElement('h2');
@@ -122,7 +138,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
     if (planClue && state.phase !== 'dawn') {
       const clue = document.createElement('p');
       clue.className = 'plan-clue';
-      clue.textContent = state.floated
+      clue.textContent = choose ? CHOOSE_PLAN_NOTE : state.floated
         ? 'Visitors keep their chosen spots. Check the preview to see how their hearts change.'
         : planClue;
       lineup.append(clue);
@@ -135,14 +151,16 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         item.dataset.kind = entry.critter;
         if (planClue && index > 0) {
           item.classList.add('upcoming-visitor');
-          item.textContent = `${entry.title} · ${upcomingNeeds[entry.critter]}`;
+          // Choose islands name the visitor and night only; species needs are not repeated.
+          item.textContent = choose ? entry.title : `${entry.title} · ${upcomingNeeds[entry.critter]}`;
           list.append(item);
           return;
         }
         const title = document.createElement('h3');
         title.textContent = entry.title;
         const text = document.createElement('div');
-        text.append(title, ...entry.prefs.map(pref => {
+        // Only tonight's visitor states its wishes; later arrivals get theirs on their own night.
+        text.append(title, ...(index ? [] : entry.prefs).map(pref => {
           const line = document.createElement('p');
           line.className = 'visitor-pref';
           line.append(...pref.icons.map(prefIcon), pref.text);
@@ -159,7 +177,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
       if (forecast.length) {
         const p = document.createElement('p');
         p.className = 'offer-forecast';
-        p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${pod.halves.map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ')}`).join(' · ');
+        p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${forecastCells(pod)}`).join(' · ');
         lineup.append(p);
       }
     }

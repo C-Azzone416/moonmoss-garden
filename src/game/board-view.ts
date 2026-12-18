@@ -3,10 +3,12 @@ import { cellAt, isOnIsland, wildHexes, type Board } from '../rules/board';
 import type { Critter, CritterKind } from '../rules/critters';
 import { BOARD_HEX_SIZE, critterPresentation } from './critter-presentation';
 import { critterArtGraphics, critterToken } from './critter-token';
-import { hexKey, neighbour, type Hex } from '../rules/hex';
+import { podFootprint } from '../rules/pods';
+import { hexKey, type Hex } from '../rules/hex';
 import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
+import { terrainDetails } from './terrain-details';
 
 const SIZE = BOARD_HEX_SIZE;
 
@@ -65,7 +67,7 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
     shadow.position.set(3, 5);
     const paper = new Graphics().poly(hexCorners(SIZE - 2)).fill(cell ? PALETTE[cell.terrain] : PALETTE.cream);
     const mark = terrainMark(cell);
-    tile.addChild(shadow, paper, mark);
+    tile.addChild(shadow, paper, terrainDetails(cell?.terrain, h.q, h.r), mark);
     if (cell?.chime) {
       const key = chimeKey();
       if (occupied.has(hexKey(h))) {
@@ -120,6 +122,9 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
   view.addChild(content.view);
   const overlay = new Container();
   view.addChild(overlay);
+  // Home markers live apart from the ghost overlay so board updates never clear them.
+  let homeLayer: Container | undefined;
+  let homeKeys = new Set<string>();
   let active: { cancel(): void } | undefined;
   return {
     view, bounds: content.bounds,
@@ -135,6 +140,37 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       overlay.addChild(marker);
     },
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
+    /** Mark the eligible homes (and the chosen one). Pass [] to clear. Presentation only; the rules own eligibility. */
+    setHomes(candidates: readonly Hex[], chosen: Hex | null = null) {
+      homeKeys = new Set(candidates.map(hexKey));
+      if (!candidates.length) {
+        homeLayer?.destroy({ children: true });
+        homeLayer = undefined;
+        return;
+      }
+      if (!homeLayer) {
+        homeLayer = new Container({ label: 'home-markers' });
+        view.addChild(homeLayer);
+      }
+      homeLayer.removeChildren().forEach(child => child.destroy({ children: true }));
+      for (const hex of candidates) {
+        const picked = !!chosen && hexKey(chosen) === hexKey(hex);
+        const marker = new Graphics({ label: picked ? 'home-marker-chosen' : 'home-marker' });
+        const p = hexCenter(hex, SIZE);
+        marker.poly(hexCorners(SIZE - 4)).stroke({ color: PALETTE.ink, width: picked ? 4 : 2.5, alpha: picked ? 1 : 0.75 });
+        if (picked) marker.poly(hexCorners(SIZE - 4)).fill({ color: PALETTE.cream, alpha: 0.35 });
+        else marker.circle(0, 0, 5).fill({ color: PALETTE.ink, alpha: 0.6 });
+        marker.position.set(p.x, p.y);
+        homeLayer.addChild(marker);
+      }
+    },
+    /** The marked home under a global point, if any. */
+    homeAt(global: { x: number; y: number } | null): Hex | null {
+      if (!global || !homeKeys.size) return null;
+      const local = view.toLocal(global);
+      const h = pixelHex(local.x, local.y, SIZE);
+      return homeKeys.has(hexKey(h)) ? h : null;
+    },
     update(state: EveningController) {
       // Updates own cancellation so settling tiles finish before content is rebuilt.
       active?.cancel();
@@ -164,34 +200,43 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       }
       const candidate = ghost(state);
       if (!candidate) return;
-      const { anchor, direction, pod } = candidate.placement;
-      for (const [i, h] of [anchor, neighbour(anchor, direction)].entries()) {
-        const p = hexCenter(h, SIZE);
-        const color = candidate.legal ? PALETTE[pod.halves[i].terrain] : 0x96949c;
+      for (const { hex, cell } of podFootprint(candidate.placement) ?? []) {
+        const p = hexCenter(hex, SIZE);
+        const color = candidate.legal ? PALETTE[cell.terrain] : 0x96949c;
         const half = new Container();
         half.position.set(p.x, p.y);
         const shape = new Graphics().poly(hexCorners(SIZE - 2))
           .fill({ color, alpha: candidate.legal ? 0.78 : 0.22 }).stroke({ color: PALETTE.ink, alpha: candidate.legal ? 0.8 : 0.45, width: 2 });
-        half.addChild(shape, terrainMark(pod.halves[i]));
+        half.addChild(shape, terrainMark(cell));
         if (!candidate.legal) half.addChild(invalidMark());
-        if (pod.halves[i].chime) half.addChild(chimeKey());
+        if (cell.chime) half.addChild(chimeKey());
         overlay.addChild(half);
       }
     },
-    /** Animate exactly two occupied board hexes. Call after updating the board. */
-    settle(hexes: readonly [Hex, Hex], options: { clock?: SettleClock; reducedMotion?: boolean; duration?: number } = {}) {
+    /** Animate the two or three occupied board hexes of a footprint. Call after updating the board. */
+    settle(hexes: readonly Hex[], options: { clock?: SettleClock; reducedMotion?: boolean; duration?: number } = {}) {
       const keys = hexes.map(hexKey);
       const tiles = keys.map(key => content.tiles.get(key));
-      if (keys[0] === keys[1] || tiles.some((tile, i) => !tile || !cellAtBoard(keys[i]))) {
-        throw new Error('Settle requires two distinct occupied board hexes');
+      if (hexes.length < 2 || hexes.length > 3 || new Set(keys).size !== keys.length || tiles.some((tile, i) => !tile || !cellAtBoard(keys[i]))) {
+        throw new Error(`Settle requires ${hexes.length === 3 ? 'three' : 'two'} distinct occupied board hexes`);
       }
       active?.cancel();
-      const targets = tiles as [Container, Container];
+      const targets = tiles as Container[];
       const clock = options.clock ?? browserClock;
       const duration = options.duration ?? 300;
       const reduced = options.reducedMotion ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
       let stopped = false, request: number | undefined;
-      const finish = () => { for (const tile of targets) { tile.alpha = 1; tile.scale.set(1); } };
+      // A thin paper ring eases outward from each settled hex, under the critter tokens and clear of hit targets.
+      const rings = targets.map(tile => {
+        const ring = new Graphics({ label: 'settle-ring' });
+        ring.position.copyFrom(tile.position);
+        ring.eventMode = 'none';
+        return ring;
+      });
+      const finish = () => {
+        for (const tile of targets) { tile.alpha = 1; tile.scale.set(1); }
+        for (const ring of rings) if (!ring.destroyed) ring.destroy();
+      };
       const handle = { cancel() {
         if (stopped) return;
         stopped = true;
@@ -201,11 +246,15 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       }, dispose() { handle.cancel(); } };
       active = handle;
       if (reduced || duration <= 0) { handle.cancel(); return handle; }
+      for (const ring of rings) content.view.addChildAt(ring, currentBoard.island.hexes.length);
       const start = clock.now();
       const frame = () => {
         if (stopped) return;
         const progress = Math.max(0, Math.min(1, (clock.now() - start) / duration));
         for (const tile of targets) { tile.alpha = 0.5 + progress * 0.5; tile.scale.set(0.85 + progress * 0.15); }
+        for (const ring of rings) {
+          ring.clear().poly(hexCorners(SIZE - 2 + progress * 7)).stroke({ color: PALETTE.ink, alpha: 0.3 * (1 - progress), width: 2 });
+        }
         if (progress === 1) handle.cancel();
         else request = clock.request(frame);
       };

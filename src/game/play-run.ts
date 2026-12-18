@@ -1,7 +1,7 @@
 import type { Application, Container } from 'pixi.js';
 import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../content/first-playable';
 import type { GardenIsland } from '../rules';
-import { QUIET_HOLLOW_CLUE, QUIET_HOLLOW_SEED } from '../content/quiet-hollow';
+import { QUIET_HOLLOW_V7_CLUE, QUIET_HOLLOW_V7_SEED } from '../content/quiet-hollow-v7';
 import { newGame, type GameState } from '../rules/game';
 import { arrivalReason } from './heart-reasons';
 import { createBoardView } from './board-view';
@@ -26,7 +26,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   options: { island?: GardenIsland; seed?: number; dealLabel?: string; onNext?: () => void; onPicker?: () => void } = {}) {
   const content = options.island ?? FIRST_PLAYABLE_ISLAND;
   const hollow = content.shape.id === 'quiet-hollow';
-  const initial = eveningController(newGame(content, options.seed ?? (hollow ? QUIET_HOLLOW_SEED : FIRST_PLAYABLE_SEED)));
+  const initial = eveningController(newGame(content, options.seed ?? (hollow ? QUIET_HOLLOW_V7_SEED : FIRST_PLAYABLE_SEED)));
   const island = createBoardView(initial.game.board, initial.game.residents);
   stage.addChild(island.view);
   const composition = document.createElement('div');
@@ -38,7 +38,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   panels.className = 'play-panels';
   const dawn = createDawnDialog({ onRestart, onNext: options.onNext, onPicker: options.onPicker, onClose: () => hud.results.focus() });
   const hud = createGameHud(initial.game, () => dawn.show(session.state.game));
-  const visitors = createVisitorPanel(initial.game, null, hollow ? QUIET_HOLLOW_CLUE : undefined);
+  const visitors = createVisitorPanel(initial.game, null, hollow ? QUIET_HOLLOW_V7_CLUE : undefined);
   visitors.element.classList.add('visitor-panel');
   panels.append(visitors.element, hud.element);
   let lastGame = initial.game, report: string | undefined, dawnShown = false;
@@ -61,8 +61,8 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },
   });
-  // Visitor wishes and the HUD legend replace the shell's generic critter cue during a run.
-  session.shell.querySelector<HTMLElement>('.critter-cue')!.hidden = true;
+  // Explicit-home choices sit first inside the Visitors section (hidden unless the island asks for one).
+  visitors.element.prepend(session.homes);
   session.shell.querySelector('h1')!.textContent = options.dealLabel ? `${content.shape.name} — ${options.dealLabel}` : content.shape.name;
   composition.append(session.shell, slot, session.element, panels, dawn.element);
   overlay.append(composition);
