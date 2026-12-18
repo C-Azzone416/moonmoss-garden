@@ -38,7 +38,7 @@ test('plain URL is the labeled, playable game', async ({ page }) => {
   for (let y = 0.2; y < 0.8 && !planted; y += 0.05) for (let x = 0.2; x < 0.8 && !planted; x += 0.05) {
     await page.mouse.move(canvas.x + canvas.width * x, canvas.y + canvas.height * y);
     await page.mouse.down(); await page.mouse.up();
-    planted = (await page.locator('.hint').textContent())!.includes('Planted');
+    planted = (await page.locator('.drift-tray').getAttribute('data-locked')) === 'true';
   }
   expect(planted).toBe(true);
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
