@@ -8,6 +8,7 @@ import { hexKey, type Hex } from '../rules/hex';
 import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
+import { terrainDetails } from './terrain-details';
 
 const SIZE = BOARD_HEX_SIZE;
 
@@ -66,7 +67,7 @@ function buildBoardView(board: Board, critters: readonly Critter[] = []) {
     shadow.position.set(3, 5);
     const paper = new Graphics().poly(hexCorners(SIZE - 2)).fill(cell ? PALETTE[cell.terrain] : PALETTE.cream);
     const mark = terrainMark(cell);
-    tile.addChild(shadow, paper, mark);
+    tile.addChild(shadow, paper, terrainDetails(cell?.terrain, h.q, h.r), mark);
     if (cell?.chime) {
       const key = chimeKey();
       if (occupied.has(hexKey(h))) {
@@ -217,7 +218,17 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       const duration = options.duration ?? 300;
       const reduced = options.reducedMotion ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
       let stopped = false, request: number | undefined;
-      const finish = () => { for (const tile of targets) { tile.alpha = 1; tile.scale.set(1); } };
+      // A thin paper ring eases outward from each settled hex, under the critter tokens and clear of hit targets.
+      const rings = targets.map(tile => {
+        const ring = new Graphics({ label: 'settle-ring' });
+        ring.position.copyFrom(tile.position);
+        ring.eventMode = 'none';
+        return ring;
+      });
+      const finish = () => {
+        for (const tile of targets) { tile.alpha = 1; tile.scale.set(1); }
+        for (const ring of rings) if (!ring.destroyed) ring.destroy();
+      };
       const handle = { cancel() {
         if (stopped) return;
         stopped = true;
@@ -227,11 +238,15 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       }, dispose() { handle.cancel(); } };
       active = handle;
       if (reduced || duration <= 0) { handle.cancel(); return handle; }
+      for (const ring of rings) content.view.addChildAt(ring, currentBoard.island.hexes.length);
       const start = clock.now();
       const frame = () => {
         if (stopped) return;
         const progress = Math.max(0, Math.min(1, (clock.now() - start) / duration));
         for (const tile of targets) { tile.alpha = 0.5 + progress * 0.5; tile.scale.set(0.85 + progress * 0.15); }
+        for (const ring of rings) {
+          ring.clear().poly(hexCorners(SIZE - 2 + progress * 7)).stroke({ color: PALETTE.ink, alpha: 0.3 * (1 - progress), width: 2 });
+        }
         if (progress === 1) handle.cancel();
         else request = clock.request(frame);
       };
