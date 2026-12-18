@@ -35,7 +35,9 @@ function prefIcon(icon: PrefIcon): HTMLElement {
 }
 
 /** After planting, the panel points at the next step instead of the preview prompt. */
-export function plantedMessage(state: GameState): string {
+export function plantedMessage(state: GameState): string | undefined {
+  // On choose islands the home picker owns the planted prompt; say nothing here.
+  if (state.island.settlement === 'choose') return undefined;
   return `Press Nightfall to see if ${(state.island.visitors[state.night - 1].name ?? CRITTERS[state.island.visitors[state.night - 1].kind].nickname)} settles.`;
 }
 
@@ -70,14 +72,16 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   const details: string[] = [];
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
-    details.push('If you plant here, after tonight:');
+    // Choose islands: the home is picked after planting, so this is the best tentative home, not the result.
+    const tentative = state.island.settlement === 'choose' && !!preview.homes;
+    details.push(tentative ? 'If you plant here, with the best home for tonight (not final):' : 'If you plant here, after tonight:');
     const v = preview.visitor;
     details.push(v.status === 'settled'
       ? `${entries[0].name} would settle at ${cellName(state.island.shape, v.at)} with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
     if (preview.dawn) {
       const { total, stars, fullMoon } = preview.dawn;
-      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
+      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}${tentative ? ' (not final)' : ''}`);
     }
     details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
     if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);

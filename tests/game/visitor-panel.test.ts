@@ -101,3 +101,21 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     expect(root.removed).toBe(true);
   } finally { Object.defineProperty(globalThis, 'document', { configurable: true, value: old }); }
 });
+
+it('labels a choose-island preplant preview as the best tentative home, not the final result', () => {
+  const choose = { ...state(2), board: { island: {}, cells: new Map() }, island: { ...state(2).island, settlement: 'choose' } } as unknown as GameState;
+  const preview = { visitor: { status: 'settled', at: { q: 0, r: 0 }, hearts: 2 }, residents: [{ id: 'resident', before: 3, after: 2 }],
+    total: { before: 3, after: 4 }, homes: [{ at: { q: 0, r: 0 }, hearts: 2 }] } as never;
+  const details = visitorPanelContent(choose, preview).details;
+  expect(details[0]).toBe('If you plant here, with the best home for tonight (not final):');
+  expect(details.some(d => d.startsWith('Nib would settle at'))).toBe(true);
+  expect(details.some(d => d.includes('3 → 2 hearts'))).toBe(true); // resident effects kept
+  // Classic islands (no homes list) keep the original wording.
+  expect(visitorPanelContent({ ...state(2), board: { island: {}, cells: new Map() } } as unknown as GameState, { ...(preview as object), homes: undefined } as never).details[0]).toBe('If you plant here, after tonight:');
+});
+
+it('leaves the planted prompt to the home picker on choose islands only', () => {
+  const choose = { ...state(2), island: { ...state(2).island, settlement: 'choose' } } as unknown as GameState;
+  expect(plantedMessage(choose)).toBeUndefined();
+  expect(plantedMessage(state(2))).toBe('Press Nightfall to see if Nib settles.');
+});
