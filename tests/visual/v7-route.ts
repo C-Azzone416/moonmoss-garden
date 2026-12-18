@@ -71,17 +71,19 @@ export async function pickerNightfallPress(page: Page) {
   await pickerNightfall(page).click();
 }
 
-/**
- * One whole certified night: plant (unless no-fit), choose the certified home (or assert none is offered),
- * then Nightfall from the picker.
- */
-export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = {}) {
-  if (step.take !== null) await plantOffered(page, step, opts);
+/** After planting (or at a no-fit night): choose the certified home (or assert none is offered), then Nightfall. */
+export async function finishNight(page: Page, step: V7Step, opts: DriveOptions = {}) {
   await expect(homePicker(page)).toBeVisible();
   if (opts.keyboard) return keyboardHomeAndNightfall(page, step, opts.tab);
   if (step.home) await chooseHome(page, step.home);
   else await expect(homePicker(page).locator('input[type=radio]')).toHaveCount(0);
   await pickerNightfallPress(page);
+}
+
+/** One whole certified night: plant (unless no-fit), then finishNight. */
+export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = {}) {
+  if (step.take !== null) await plantOffered(page, step, opts);
+  await finishNight(page, step, opts);
 }
 
 /** Replay a whole certified route, optionally observing each night after it lands. */

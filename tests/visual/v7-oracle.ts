@@ -1,0 +1,71 @@
+import { QUIET_HOLLOW_V7_DEALS } from '../../src/content/quiet-hollow-v7';
+import { fillReadout } from '../../src/game/fill-progress';
+import { allHearts, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
+import { noPodFits } from '../../src/rules/pods';
+import type { V7Step } from './v7-route';
+
+/**
+ * Node-side oracle for the live v7 Quiet Hollow deals. It replays the REAL rules, so every expected
+ * route, offer, home and score is derived, never hand-typed. It stands in for the authored certificates
+ * (tests/data/quiet-hollow-v7-certificates.ts) until they land; swap `routeFor` to read them and the specs
+ * keep working unchanged, now pinned to the certified score.
+ */
+export type DealId = (typeof QUIET_HOLLOW_V7_DEALS)[number]['id'];
+export const deal = (id: DealId) => QUIET_HOLLOW_V7_DEALS.find(d => d.id === id)!;
+export const start = (id: DealId): GameState => newGame(deal(id).island, deal(id).seed);
+
+export interface DerivedRoute {
+  readonly id: DealId;
+  readonly steps: readonly V7Step[];
+  /** The three offered pod ids at the start of each night, from the rules. */
+  readonly offers: readonly (readonly string[])[];
+  /** Per night: the rules state before planting, and after planting (what the picker is asked about). */
+  readonly nights: readonly { readonly before: GameState; readonly planted: GameState; readonly homes: readonly Hex[] }[];
+  readonly final: GameState;
+  readonly score: DawnScore;
+  /** Planted-hex readout the HUD and Dawn dialog must show. */
+  readonly fill: string | null;
+}
+
+const hearts = (g: GameState) => [...allHearts(g.board, g.residents).values()].reduce((a, b) => a + b, 0);
+
+/**
+ * Deterministic greedy route: each night take the (offered pod, placement, home) that leaves the most hearts,
+ * then the most planted hexes, first-found on ties. `firstNight: 'float'` forces night 1 to plant where no home
+ * is eligible, so the visitor floats away. A night where nothing fits is a `take: null` step.
+ */
+export function routeFor(id: DealId, opts: { firstNight?: 'best' | 'float' } = {}): DerivedRoute {
+  let g = start(id);
+  const steps: V7Step[] = [], offers: string[][] = [], nights: DerivedRoute['nights'][number][] = [];
+  while (g.phase === 'evening') {
+    offers.push(g.drift.pods.map(p => p.id));
+    if (noPodFits(g.board, g.drift.pods)) {
+      const home = eveningHomes(g)[0]?.at;
+      nights.push({ before: g, planted: g, homes: eveningHomes(g).map(h => h.at) });
+      steps.push({ take: null, ...(home ? { home } : {}) });
+      g = endEvening(g, home);
+      continue;
+    }
+    let best: { score: number; step: V7Step; next: GameState } | undefined;
+    for (const [index, pod] of g.drift.pods.entries()) for (const placement of legalPlacements(g.board, pod)) {
+      const planted = plantEvening(g, index, placement);
+      const homes = eveningHomes(planted);
+      if (opts.firstNight === 'float' && g.night === 1 && homes.length) continue;
+      const home: Hex | undefined = homes[0]?.at;
+      const next = endEvening(planted, home);
+      const score = hearts(next) * 100 + next.board.cells.size;
+      if (!best || score > best.score) best = { score, next, step: { take: pod.id, anchor: placement.anchor, direction: placement.direction, ...(home ? { home } : {}) } };
+    }
+    if (!best) throw new Error(`no ${opts.firstNight ?? 'best'} route for ${id} on night ${g.night}`);
+    const planted = plantEvening(g, g.drift.pods.findIndex(p => p.id === best!.step.take), legalPlacements(g.board, g.drift.pods.find(p => p.id === best!.step.take)!)
+      .find(pl => pl.direction === best!.step.direction && pl.anchor.q === best!.step.anchor!.q && pl.anchor.r === best!.step.anchor!.r)!);
+    nights.push({ before: g, planted, homes: eveningHomes(planted).map(h => h.at) });
+    steps.push(best.step); g = best.next;
+  }
+  return { id, steps, offers, nights, final: g, score: dawnScore(g), fill: fillReadout(g) };
+}
+
+const heartsWord = (n: number) => `${n} heart${n === 1 ? '' : 's'}`;
+/** The Dawn sentence the HUD and dialog show, from the rules' score. */
+export const scoreSentence = (s: DawnScore) =>
+  `Score ${s.total} = ${heartsWord(s.hearts)} + ${s.quilt} for your biggest moss patch${s.fullMoon ? ` + ${s.fullMoon} Full Moon bonus` : ''}.`;
