@@ -13,7 +13,10 @@ export function cellName(shape: IslandShape, at: Hex): string {
   return `row ${row}, spot ${spot}`;
 }
 
-/** Nonvisual counterpart of the rotating pair, even when it doesn't fit. */
+/**
+ * Nonvisual counterpart of the rotating footprint, even when it doesn't fit.
+ * A pair keeps the legacy "First half" / "Second half" wording; a trio says "First tile", "Second tile", "Third tile".
+ */
 export function footprintDescription(state: EveningController): string {
   const selected = state.selection;
   if (!selected?.anchor) return '';
@@ -21,8 +24,9 @@ export function footprintDescription(state: EveningController): string {
   const footprint = podFootprint({ pod: selected.pod, anchor, direction });
   if (!footprint) return '';
   const facing = ['east', 'northeast', 'northwest', 'west', 'southwest', 'southeast'][direction];
+  const unit = footprint.length > 2 ? 'tile' : 'half';
   const halves = footprint.map(({ hex, cell: { terrain, chime } }, index) =>
-    `${['First', 'Second', 'Third'][index]} half, ${terrain}${chime ? ' with wind chime' : ''}, ${cellName(state.game.island.shape, hex)}.`);
+    `${['First', 'Second', 'Third'][index]} ${unit}, ${terrain}${chime ? ' with wind chime' : ''}, ${cellName(state.game.island.shape, hex)}.`);
   return `Facing ${facing}. ${halves.join(' ')}`;
 }
 
@@ -32,8 +36,8 @@ export function placementFit(board: Board, candidate: Ghost | null): string | un
   if (candidate.legal) return 'This pod fits. Click or press Enter / Space to plant.';
   const cells = podFootprint(candidate.placement);
   const footprint = (cells ?? []).map(f => f.hex);
-  const all = footprint.length > 2 ? 'every half' : 'both halves';
-  if (!cells || footprint.some(hex => !isOnIsland(board, hex))) return `Cannot plant here: ${all} must stay on the island.`;
-  if (footprint.some(hex => isPlanted(board, hex))) return 'Cannot plant here: one half overlaps planted or blocked ground.';
+  const trio = footprint.length > 2;
+  if (!cells || footprint.some(hex => !isOnIsland(board, hex))) return `Cannot plant here: ${trio ? 'all three tiles' : 'both halves'} must stay on the island.`;
+  if (footprint.some(hex => isPlanted(board, hex))) return `Cannot plant here: ${trio ? 'a tile' : 'one half'} overlaps planted or blocked ground.`;
   return 'Cannot plant here: the pod must touch the planted garden.';
 }

@@ -38,10 +38,10 @@ it('keeps two-hex ghosts at two halves', () => {
 
 it('describes and explains the third half', () => {
   const state = aim(tri, 1, -1);
-  expect(footprintDescription(state)).toMatch(/Second half, pond, row.*Third half, moonflower with wind chime, /);
-  expect(footprintDescription(aim(duo, 1, -1))).not.toContain('Third');
+  expect(footprintDescription(state)).toMatch(/Second tile, pond, row.*Third tile, moonflower with wind chime, /);
+  expect(footprintDescription(aim(duo, 1, -1))).toMatch(/Second half, pond/);
   const off = ghost(aim(tri, 2, 0))!;
-  expect(placementFit(state.game.board, { ...off, legal: false })).toMatch(/Cannot plant here/);
+  expect(placementFit(state.game.board, { ...off, legal: false })).toMatch(/all three tiles must stay on the island/);
   // Two-half wording is unchanged.
   expect(placementFit(state.game.board, { placement: { ...off.placement, pod: duo, anchor: { q: 3, r: 0 } }, legal: false })).toMatch(/both halves must stay/);
 });
