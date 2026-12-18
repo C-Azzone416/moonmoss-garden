@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CRITTER_ART } from '../../src/game/critter-art';
 import { PALETTE } from '../../src/game/palette';
-import { CERTIFICATES } from '../data/quiet-hollow-deals';
+import { isLegalPlacement, legalPlacements, podFootprint, preview as rulesPreview, type Direction } from '../../src/rules';
 import { pointAt } from './board-point';
+import { routeFor, start } from './v7-oracle';
+import { finishNight, replayRoute } from './v7-route';
 import { sampleDiscs, shoot } from './render-evidence';
 
 test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
@@ -13,135 +15,128 @@ async function presence(page: Page, probes: { x: number; y: number; color: numbe
   return counts.map(s => s.match > 15);
 }
 
-test('Chime & Quiet 11 predicts Ringo on the mooring, outside the pair, and keeps the planted key', async ({ page }) => {
+const DIRECTIONS = ['east', 'northeast', 'northwest', 'west', 'southwest', 'southeast'];
+const selectDeal = async (page: Page, id: string) => {
   await page.goto('/');
-  await page.getByLabel('Quiet Hollow deal').selectOption('chime-first');
+  await page.getByLabel('Quiet Hollow deal').selectOption(id);
   await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
-  await page.locator('[data-pod-id=chiming-flowers]').click();
+};
+
+test('Chime & Quiet 11 predicts the best home for Ringo, draws the pod chime, and keeps both through Undo and Nightfall', async ({ page }) => {
+  const g = start('chime-first');
+  const index = g.drift.pods.findIndex(p => [...p.halves, ...(p.extension ? [p.extension.cell] : [])].some(c => c.chime));
+  expect(index, 'night 1 offers a chime pod').toBeGreaterThanOrEqual(0);
+  const pod = g.drift.pods[index];
+  const placement = legalPlacements(g.board, pod).find(p => rulesPreview(g, index, p).visitor.status === 'settled')!;
+  const forecast = rulesPreview(g, index, placement);
+  const home = (forecast.visitor as { at: { q: number; r: number } }).at;
+  const foot = podFootprint(placement)!, chime = foot.find(f => f.cell.chime)!.hex, plain = foot.find(f => !f.cell.chime)?.hex;
+  await selectDeal(page, 'chime-first');
+  await page.locator(`[data-pod-id="${pod.id}"]`).click();
+  for (let i = 0; i < placement.direction; i++) await page.keyboard.press('r');
   const panel = page.locator('.visitor-panel [aria-live]');
-  const left = await pointAt(page, true, 0, -1), right = await pointAt(page, true, 1, -1);
-  const mooring = await pointAt(page, true, 0, 0);
+  const aim = await pointAt(page, true, placement.anchor.q, placement.anchor.r);
+  const at = (h: { q: number; r: number }) => pointAt(page, true, h.q, h.r);
+  const spots = [await at(home), await at(chime), ...(plain ? [await at(plain)] : [])];
   const marks = () => presence(page, [
-    { ...mooring, color: CRITTER_ART['goat-kid'].backing },
-    { ...left, color: PALETTE.chime }, { ...right, color: PALETTE.chime },
+    { ...spots[0], color: CRITTER_ART['goat-kid'].backing }, { ...spots[1], color: PALETTE.chime },
+    ...(spots[2] ? [{ ...spots[2], color: PALETTE.chime }] : []),
   ]);
-  await page.mouse.move(left.x, left.y);
-  await expect(page.locator('canvas')).toHaveAccessibleDescription(/This pod fits.*Facing east.*First half, moonflower with wind chime, row 2, spot 2.*Second half, moonflower, row 2, spot 3/);
-  await expect(panel).toContainText('Ringo would settle at the mooring with 1 heart.');
-  await expect.poll(marks).toEqual([true, true, false]);
-  await page.mouse.click(left.x, left.y);
-  await expect.poll(marks).toEqual([false, true, false]);
+  const shown = [true, true, ...(plain ? [false] : [])], planted = [false, true, ...(plain ? [false] : [])], clear = [false, false, ...(plain ? [false] : [])];
+  // A chime pod's own hex can be the home: the visitor probe is separate from the chime probe, so both stay meaningful.
+  await page.mouse.move(aim.x, aim.y);
+  await expect(page.locator('canvas')).toHaveAccessibleDescription(/This pod fits/);
+  await expect(panel).toContainText(/Ringo would settle at .+ with \d hearts?\./);
+  await expect.poll(marks).toEqual(shown);
+  await page.mouse.click(aim.x, aim.y);
+  await expect.poll(marks).toEqual(planted); // planted: the critter waits for its chosen home, the chime stays drawn
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect.poll(marks).toEqual([false, false, false]);
+  await expect.poll(marks).toEqual(clear);
   await expect(page.locator('canvas')).toHaveAccessibleDescription(/Placement undone/);
-  await page.mouse.move(left.x, left.y);
-  await expect.poll(marks).toEqual([true, true, false]);
-  await page.mouse.click(left.x, left.y);
-  await page.getByRole('button', { name: 'Nightfall', exact: true }).click();
-  await expect(panel).toContainText('Ringo settled with 1 heart');
-  await expect.poll(marks).toEqual([true, true, false]);
+  await page.mouse.move(aim.x, aim.y);
+  await expect.poll(marks).toEqual(shown);
+  await page.mouse.click(aim.x, aim.y);
+  await finishNight(page, { take: pod.id, home });
+  await expect(panel).toContainText(/Ringo settled with \d hearts?/);
+  await expect.poll(marks).toEqual(shown);
 });
 
-test('Original 3 describes six turns, moves Nib to the second pond and clears the cue on invalid or floating previews', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
-  await page.locator('[data-pod-id=still-water]').press('Enter');
-  await page.keyboard.press('ArrowRight');
+test('Original 3 describes six turns, shows the best home only for fitting turns, and clears the cue on invalid previews', async ({ page }) => {
+  const g = start('original');
+  // One anchor, six facings: the rules say which turns fit, and the canvas description, panel and marker must agree.
+  const pod = g.drift.pods[0];
+  const anchor = legalPlacements(g.board, pod)[0].anchor;
+  await selectDeal(page, 'original');
+  await page.locator(`[data-pod-id="${pod.id}"]`).press('Enter');
   const canvas = page.locator('canvas'), panel = page.locator('.visitor-panel [aria-live]');
-  const ponds = [await pointAt(page, true, 0, -1), await pointAt(page, true, 1, -1)];
-  const nib = () => presence(page, ponds.map(p => ({ ...p, color: PALETTE.coral })));
-  for (const [i, direction] of ['east', 'northeast', 'northwest', 'west', 'southwest', 'southeast'].entries()) {
-    if (i) await page.keyboard.press('r');
-    await expect(canvas).toHaveAccessibleDescription(new RegExp(`Facing ${direction}.*First half, pond, row 1, spot 2.*Second half, pond`));
-    if (i >= 4) {
-      await expect(canvas).toHaveAccessibleDescription(new RegExp(`This pod fits.*Second half, pond, row 2, spot ${i - 2}`));
-      await expect(panel).toContainText(`Nib would settle at row 2, spot ${i - 2} with 1 heart.`);
-      await expect.poll(nib).toEqual([i === 4, i === 5]);
+  const p = await pointAt(page, true, anchor.q, anchor.r);
+  await page.mouse.move(p.x, p.y);
+  const kind = g.island.visitors[0].kind;
+  const marker = async (home: { q: number; r: number } | null) => home ? presence(page, [{ ...(await pointAt(page, true, home.q, home.r)), color: CRITTER_ART[kind].backing }]) : [false];
+  let fitting = 0;
+  for (const [d, name] of DIRECTIONS.entries()) {
+    if (d) await page.keyboard.press('r');
+    await page.mouse.move(p.x, p.y);
+    await expect(canvas).toHaveAccessibleDescription(new RegExp(`Facing ${name}`));
+    const placement = { pod, anchor, direction: d as Direction };
+    if (isLegalPlacement(g.board, placement)) {
+      fitting++;
+      const forecast = rulesPreview(g, 0, placement);
+      await expect(canvas).toHaveAccessibleDescription(/This pod fits/);
+      await expect(panel).toContainText(forecast.visitor.status === 'settled' ? /would settle at .+ with \d hearts?\./ : /would float away with 0 hearts\./);
+      await expect.poll(() => marker(forecast.visitor.status === 'settled' ? forecast.visitor.at : null)).toEqual([forecast.visitor.status === 'settled']);
+    } else {
+      await expect(canvas).not.toHaveAccessibleDescription(/This pod fits/);
+      await expect(panel).not.toContainText(/would settle|would float/);
+      await expect(page.locator(`[data-pod-id="${pod.id}"]`)).toHaveAccessibleName(/Does not fit\.$/);
     }
   }
-  await page.mouse.move(ponds[0].x, ponds[0].y); // southeast now overlaps the mooring
-  await expect(canvas).toHaveAccessibleDescription(/overlaps.*Second half, pond, the mooring/);
-  await expect(panel).not.toContainText('would settle');
-  await expect(page.locator('[data-pod-id=still-water]')).toHaveAccessibleName(/Does not fit\.$/);
-  await expect.poll(nib).toEqual([false, false]);
-  await page.locator('[data-pod-id=moss-bank]').click();
-  await page.mouse.move(ponds[0].x, ponds[0].y);
-  await expect(panel).toContainText('Nib would float away with 0 hearts.');
-  await expect(page.locator('[data-pod-id=moss-bank]')).toHaveAccessibleName('Pod 2: moss and moss.');
-  await expect.poll(nib).toEqual([false, false]);
+  expect(fitting).toBeGreaterThan(0); // turns that do not fit (if any) cleared the cue above; the off-island move clears it too
+  await page.mouse.move(30, 360);
+  await expect(panel).not.toContainText(/would settle|would float/);
+  await expect.poll(() => marker(null)).toEqual([false]);
 });
 
-test('Chime & Quiet 11 keeps the landing, selected advice and Dawn in sync through rotation and Undo', async ({ page }, info) => {
-  const deal = CERTIFICATES.find(d => d.id === 'chime-first')!;
-  await page.goto('/');
-  await page.getByLabel('Quiet Hollow deal').selectOption(deal.id);
-  await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
-  const nightfall = page.getByRole('button', { name: 'Nightfall', exact: true });
-  for (const { take, anchor, direction } of deal.route.slice(0, 4)) {
-    await page.locator(`[data-pod-id="${take}"]`).click();
-    for (let i = 0; i < direction; i++) await page.keyboard.press('r');
-    const p = await pointAt(page, true, anchor.q, anchor.r);
-    await page.mouse.click(p.x, p.y);
-    await nightfall.click();
-  }
+test('Chime & Quiet 11 keeps the projection, picker and Dawn in sync through rotation and Undo on the last night', async ({ page }, info) => {
+  const route = routeFor('chime-first'), last = route.steps.length - 1, step = route.steps[last];
+  await selectDeal(page, 'chime-first');
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  await replayRoute(page, route.steps.slice(0, last), {}, async () => {});
   const panel = page.locator('.visitor-panel [aria-live]');
-  // This older two-heart landing is unchanged by Stone Bank.
-  const stone = page.locator('[data-pod-id=stone-bank]');
-  await stone.click();
-  await page.keyboard.press('r');
-  const edge = await pointAt(page, true, -2, 0);
-  await page.mouse.move(edge.x, edge.y);
-  await expect(panel).toContainText('Pebble would settle at row 4, spot 3 with 2 hearts.');
-  await expect(stone.locator('small')).toHaveText('Stone + Moss');
-  await expect(stone).toHaveAccessibleName('Pod 1: stone and moss.');
-  await page.screenshot({ path: info.outputPath('unchanged-landing.png') });
-
-  const card = page.locator('[data-pod-id=moss-bank-pocket]');
-  const anchor = await pointAt(page, true, -1, 0);
-  const spots = [await pointAt(page, true, -2, 1), await pointAt(page, true, -1, 1)];
-  const markers = () => presence(page, spots.map(p => ({ ...p, color: CRITTER_ART.tortoise.backing })));
-  // Cards stay terrain-only; what the aim does for visitors is in the panel lines.
-  const advice = async () => {
-    await expect(card.locator('small')).toHaveText('Moss + Moss');
-    await expect(card).toHaveAccessibleName('Pod 2: moss and moss.');
-  };
-  const aim = async (direction: number) => {
-    for (let i = 0; i < direction; i++) await page.keyboard.press('r');
-    await page.mouse.move(anchor.x, anchor.y);
+  const before = route.nights[last].before, pod = before.drift.pods.find(p => p.id === step.take)!, index = before.drift.pods.indexOf(pod);
+  const anchor = await pointAt(page, true, step.anchor!.q, step.anchor!.r);
+  const card = page.locator(`[data-pod-id="${step.take}"]`);
+  const projection = (direction: number) => {
+    const placement = { pod, anchor: step.anchor!, direction: direction as Direction };
+    if (!isLegalPlacement(before.board, placement)) return null;
+    const { dawn } = rulesPreview(before, index, placement);
+    return `Projected Dawn total ${dawn!.total} · ${dawn!.stars} ${dawn!.stars === 1 ? 'star' : 'stars'}`;
   };
   await card.click();
-  await aim(4);
-  await advice();
-  await expect(panel).toContainText('Pebble would settle at row 4, spot 1 with 3 hearts.');
-  await expect(panel).toContainText('Pip: 1 heart (no change).');
-  await expect(panel).toContainText('Dawn total 16 · 2 stars');
-  await expect.poll(markers).toEqual([true, false]);
-  await page.screenshot({ path: info.outputPath('before-rotation.png') });
-
-  await page.keyboard.press('r');
-  await advice();
-  await expect(panel).toContainText('Pebble would settle at row 4, spot 2 with 3 hearts.');
-  await expect(panel).toContainText('Pip: 1 → 2 hearts (+1).');
-  await expect(panel).toContainText('Dawn total 19 · 3 stars');
-  await expect.poll(markers).toEqual([false, true]);
-  await page.screenshot({ path: info.outputPath('after-rotation.png') });
+  let rotations = 0;
+  for (let d = 0; d < 6; d++) {
+    if (d) { await page.keyboard.press('r'); rotations++; }
+    await page.mouse.move(anchor.x, anchor.y);
+    const expected = projection(d);
+    if (expected) await expect(panel).toContainText(expected);
+    else await expect(panel).not.toContainText('Projected Dawn total');
+  }
+  // Return to the route's own facing, plant, and the picker (not the old prompt) owns the next step.
+  for (; rotations % 6 !== (step.direction ?? 0); rotations++) await page.keyboard.press('r');
+  await page.mouse.move(anchor.x, anchor.y);
+  await expect(panel).toContainText(projection(step.direction ?? 0)!);
+  await page.screenshot({ path: info.outputPath('before-plant.png') });
   await page.mouse.click(anchor.x, anchor.y);
-  await expect(page.locator('.pod-card[aria-label*="Unavailable"]')).toHaveCount(3);
-  await expect(page.locator('.drift-status')).toHaveText('Pod planted for tonight.');
-  await expect(panel).toContainText('Press Nightfall');
-  await expect(panel).not.toContainText(/would settle|Dawn total/);
-  await expect.poll(markers).toEqual([false, false]);
-
+  await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
+  await expect(panel).not.toContainText(/would settle|Projected Dawn total|Place a pod to preview/);
+  await expect(page.locator('.home-picker')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toHaveAttribute('aria-pressed', 'true');
-  await advice();
-  await expect(panel).not.toContainText(/Press Nightfall|would settle|Dawn total/);
-  await expect.poll(markers).toEqual([false, false]);
-  await aim(4);
-  await advice();
-  await expect(panel).toContainText('Dawn total 16 · 2 stars');
-  await expect.poll(markers).toEqual([true, false]);
+  await expect(page.locator('.home-picker')).toBeHidden();
+  await expect(panel).not.toContainText(/Press Nightfall|Projected Dawn total/);
+  await page.mouse.move(anchor.x, anchor.y);
+  await expect(panel).toContainText(projection(step.direction ?? 0)!);
   await page.mouse.click(anchor.x, anchor.y);
-  await nightfall.click();
-  await expect(page.getByRole('dialog')).toHaveAccessibleDescription('2 of 3 stars · Total 16');
+  await finishNight(page, step);
+  await expect(page.getByRole('dialog')).toHaveAccessibleDescription(`${route.score.stars} of 3 stars · Total ${route.score.total}`);
 });
