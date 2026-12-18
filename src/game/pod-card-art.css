@@ -1,0 +1,11 @@
+/* Scoped to .pod-art; import from the host once. Colours reuse the global tokens. */
+.pod-art { display: block; flex: 0 0 auto; overflow: visible; }
+.pod-art .pod-art-cell polygon { fill: var(--stone); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+.pod-art .pod-art-cell.moss polygon { fill: var(--moss); }
+.pod-art .pod-art-cell.pond polygon { fill: var(--pond); }
+.pod-art .pod-art-cell.moonflower polygon { fill: var(--moonflower); }
+.pod-art .pod-art-mark { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pod-art .pod-art-chime { fill: var(--ink); stroke: #fffdf8; stroke-width: 2.5px; paint-order: stroke; stroke-linejoin: round; }
+/* Shape cue: a dotted spine over the cells, distinct from terrain marks. */
+.pod-art .pod-art-spine { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 0.1 5; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.pod-art.compact .pod-art-spine { stroke-width: 1.5; stroke-dasharray: 0.1 4; }
