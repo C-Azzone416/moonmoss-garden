@@ -2,15 +2,15 @@ import { Application, type Container } from 'pixi.js';
 import './style.css';
 import { PALETTE } from './game/palette';
 import { critterFixture } from './game/critter-fixtures';
+import { createAtmosphere } from './game/atmosphere';
 import { createBoardView } from './game/board-view';
 import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from './game/evening-fixture';
 import { ghost } from './game/evening-controller';
 import { resolveRoute } from './game/route';
 import { mountPlayRun } from './game/play-run';
 import { FIRST_PLAYABLE_ISLAND } from './content/first-playable';
-import { QUIET_HOLLOW_ISLAND } from './content/quiet-hollow';
 import type { GardenIsland } from './rules';
-import type { QuietHollowDeal } from './content/quiet-hollow-deals';
+import { QUIET_HOLLOW_V7_DEALS, type QuietHollowV7Deal } from './content/quiet-hollow-v7';
 import { createStartScreen } from './game/start-screen';
 import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
@@ -22,6 +22,7 @@ async function start() {
   const app = new Application();
   await app.init({ background: PALETTE.sky, resizeTo: window, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
   document.getElementById('stage')!.appendChild(app.canvas);
+  createAtmosphere(app);
   let board = createBoard(PLACEHOLDER_ISLAND);
   const route = resolveRoute(import.meta.env.DEV ? location.search : '', import.meta.env.DEV, EVENING_FIXTURE_STATES);
   const fixture = route.kind === 'board' ? route.fixture : null;
@@ -47,10 +48,15 @@ async function start() {
   let run: ReturnType<typeof mountPlayRun> | null = null;
   let picker: ReturnType<typeof createStartScreen> | null = null;
   // Each mount replaces the previous run or picker; player-started runs move focus to the first pod.
-  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false, deal?: QuietHollowDeal) => {
+  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false, deal?: QuietHollowV7Deal) => {
     run?.destroy();
     run = mountPlayRun(app, app.stage, overlay, () => startRun(content, true, deal), {
-      island: content, seed: deal?.seed, dealLabel: deal?.id === 'original' ? undefined : deal?.label, onNext: content === FIRST_PLAYABLE_ISLAND ? () => startRun(QUIET_HOLLOW_ISLAND, true) : undefined, onPicker: showPicker,
+      island: content, seed: deal?.seed, dealLabel: deal?.id === 'original' ? undefined : deal?.label,
+      onNext: content === FIRST_PLAYABLE_ISLAND ? () => {
+        const original = QUIET_HOLLOW_V7_DEALS[0];
+        startRun(original.island, true, original);
+      } : undefined,
+      onPicker: showPicker,
     });
     island = run.island;
     if (focus) overlay.querySelector<HTMLElement>('.pod-card')?.focus();

@@ -1,0 +1,2 @@
+/* The canvas paints the full backdrop; this only avoids a flash of flat colour before it initialises. */
+body { background: linear-gradient(#b9c0e6, var(--sky) 55%, #e4e4f4); }

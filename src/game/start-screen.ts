@@ -1,12 +1,11 @@
-import { QUIET_HOLLOW_CLUE } from '../content/quiet-hollow';
 import { FIRST_PLAYABLE_ISLAND } from '../content/first-playable';
+import { QUIET_HOLLOW_V7_CLUE, QUIET_HOLLOW_V7_DEALS, type QuietHollowV7Deal } from '../content/quiet-hollow-v7';
 import type { GardenIsland } from '../rules';
-import { QUIET_HOLLOW_DEALS, type QuietHollowDeal } from '../content/quiet-hollow-deals';
 
 export const START_GOAL = 'Tutorial: plant one pod each night for three nights, then see how happy your critters are at dawn.';
 
 /** The plain URL's first screen: title, goal and direct island choices. */
-export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHollowDeal) => void) {
+export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHollowV7Deal) => void) {
   const element = document.createElement('section');
   element.className = 'start-screen';
   element.setAttribute('aria-label', 'Start');
@@ -24,7 +23,7 @@ export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHo
   const label = document.createElement('label');
   label.textContent = 'Quiet Hollow deal ';
   const select = document.createElement('select');
-  for (const deal of QUIET_HOLLOW_DEALS) {
+  for (const deal of QUIET_HOLLOW_V7_DEALS) {
     const option = document.createElement('option');
     option.value = deal.id; option.textContent = deal.label;
     select.append(option);
@@ -32,12 +31,12 @@ export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHo
   select.value = 'original';
   label.append(select);
   const startHollow = () => {
-    const deal = QUIET_HOLLOW_DEALS.find(candidate => candidate.id === select.value) ?? QUIET_HOLLOW_DEALS[0];
+    const deal = QUIET_HOLLOW_V7_DEALS.find(candidate => candidate.id === select.value) ?? QUIET_HOLLOW_V7_DEALS[0];
     destroy(); onStart(deal.island, deal);
   };
   hollow.addEventListener('click', startHollow);
   const clue = document.createElement('small');
-  clue.textContent = `Quiet Hollow, five nights: ${QUIET_HOLLOW_CLUE}`;
+  clue.textContent = `Quiet Hollow, five nights: ${QUIET_HOLLOW_V7_CLUE}`;
   button.addEventListener('click', start);
   const hollowChoice = document.createElement('div');
   hollowChoice.className = 'quiet-hollow-choice';

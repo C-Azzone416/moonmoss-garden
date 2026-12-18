@@ -81,7 +81,9 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     const key = hud.getByRole('list', { name: 'Critter key' });
     await expect(key.getByRole('img')).toHaveCount(4);
     for (const label of ['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']) await expect(key.getByRole('img', { name: label })).toBeVisible();
-    await expect(key).toContainText('Pip (Roly-poly) Lives on Moss. +1 heart per 2 hexes in its moss patch, up to 3.');
+    await expect(key).toContainText('Pip (Roly-poly)');
+    await expect(key).not.toContainText('+1 heart per 2 hexes'); // wishes live in Visitors only
+    await expect(visitors).toContainText('+1 heart per 2 hexes in its moss patch, up to 3.');
     await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
     await expect(hud).toContainText('Dawn score = all hearts + size of your biggest moss patch. Full Moon adds 4 points if all 3 visitors are here at Dawn with at least one heart each. Stars at 2 / 4 / 6.');
     await expect(hud.getByRole('button', { name: 'Dawn results' })).toBeHidden();
