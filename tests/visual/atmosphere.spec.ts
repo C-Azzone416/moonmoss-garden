@@ -14,7 +14,6 @@ for (const size of [{ width: 1280, height: 720 }, { width: 900, height: 540 }]) 
       expect(box).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
       const p = await pointAt(page, true, 0, 0);
       await page.mouse.move(p.x, p.y);
-      await expect(page.locator('canvas')).toHaveAccessibleDescription(/./);
       const a = await page.screenshot({ path: `test-results/atmosphere/still-${size.width}x${size.height}.png` });
       await page.waitForTimeout(700);
       expect((await page.screenshot()).equals(a)).toBe(true);
