@@ -1,7 +1,8 @@
 import { QUIET_HOLLOW_V7_DEALS } from '../../src/content/quiet-hollow-v7';
 import { eveningController, focusFootprint, ghost, moveFootprint, place, rotate, select, type EveningController } from '../../src/game/evening-controller';
 import { fillReadout } from '../../src/game/fill-progress';
-import { allHearts, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
+import { MOST_HEARTS_HEADING, FLOAT_HEADING } from './v7-copy';
+import { allHearts, preview, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
 import { noPodFits } from '../../src/rules/pods';
 import { V7_CERTIFICATES } from '../data/quiet-hollow-v7-certificates';
 import type { V7Step } from './v7-route';
@@ -124,4 +125,11 @@ export function keyPlan(id: DealId, want: 'homes' | 'float'): KeyPlan | null {
     }
   }
   return null;
+}
+
+/** The panel heading the rules call for when this exact step is aimed: settled previews use the most-hearts home, floats say plainly. */
+export function previewHeading(before: GameState, step: V7Step): string {
+  const pod = before.drift.pods.find(p => p.id === step.take)!;
+  const { visitor } = preview(before, before.drift.pods.indexOf(pod), { pod, anchor: step.anchor!, direction: step.direction! });
+  return visitor.status === 'settled' ? MOST_HEARTS_HEADING : FLOAT_HEADING;
 }

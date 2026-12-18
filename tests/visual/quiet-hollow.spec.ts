@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { fillReadout } from '../../src/game/fill-progress';
 import { CRITTERS, legalPlacements, preview as rulesPreview } from '../../src/rules';
-import { BEST_HOME_HEADING, CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
+import { CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
 import { pointAt } from './board-point';
-import { deal, routeFor, scoreSentence, start, type DealId } from './v7-oracle';
+import { deal, previewHeading, routeFor, scoreSentence, start, type DealId } from './v7-oracle';
 import { expectHomes, finishNight, plantOffered } from './v7-route';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
@@ -124,7 +124,7 @@ async function playV7(page: Page, id: DealId) {
       const point = await pointAt(page, true, step.anchor!.q, step.anchor!.r);
       await page.mouse.move(point.x, point.y);
       await expect(page.locator('.drift-status')).toContainText('This pod fits');
-      await expect(panel).toContainText(BEST_HOME_HEADING);
+      await expect(panel).toContainText(previewHeading(night.before, step));
       await expect(panel).toContainText(/would (?:settle at|float away)/);
       await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
@@ -139,7 +139,7 @@ async function playV7(page: Page, id: DealId) {
       await page.locator('.how-to-play summary').click();
       expect(await page.locator('.board-slot').boundingBox()).toEqual(slot);
       await page.mouse.move(point.x, point.y);
-      await expect(panel).toContainText(BEST_HOME_HEADING);
+      await expect(panel).toContainText(previewHeading(night.before, step));
       await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
       await evidence(page, `night${i + 1}-preview`);

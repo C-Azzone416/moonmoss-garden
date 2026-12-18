@@ -74,6 +74,8 @@ export async function pickerNightfallPress(page: Page) {
 /** After planting (or at a no-fit night): choose the certified home (or assert none is offered), then Nightfall. */
 export async function finishNight(page: Page, step: V7Step, opts: DriveOptions = {}) {
   await expect(homePicker(page)).toBeVisible();
+  // The picker owns the prompt right after a plant and on a real no-fit night: the old preview prompt must be gone.
+  await expect(page.locator('.visitor-panel')).not.toContainText('Place a pod to preview tonight.');
   if (opts.keyboard) return keyboardHomeAndNightfall(page, step, opts.tab);
   if (step.home) await chooseHome(page, step.home);
   else await expect(homePicker(page).locator('input[type=radio]')).toHaveCount(0);

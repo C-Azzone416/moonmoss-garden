@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { pointAt } from './board-point';
-import { BEST_HOME_HEADING } from './v7-copy';
-import { routeFor, type DealId } from './v7-oracle';
+import { previewHeading, routeFor, type DealId } from './v7-oracle';
 import { preview as rulesPreview } from '../../src/rules';
 import { finishNight } from './v7-route';
 
@@ -80,7 +79,7 @@ for (const id of ['original', 'chime-first', 'moss-first'] as DealId[]) test(`v7
       const point = await pointAt(page, true, step.anchor!.q, step.anchor!.r);
       await page.mouse.move(point.x, point.y);
       await expect(page.locator('.drift-status')).toContainText('This pod fits');
-      await expect(panel).toContainText(BEST_HOME_HEADING);
+      await expect(panel).toContainText(previewHeading(route.nights[i].before, step));
       if (last) {
         await expect(projection).toHaveText(`Projected Dawn total ${projected.total} · ${projected.stars} ${projected.stars === 1 ? 'star' : 'stars'} · Full Moon +${projected.fullMoon}`);
         await expect(projection).toBeInViewport({ ratio: 1 });
