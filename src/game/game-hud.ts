@@ -2,7 +2,7 @@ import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { dawnScore, FULL_MOON_BONUS, type DawnScore } from '../rules/dawn';
 import type { GameState } from '../rules/game';
 import { createCritterIcon } from './critter-art';
-import { HEART_RULES, heartsText, keyLine, livesText } from './heart-reasons';
+import { HEART_RULES, heartsText, livesText } from './heart-reasons';
 import './game-hud.css';
 
 export const KEY_ORDER: readonly CritterKind[] = ['roly-poly', 'axolotl', 'goat-kid', 'tortoise'];
@@ -60,9 +60,7 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
     const text = document.createElement('span');
     const name = document.createElement('strong');
     name.textContent = `${CRITTERS[kind].nickname} (${CRITTERS[kind].name})`;
-    const line = document.createElement('span');
-    line.textContent = ` ${keyLine(kind)}`;
-    text.append(name, line);
+    text.append(name);
     item.append(createCritterIcon(kind), text);
     key.append(item);
   }

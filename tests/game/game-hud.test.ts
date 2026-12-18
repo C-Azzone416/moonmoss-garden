@@ -38,16 +38,11 @@ describe('game HUD', () => {
     expect(summary.textContent).toBe('How to play');
     expect(help.text()).not.toContain(hearts.textContent);
   });
-  it('shows a critter key with icons, accessible names and rule lines, and no letter initials', () => {
+  it('shows a critter key with icons and accessible names but no per-species rule lines, and no letter initials', () => {
     const state = eveningFixture('initial', 40).game;
     const { key } = parts(createGameHud(state, () => {}));
     expect(key.attributes['aria-label']).toBe('Critter key');
-    expect(key.children.map(item => item.text())).toEqual([
-      'Pip (Roly-poly) Lives on Moss. +1 heart per 2 hexes in its moss patch, up to 3.',
-      'Nib (Axolotl) Lives on Pond. +1 heart per Pond hex next to it, up to 3.',
-      'Ringo (Goat kid) Lives anywhere planted. +1 heart per wind chime ✦ on or next to its spot, up to 3.',
-      'Pebble (Tortoise) Lives on Moss or Moonflower. Starts at 3 hearts; −1 per critter next to it and −1 per wind chime ✦ on or next to it.',
-    ]);
+    expect(key.children.map(item => item.text())).toEqual(['Pip (Roly-poly)', 'Nib (Axolotl)', 'Ringo (Goat kid)', 'Pebble (Tortoise)']);
     const icons = key.children.map(item => item.children[0]);
     expect(icons.map(icon => icon.attributes['aria-label'])).toEqual(['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']);
     expect(icons.every(icon => icon.attributes.role === 'img' && icon.title === icon.attributes['aria-label'] && icon.innerHTML.startsWith('<svg'))).toBe(true);

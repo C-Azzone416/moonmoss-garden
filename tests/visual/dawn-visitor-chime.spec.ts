@@ -148,7 +148,7 @@ test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation an
   await fresh(page, 'Tutorial');
   const panel = page.locator('.visitor-panel'), badges = page.locator('.drift-tray .chime-key');
   await expect(page.locator('.visitor-entry h3')).toHaveText(['Pip · Night 1 · Tonight', 'Nib · Night 2']);
-  await expect(page.locator('.visitor-entry[data-kind=axolotl]')).toContainText('Needs a free Pond tile to settle.');
+  await expect(page.locator('.visitor-entry[data-kind=axolotl]')).not.toContainText('Pond tile');
   await expect(badges).toHaveCount(0); // no chime pod on offer yet
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
   await plant(page, false, ZERO[0]);
