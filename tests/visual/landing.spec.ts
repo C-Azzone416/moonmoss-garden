@@ -67,7 +67,7 @@ test('Original 3 describes six turns, moves Nib to the second pond and clears th
   await page.locator('[data-pod-id=moss-bank]').click();
   await page.mouse.move(ponds[0].x, ponds[0].y);
   await expect(panel).toContainText('Nib would float away with 0 hearts.');
-  await expect(page.locator('[data-pod-id=moss-bank]')).toHaveAccessibleName(/Nib would float away\.$/);
+  await expect(page.locator('[data-pod-id=moss-bank]')).toHaveAccessibleName('Pod 2: moss and moss.');
   await expect.poll(nib).toEqual([false, false]);
 });
 
@@ -127,14 +127,15 @@ test('Chime & Quiet 11 keeps the landing, selected advice and Dawn in sync throu
   await page.screenshot({ path: info.outputPath('after-rotation.png') });
   await page.mouse.click(anchor.x, anchor.y);
   await expect(page.locator('.pod-card[aria-label*="Unavailable"]')).toHaveCount(3);
-  await expect(panel).toContainText('Pod planted');
+  await expect(page.locator('.drift-status')).toHaveText('Pod planted for tonight.');
+  await expect(panel).toContainText('Press Nightfall');
   await expect(panel).not.toContainText(/would settle|Dawn total/);
   await expect.poll(markers).toEqual([false, false]);
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   await advice();
-  await expect(panel).not.toContainText(/Pod planted|would settle|Dawn total/);
+  await expect(panel).not.toContainText(/Press Nightfall|would settle|Dawn total/);
   await expect.poll(markers).toEqual([false, false]);
   await aim(4);
   await advice();

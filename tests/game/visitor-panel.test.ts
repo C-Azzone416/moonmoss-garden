@@ -30,9 +30,9 @@ it('presents all kinds by name and night, with separate settling and scoring lin
 });
 
 it('tells the player what to do after planting', () => {
-  expect(plantedMessage(state(2))).toBe('Pod planted. Press Nightfall to see if Nib settles.');
+  expect(plantedMessage(state(2))).toBe('Press Nightfall to see if Nib settles.');
   const details = visitorPanelContent(state(2), null, plantedMessage(state(2))).details;
-  expect(details).toEqual(['Pod planted. Press Nightfall to see if Nib settles.']);
+  expect(details).toEqual(['Press Nightfall to see if Nib settles.']);
 });
 
 it('describes the visitor outcome, every resident\'s hearts now and after tonight, garden hearts and moss patch', () => {
@@ -92,6 +92,7 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     expect(text.children.slice(1).map(c => c.className)).toEqual(['visitor-pref', 'visitor-pref']);
     expect(next.children[0].attributes).toEqual({ 'aria-hidden': 'true' });
     expect(next.children[1].children[0].textContent).toBe('Nib · Night 2');
+    expect(next.children[1].children).toHaveLength(1); // wishes are stated once, on the visitor's own night
     panel.update(state(2), null, '<img src=x>');
     expect(root.children[1]).toBe(live);
     expect(live.children[0].textContent).toBe('<img src=x>');

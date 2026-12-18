@@ -19,7 +19,7 @@ async function fresh(page: Page, hollow: boolean) {
   await expect(page.locator('.game-hud').getByText('Hearts: 0', { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Skip animations: off' })).toBeVisible();
   await expect(page.locator('.how-to-play')).not.toHaveAttribute('open', '');
-  await expect(page.locator('.visitor-panel')).not.toContainText(/settled with|would settle|Pod planted/);
+  await expect(page.locator('.visitor-panel')).not.toContainText(/settled with|would settle|Press Nightfall/);
   await expect(page.locator('canvas')).not.toHaveAttribute('tabindex');
   if (hollow) {
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(['still-water', 'moss-bank', 'stone-bank']));
