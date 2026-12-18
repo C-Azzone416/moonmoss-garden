@@ -1,7 +1,6 @@
 import type { EveningController } from './evening-controller';
 import { CHIME_MARK, DAWN_HINT, TERRAIN_MARKS } from './drift-tray';
 
-export const CRITTER_CUE = 'Pip likes big connected Moss. Nib likes Pond neighbors. Pebble lives on Moss or Moonflower and wants space and no nearby chime. Ringo lives anywhere and likes nearby chimes.';
 export const GOAL = 'Add a piece each night, then see which critters settle.';
 const TERRAINS = [['moss', 'Moss'], ['pond', 'Pond'], ['moonflower', 'Moonflower'], ['stone', 'Stone']] as const;
 
@@ -15,7 +14,7 @@ export function firstRunHint(state: EveningController): string | null {
   const { game, selection } = state;
   if (game.phase === 'dawn') return DAWN_HINT;
   if (game.phase !== 'evening') return null;
-  if (game.history.length) return 'Planted. Press Nightfall to see who settles, or Undo to try again.';
+  if (game.history.length) return 'Press Nightfall to see who settles, or Undo to try again.';
   if (selection) return 'Cover two empty dashed spots. One half must touch your planted garden. Use Rotate, R or right-click. Hover to preview. Click to plant. On the board, arrows move and Enter or Space plants.';
   return game.night === 1 && !game.residents.length ? 'First: choose a pod below.' : 'Choose a pod below for tonight.';
 }
@@ -24,7 +23,7 @@ export function createFirstRunShell(initial: EveningController) {
   const el = document.createElement('header');
   el.className = 'first-run-shell';
   const legend = TERRAINS.map(([key, name]) => `<li><span class="pod-half ${key}"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="${TERRAIN_MARKS[key]}"/></svg></span>${name}</li>`).join('');
-  el.innerHTML = `<div class="shell-top"><h1>Moonmoss Garden</h1><output class="night-counter" aria-live="polite"></output></div><p class="goal">${GOAL}</p><p class="hint"></p><p class="critter-cue">${CRITTER_CUE}</p><ul class="legend" aria-label="Terrain legend">${legend}<li><span class="chime-key" aria-hidden="true">${CHIME_MARK}</span>Chime: some critters like it nearby</li></ul>`;
+  el.innerHTML = `<div class="shell-top"><h1>Moonmoss Garden</h1><output class="night-counter" aria-live="polite"></output></div><p class="goal">${GOAL}</p><p class="hint"></p><ul class="legend" aria-label="Terrain legend">${legend}<li><span class="chime-key" aria-hidden="true">${CHIME_MARK}</span>Chime</li></ul>`;
   const counter = el.querySelector<HTMLElement>('.night-counter')!;
   const hint = el.querySelector<HTMLElement>('.hint')!;
   function update(state: EveningController) {

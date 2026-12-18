@@ -19,7 +19,7 @@ async function fresh(page: Page, hollow: boolean) {
   await expect(page.locator('.game-hud').getByText('Hearts: 0', { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Skip animations: off' })).toBeVisible();
   await expect(page.locator('.how-to-play')).not.toHaveAttribute('open', '');
-  await expect(page.locator('.visitor-panel')).not.toContainText(/settled with|would settle|Pod planted/);
+  await expect(page.locator('.visitor-panel')).not.toContainText(/settled with|would settle|Press Nightfall/);
   await expect(page.locator('canvas')).not.toHaveAttribute('tabindex');
   if (hollow) {
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(['still-water', 'moss-bank', 'stone-bank']));
@@ -27,8 +27,8 @@ async function fresh(page: Page, hollow: boolean) {
     await expect(page.locator('.upcoming-visitor')).toHaveText(['Pebble · Night 2 · space and quiet', 'Ringo · Night 3 · wind chimes', 'Pip · Night 4 · moss patch', 'Ripple · Night 5 · ponds']);
     await expect(page.getByText('Offered night 2: pond + moss · Offered night 3: moonflower with wind chime + moonflower', { exact: true })).toBeVisible();
     await expect(page.locator('.plan-clue')).toHaveText('Visitors keep their chosen spots. Keep ponds together for Nib and Ripple. Give Pebble a quiet pocket away from neighbours and chimes.');
-    await expect(page.locator('[data-pod-id=moss-bank]')).toContainText('Helps Pip, Pebble');
-    await expect(page.locator('[data-pod-id=still-water]')).toContainText('Helps Nib, Ripple');
+    await expect(page.locator('[data-pod-id=moss-bank] small')).toHaveText('Moss + Moss');
+    await expect(page.locator('[data-pod-id=still-water] small')).toHaveText('Pond + Pond');
     for (const entry of await page.locator('.visitor-entry, .plan-clue').all()) await expect(entry).toBeInViewport({ ratio: 1 });
   }
   if (hollow) await evidence(page, 'night1-lineup');
@@ -114,7 +114,7 @@ async function play(page: Page, hollow: boolean) {
       if (i === 4) await expect(panel).toContainText('Nib: 1 → 3 hearts (+2).');
       if (i === 2) {
         await expect(panel).toContainText('Pebble: 3 hearts (no change).');
-        await expect(page.locator('[data-pod-id=chiming-flowers]')).toHaveAttribute('aria-label', /Ringo likes chimes · Pebble needs quiet/);
+        await expect(page.locator('[data-pod-id=chiming-flowers]')).toHaveAttribute('aria-label', /with wind chime/);
         expect(await page.locator('.pod-card').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))).toBe(true);
       }
       await expect(page.locator('.score-explanation')).toContainText('Stars at 10 / 15 / 19');

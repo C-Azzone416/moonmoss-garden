@@ -18,10 +18,10 @@ it('presents all kinds by name and night, with separate settling and scoring lin
   expect(names.map(n => n.critter)).toEqual(kinds);
   expect(names.map(n => n.title)).toEqual(['Pip · Night 1 · Tonight', 'Nib · Night 2 · Tonight', 'Ringo · Night 3 · Tonight', 'Pebble · Night 4 · Tonight']);
   expect(names.map(n => n.prefs.map(p => p.text))).toEqual([
-    ['Needs a free Moss tile to settle.', 'Earns a heart per 2 hexes of its moss patch, up to 3.'],
-    ['Needs a free Pond tile to settle.', 'Earns a heart for each adjacent Pond, up to 3.'],
-    ['Settles on any free planted tile.', 'Earns a heart for each wind chime on or next to it, up to 3.'],
-    ['Needs a free Moss or Moonflower tile to settle.', 'Starts with 3 hearts; loses one per neighbour or nearby wind chime.'],
+    ['Needs a free Moss tile to settle.', '+1 heart per 2 hexes in its moss patch, up to 3.'],
+    ['Needs a free Pond tile to settle.', '+1 heart per Pond hex next to it, up to 3.'],
+    ['Settles on any free planted tile.', '+1 heart per wind chime ✦ on or next to its spot, up to 3.'],
+    ['Needs a free Moss or Moonflower tile to settle.', 'Starts at 3 hearts; −1 per critter next to it and −1 per wind chime ✦ on or next to it.'],
   ]);
   expect(names.map(n => n.prefs.map(p => p.icons))).toEqual([[['moss'], ['moss']], [['pond'], ['pond']], [[], ['chime']], [['moss', 'moonflower'], []]]);
   expect(JSON.stringify(names.map(n => [n.title, n.prefs]))).not.toMatch(/Roly-poly|Axolotl|Goat kid|Tortoise/i);
@@ -30,9 +30,9 @@ it('presents all kinds by name and night, with separate settling and scoring lin
 });
 
 it('tells the player what to do after planting', () => {
-  expect(plantedMessage(state(2))).toBe('Pod planted. Press Nightfall to see if Nib settles.');
+  expect(plantedMessage(state(2))).toBe('Press Nightfall to see if Nib settles.');
   const details = visitorPanelContent(state(2), null, plantedMessage(state(2))).details;
-  expect(details).toEqual(['Pod planted. Press Nightfall to see if Nib settles.']);
+  expect(details).toEqual(['Press Nightfall to see if Nib settles.']);
 });
 
 it('describes the visitor outcome, every resident\'s hearts now and after tonight, garden hearts and moss patch', () => {
@@ -92,6 +92,7 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     expect(text.children.slice(1).map(c => c.className)).toEqual(['visitor-pref', 'visitor-pref']);
     expect(next.children[0].attributes).toEqual({ 'aria-hidden': 'true' });
     expect(next.children[1].children[0].textContent).toBe('Nib · Night 2');
+    expect(next.children[1].children).toHaveLength(1); // wishes are stated once, on the visitor's own night
     panel.update(state(2), null, '<img src=x>');
     expect(root.children[1]).toBe(live);
     expect(live.children[0].textContent).toBe('<img src=x>');

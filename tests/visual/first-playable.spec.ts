@@ -98,7 +98,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
       await expect(page.locator('.night-counter')).toHaveText(`Night ${night} of 3`);
       await plantSelected(page, ROUTE[night - 1]);
       if (night === 1 && env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-planted-${browserName}-${viewport.width}.png` });
-      await expect(visitors).toContainText('Pod planted. Press Nightfall to see if');
+      await expect(visitors).toContainText('Press Nightfall to see if');
       await expect(visitors).not.toContainText('Place a pod to preview');
       // Undo then replant proves Undo is wired into the same run.
       await page.getByRole('button', { name: 'Undo' }).click();
@@ -110,7 +110,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     }
     await expect(page.locator('.night-counter')).toHaveText('Night 3 of 3 · Dawn');
     await expect(hud).toHaveAttribute('data-phase', 'dawn');
-    await expect(hud.locator('h2')).toHaveText('Dawn — game complete!');
+    await expect(hud.locator('h2')).toHaveText('Dawn');
     const total = Number((await hud.getByText(/^Total: \d+$/).textContent())!.split(': ')[1]);
     const stars = [2, 4, 6].filter(t => total >= t).length;
     await expect(hud).toContainText(`Stars: ${stars} of 3`);

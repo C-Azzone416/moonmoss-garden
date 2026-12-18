@@ -1,9 +1,4 @@
-import { isPlanted } from '../rules/board';
-import { CRITTERS, heartsFor, type CritterKind } from '../rules/critters';
-import type { GameState } from '../rules/game';
-import { legalPlacements, placePod, type Pod } from '../rules/pods';
-import type { Preview } from '../rules/preview';
-import { bestSpot } from '../rules/settling';
+import type { Pod } from '../rules/pods';
 import { livePreview, rotate, select, type EveningController } from './evening-controller';
 import { footprintDescription } from './placement-fit';
 
@@ -17,87 +12,22 @@ export const TERRAIN_MARKS: Record<string, string> = {
   stone: 'M6 18 Q6 12 16 12 Q26 12 26 18 Q26 24 16 24 Q6 24 6 18 M12 18 H20',
 };
 
-export const LOCKED_STATUS = 'Pod planted. This night is complete—choose Nightfall to see who settles, or Undo to try again.';
-export const DAWN_STATUS = 'Garden complete—dawn has arrived.';
+export const LOCKED_STATUS = 'Pod planted for tonight.';
+export const DAWN_STATUS = 'Dawn has arrived.';
 export const DAWN_HEADING = 'Garden complete';
 export const DAWN_HINT = 'Dawn has arrived. Your garden is complete.';
 
-const adviceOrder = Object.keys(CRITTERS) as CritterKind[];
-
-/** Incoming visitors need a habitat. Residents keep their spots, so an offer must
- * be able to raise their hearts at that spot. The actual choice still needs aiming. */
-function helpsCue(game: GameState, pod: Pod, aim?: Preview): string {
-  if (game.phase === 'dawn' || game.history.length) return '';
-  if (aim?.visitor.status === 'floated') {
-    const tonight = game.island.visitors[game.night - 1];
-    return `${tonight.name ?? CRITTERS[tonight.kind].nickname} would float away`;
-  }
-  const chime = pod.halves.some(half => half.chime);
-  const names = new Set<string>(), notes = new Set<string>();
-  for (const kind of adviceOrder) {
-    const definition = CRITTERS[kind];
-    const habitat = pod.halves.some(half => definition.terrains.includes(half.terrain));
-    const quietWarning = kind === 'tortoise' && chime;
-    // Ringo can settle on any terrain, but only chimes earn him hearts.
-    if (kind === 'goat-kid' && !chime) continue;
-    if (!habitat && !quietWarning) continue;
-    for (const [index, visitor] of game.island.visitors.entries()) {
-      if (visitor.kind !== kind) continue;
-      const resident = game.residents.find(r => r.id === visitor.id);
-      if (!resident && index < game.night - 1) continue;
-      const name = visitor.name ?? definition.nickname;
-      if (quietWarning) {
-        notes.add(`${name} needs quiet`);
-        continue;
-      }
-      if (aim) {
-        // A general offer can help elsewhere. For this placement, use actual
-        // resident gains and tonight's landing, not a different legal move.
-        if (resident) {
-          if (!aim.residents.some(c => c.id === visitor.id && c.after > c.before)) continue;
-        } else {
-          if (index !== game.night - 1 || !aim.visitor.hearts) continue;
-          // Credit a new landing or a gain on older terrain (such as a nearby
-          // chime). An unchanged landing can already score without this pod.
-          if (isPlanted(game.board, aim.visitor.at) &&
-            aim.visitor.hearts <= (bestSpot(game.board, game.residents, kind)?.hearts ?? 0)) continue;
-        }
-      } else if (resident) {
-        if (kind === 'tortoise') continue; // Extra tiles cannot undo a neighbour or chime.
-        const before = heartsFor(resident, game.board, game.residents);
-        if (!legalPlacements(game.board, pod).some(move =>
-          heartsFor(resident, placePod(game.board, move), game.residents) > before)) continue;
-      }
-      if (kind === 'goat-kid') notes.add(`${name} likes chimes`);
-      else names.add(name);
-    }
-  }
-  const cues = names.size ? [`Helps ${[...names].join(', ')}`, ...notes] : [...notes];
-  return cues.join(' · ') || 'Adds terrain';
-}
-
-// Hover, focus and rotation all share an immutable evening snapshot.
-const advice = new WeakMap<GameState, readonly string[]>();
-
-function offerCues(game: GameState): readonly string[] {
-  const cached = advice.get(game);
-  if (cached) return cached;
-  const cues = game.drift.pods.map(pod => helpsCue(game, pod));
-  advice.set(game, cues);
-  return cues;
-}
+/** Terrain and chime only; what a placement does for visitors is the visitor panel's live preview. */
+export const podTerrainText = (pod: Pod) => pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ');
 
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
-  const cues = [...offerCues(state.game)];
   const slot = state.selection?.slot ?? null;
   const direction = state.selection?.direction ?? null;
   const locked = state.game.history.length > 0;
   const dawn = state.game.phase === 'dawn';
-  if (!locked && !dawn && state.selection?.anchor) {
-    const prediction = livePreview(state);
-    cues[state.selection.slot] = prediction ? helpsCue(state.game, state.selection.pod, prediction) : 'Does not fit';
-  }
+  // Only the aimed card gains placement text, and only when the aim cannot be planted.
+  const misfit = !locked && !dawn && !!state.selection?.anchor && !livePreview(state) ? state.selection.slot : -1;
   const reason = dawn ? 'the garden is complete at dawn' : 'tonight\'s pod is planted';
   return {
     slot, direction, locked, dawn,
@@ -105,8 +35,8 @@ export function trayPresentation(state: EveningController) {
       id: pod.id, selected: slot === i && !dawn,
       halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
       angle: slot === i && direction && !dawn ? -direction * 60 : 0,
-      helps: cues[i],
-      label: `Pod ${i + 1}: ${pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ')}.${cues[i] ? ` ${cues[i]}.` : ''}${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
+      detail: misfit === i ? 'Does not fit' : pod.halves.map(half => `${half.terrain[0].toUpperCase()}${half.terrain.slice(1)}${half.chime ? ` ${CHIME_MARK}` : ''}`).join(' + '),
+      label: `Pod ${i + 1}: ${podTerrainText(pod)}.${misfit === i ? ' Does not fit.' : ''}${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
     })),
     status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
@@ -176,7 +106,7 @@ export function createDriftTray(initial: EveningController, update: (state: Even
         const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
         tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/></svg>`; pair.appendChild(tile);
       }
-      const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.helps;
+      const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.detail;
       button.append(pair, name);
       // One decorative legend chip per chime-bearing card, fixed top-right and outside the rotating pair.
       if (offer.halves.some(half => half.chime)) {

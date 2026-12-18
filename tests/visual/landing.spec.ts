@@ -67,7 +67,7 @@ test('Original 3 describes six turns, moves Nib to the second pond and clears th
   await page.locator('[data-pod-id=moss-bank]').click();
   await page.mouse.move(ponds[0].x, ponds[0].y);
   await expect(panel).toContainText('Nib would float away with 0 hearts.');
-  await expect(page.locator('[data-pod-id=moss-bank]')).toHaveAccessibleName(/Nib would float away\.$/);
+  await expect(page.locator('[data-pod-id=moss-bank]')).toHaveAccessibleName('Pod 2: moss and moss.');
   await expect.poll(nib).toEqual([false, false]);
 });
 
@@ -92,17 +92,18 @@ test('Chime & Quiet 11 keeps the landing, selected advice and Dawn in sync throu
   const edge = await pointAt(page, true, -2, 0);
   await page.mouse.move(edge.x, edge.y);
   await expect(panel).toContainText('Pebble would settle at row 4, spot 3 with 2 hearts.');
-  await expect(stone.locator('small')).toHaveText('Adds terrain');
-  await expect(stone).toHaveAccessibleName('Pod 1: stone and moss. Adds terrain.');
+  await expect(stone.locator('small')).toHaveText('Stone + Moss');
+  await expect(stone).toHaveAccessibleName('Pod 1: stone and moss.');
   await page.screenshot({ path: info.outputPath('unchanged-landing.png') });
 
   const card = page.locator('[data-pod-id=moss-bank-pocket]');
   const anchor = await pointAt(page, true, -1, 0);
   const spots = [await pointAt(page, true, -2, 1), await pointAt(page, true, -1, 1)];
   const markers = () => presence(page, spots.map(p => ({ ...p, color: CRITTER_ART.tortoise.backing })));
-  const advice = async (text: string) => {
-    await expect(card.locator('small')).toHaveText(text);
-    await expect(card).toHaveAccessibleName(`Pod 2: moss and moss. ${text}.`);
+  // Cards stay terrain-only; what the aim does for visitors is in the panel lines.
+  const advice = async () => {
+    await expect(card.locator('small')).toHaveText('Moss + Moss');
+    await expect(card).toHaveAccessibleName('Pod 2: moss and moss.');
   };
   const aim = async (direction: number) => {
     for (let i = 0; i < direction; i++) await page.keyboard.press('r');
@@ -110,7 +111,7 @@ test('Chime & Quiet 11 keeps the landing, selected advice and Dawn in sync throu
   };
   await card.click();
   await aim(4);
-  await advice('Helps Pebble');
+  await advice();
   await expect(panel).toContainText('Pebble would settle at row 4, spot 1 with 3 hearts.');
   await expect(panel).toContainText('Pip: 1 heart (no change).');
   await expect(panel).toContainText('Dawn total 16 · 2 stars');
@@ -118,26 +119,26 @@ test('Chime & Quiet 11 keeps the landing, selected advice and Dawn in sync throu
   await page.screenshot({ path: info.outputPath('before-rotation.png') });
 
   await page.keyboard.press('r');
-  await advice('Helps Pip, Pebble');
+  await advice();
   await expect(panel).toContainText('Pebble would settle at row 4, spot 2 with 3 hearts.');
   await expect(panel).toContainText('Pip: 1 → 2 hearts (+1).');
   await expect(panel).toContainText('Dawn total 19 · 3 stars');
   await expect.poll(markers).toEqual([false, true]);
   await page.screenshot({ path: info.outputPath('after-rotation.png') });
   await page.mouse.click(anchor.x, anchor.y);
-  await expect(page.locator('.pod-card small')).toHaveText(['', '', '']);
-  await expect(page.locator('.pod-card[aria-label*="Helps"]')).toHaveCount(0);
-  await expect(panel).toContainText('Pod planted');
+  await expect(page.locator('.pod-card[aria-label*="Unavailable"]')).toHaveCount(3);
+  await expect(page.locator('.drift-status')).toHaveText('Pod planted for tonight.');
+  await expect(panel).toContainText('Press Nightfall');
   await expect(panel).not.toContainText(/would settle|Dawn total/);
   await expect.poll(markers).toEqual([false, false]);
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toHaveAttribute('aria-pressed', 'true');
-  await advice('Helps Pip, Pebble');
-  await expect(panel).not.toContainText(/Pod planted|would settle|Dawn total/);
+  await advice();
+  await expect(panel).not.toContainText(/Press Nightfall|would settle|Dawn total/);
   await expect.poll(markers).toEqual([false, false]);
   await aim(4);
-  await advice('Helps Pebble');
+  await advice();
   await expect(panel).toContainText('Dawn total 16 · 2 stars');
   await expect.poll(markers).toEqual([true, false]);
   await page.mouse.click(anchor.x, anchor.y);
