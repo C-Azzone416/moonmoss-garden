@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { parseHexKey, type Hex } from '../../src/rules';
 import { pointAt } from './board-point';
-import { routeFor } from './v7-oracle';
+import { keyPlan, routeFor, type KeyPlan } from './v7-oracle';
 import { chooseHome, expectHomes, finishNight, homePicker, homeRadio, keyboardHomeAndNightfall, pickerNightfall, plantOffered, traversalKey } from './v7-route';
 
 // The live choose flow, end to end on Night 1 of the original deal: nothing is preselected, a real pointer click on
@@ -44,33 +44,39 @@ test('picker choice round-trips between board clicks and radios, and Nightfall w
   await expect(page.locator('.night-counter')).toHaveText(/^Night 2 of 5/);
 });
 
-test('a keyboard plant moves focus to the picker, and real Tab/Arrow/Enter reaches Nightfall', async ({ page, browserName }) => {
-  const tab = traversalKey(browserName);
-  await open(page);
+/** Press exactly the derived native keys: Enter on the card, then arrows/R, then Enter on the board to plant. */
+async function keyboardPlant(page: Page, plan: KeyPlan) {
   const status = page.locator('.drift-status'), tray = page.locator('.drift-tray');
-  // Real keys only: select the first pod, then turn and arrow until the status says it fits.
-  await page.locator('.pod-card').first().focus();
+  await page.locator('.pod-card').nth(plan.slot).focus();
   await page.keyboard.press('Enter');
-  let fits = false;
-  for (let turn = 0; turn < 6 && !fits; turn++) {
-    for (let k = 0; k < 14 && !fits; k++) {
-      await page.keyboard.press(k % 2 ? 'ArrowRight' : 'ArrowDown');
-      fits = /This pod fits/.test((await status.textContent()) ?? '');
-    }
-    if (!fits) await page.keyboard.press('r');
-  }
-  expect(fits, 'keyboard aim found a legal placement').toBe(true);
+  await expect(page.locator('canvas')).toBeFocused();
+  for (const key of plan.keys) await page.keyboard.press(key);
+  await expect(status).toContainText('This pod fits');
   await page.keyboard.press('Enter');
   await expect(tray).toHaveAttribute('data-locked', 'true');
-  // Missing-home focus: the first radio (or the picker's own Nightfall when nothing is eligible) holds focus, unchecked.
-  await expect(homePicker(page).locator(':focus')).toHaveCount(1);
-  const values = await homePicker(page).locator('input[type=radio]').evaluateAll(els => els.map(el => (el as HTMLInputElement).value));
+}
+
+test('keyboard plant with eligible homes: focus lands on the first unchecked radio, then Tab/Arrow/Enter reaches Nightfall', async ({ page, browserName }) => {
+  const plan = keyPlan('original', 'homes')!;
+  await open(page);
+  await keyboardPlant(page, plan);
+  await expectHomes(page, plan.homes);
+  await expect(homePicker(page).locator('input[type=radio]').first()).toBeFocused();
   await expect(homePicker(page).locator('input[type=radio]:checked')).toHaveCount(0);
-  if (values.length) await expect(homePicker(page).locator('input[type=radio]').first()).toBeFocused();
-  else await expect(pickerNightfall(page)).toBeFocused();
-  const home = values.length ? parseHexKey(values[values.length - 1]) : undefined;
-  await keyboardHomeAndNightfall(page, { home }, tab);
+  await keyboardHomeAndNightfall(page, { home: plan.homes[plan.homes.length - 1] }, traversalKey(browserName));
   await expect(page.locator('.night-counter')).toHaveText(/^Night 2 of 5/);
   // After Nightfall from the picker, focus returns to the next night's first pod to plant.
   await expect(page.locator('.pod-card:enabled').first()).toBeFocused();
+});
+
+test('keyboard plant with no eligible home: the visitor floats, the picker has no radios and its Nightfall holds focus', async ({ page, browserName }) => {
+  const plan = keyPlan('original', 'float')!;
+  await open(page);
+  await keyboardPlant(page, plan);
+  await expect(homePicker(page).locator('input[type=radio]')).toHaveCount(0);
+  await expect(pickerNightfall(page)).toBeFocused(); // QA B2: focus is not dropped when the canvas tabindex is restored
+  await expect(pickerNightfall(page)).toBeEnabled();
+  await keyboardHomeAndNightfall(page, { home: undefined }, traversalKey(browserName));
+  await expect(page.locator('.night-counter')).toHaveText(/^Night 2 of 5/);
+  await expect(page.locator('.visitor-panel')).toContainText('left because');
 });

@@ -1,4 +1,5 @@
 import { QUIET_HOLLOW_V7_DEALS } from '../../src/content/quiet-hollow-v7';
+import { eveningController, focusFootprint, ghost, moveFootprint, place, rotate, select, type EveningController } from '../../src/game/evening-controller';
 import { fillReadout } from '../../src/game/fill-progress';
 import { allHearts, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
 import { noPodFits } from '../../src/rules/pods';
@@ -69,3 +70,33 @@ const heartsWord = (n: number) => `${n} heart${n === 1 ? '' : 's'}`;
 /** The Dawn sentence the HUD and dialog show, from the rules' score. */
 export const scoreSentence = (s: DawnScore) =>
   `Score ${s.total} = ${heartsWord(s.hearts)} + ${s.quilt} for your biggest moss patch${s.fullMoon ? ` + ${s.fullMoon} Full Moon bonus` : ''}.`;
+
+export interface KeyPlan { readonly slot: number; readonly keys: readonly string[]; readonly homes: readonly Hex[] }
+/**
+ * A bounded, native key route for the opening night, found by replaying the pure controller the real keys drive:
+ * Enter on card `slot` (select + focus the footprint), then arrows / R, ending on a legal aim. `want` picks a plant
+ * that leaves eligible homes or none (the visitor floats). The browser then presses exactly these keys.
+ */
+export function keyPlan(id: DealId, want: 'homes' | 'float'): KeyPlan | null {
+  const game = start(id), sig = (s: EveningController) => `${s.selection!.slot}|${s.selection!.anchor ? `${s.selection!.anchor.q},${s.selection!.anchor.r}` : ''}|${s.selection!.direction}`;
+  for (let slot = 0; slot < game.drift.pods.length; slot++) {
+    const first = focusFootprint(select(eveningController(game), slot));
+    const seen = new Set([sig(first)]);
+    let frontier: { s: EveningController; keys: string[] }[] = [{ s: first, keys: [] }];
+    for (let depth = 0; depth <= 14 && frontier.length; depth++) {
+      const next: typeof frontier = [];
+      for (const { s, keys } of frontier) {
+        if (ghost(s)?.legal) {
+          const homes = eveningHomes(place(s).game).map(h => h.at);
+          if ((want === 'homes') === homes.length > 0) return { slot, keys, homes };
+        }
+        for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'r']) {
+          const moved = key === 'r' ? rotate(s) : moveFootprint(s, key);
+          if (!seen.has(sig(moved))) { seen.add(sig(moved)); next.push({ s: moved, keys: [...keys, key] }); }
+        }
+      }
+      frontier = next;
+    }
+  }
+  return null;
+}

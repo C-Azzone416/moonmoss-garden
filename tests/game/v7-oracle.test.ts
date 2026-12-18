@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUIET_HOLLOW_V7_DEALS } from '../../src/content/quiet-hollow-v7';
-import { routeFor } from '../visual/v7-oracle';
+import { keyPlan, routeFor } from '../visual/v7-oracle';
 
 // The browser specs trust the oracle, so check it here (cheaply) against the live deals.
 describe('v7 browser oracle', () => {
@@ -15,5 +15,9 @@ describe('v7 browser oracle', () => {
     const route = routeFor('original', { firstNight: 'float' });
     expect(route.steps[0].home).toBeUndefined();
     expect(route.final.floated).toBeGreaterThan(0);
+  });
+  it('finds real keyboard plans for both an eligible-home plant and a float on original night 1', () => {
+    expect(keyPlan('original', 'homes')?.homes.length).toBeGreaterThan(0);
+    expect(keyPlan('original', 'float')?.homes).toEqual([]);
   });
 });

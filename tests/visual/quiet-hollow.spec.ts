@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { fillReadout } from '../../src/game/fill-progress';
 import { CRITTERS, legalPlacements } from '../../src/rules';
 import { BEST_HOME_HEADING, CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
 import { pointAt } from './board-point';
@@ -31,7 +32,7 @@ async function fresh(page: Page, hollow: boolean, id: DealId = 'original') {
     await expect(page.locator('.upcoming-visitor')).toHaveText(visitors.slice(1).map((v, i) => `${nameOf(v)} · Night ${i + 2}`));
     await expect(page.locator('.offer-forecast')).toHaveText(/^Offered night 2: .+ · Offered night 3: /);
     await expect(page.locator('.plan-clue')).toHaveText(CHOOSE_PLAN_NOTE_COPY);
-    await expect(page.locator('.fill-readout')).toHaveText('Planted 0 of 14 hexes; the third star needs 13.');
+    await expect(page.locator('.fill-readout')).toHaveText(fillReadout(g)!) // the mooring is already planted: the rules, not a literal, say how many;
     for (const entry of await page.locator('.visitor-entry, .plan-clue').all()) await expect(entry).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-picker')).toBeHidden(); // nothing to choose before the first plant
     await evidence(page, 'night1-lineup');
