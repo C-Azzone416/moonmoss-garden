@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_PLAYABLE_ISLAND } from '../../src/content/first-playable';
-import { dawnSummary, fillReadout, fillTip } from '../../src/game/dawn-dialog';
+import { dawnSummary } from '../../src/game/dawn-dialog';
+import { fillReadout } from '../../src/game/fill-progress';
+import { dawnTip as tip } from '../../src/game/game-hud';
+const fillTip = (state: GameState) => { const t = tip(state); return /planted/.test(t) && /reach the next star/.test(t) ? t : null; };
 import { dawnScore, playGarden } from '../../src/rules/dawn';
 import { legalPlacements } from '../../src/rules/pods';
 import type { GameState } from '../../src/rules/game';

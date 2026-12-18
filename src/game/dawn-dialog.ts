@@ -1,18 +1,11 @@
 import { dawnScore, FULL_MOON_BONUS } from '../rules/dawn';
 import type { GameState } from '../rules/game';
-import { fillProgress, fillReadout } from './fill-progress';
+import { fillReadout } from './fill-progress';
 import { dawnTip, scoreSentence } from './game-hud';
 export { fillReadout };
 import { departedNotes } from './heart-reasons';
 
 let dialogId = 0;
-
-/** When points already reach the next star but fill holds it back, say so instead of "0 more points". */
-export function fillTip(state: GameState, score = dawnScore(state)): string | null {
-  const fill = fillProgress(state), { stars } = state.island.shape;
-  if (!fill || score.stars >= stars.length || score.total < stars[score.stars] || !fill.short) return null;
-  return `Tip: your points reach the next star, but ${fill.short} more ${fill.short === 1 ? 'hex' : 'hexes'} must be planted (${fill.filled} of ${fill.need}).`;
-}
 
 /** Every Dawn line, straight from the rules score; zero stars and a missed Full Moon are stated plainly. */
 export function dawnSummary(state: GameState) {
@@ -27,7 +20,7 @@ export function dawnSummary(state: GameState) {
         : `Full Moon: not earned. For +${FULL_MOON_BONUS}, every visitor must be here at Dawn with at least one heart.`,
       ...(fillReadout(state) ? [fillReadout(state)!] : []),
       ...departedNotes(state),
-      fillTip(state, score) ?? dawnTip(state, score),
+      dawnTip(state, score),
     ],
   };
 }
