@@ -13,7 +13,7 @@ import { FIRST_PLAYABLE_ISLAND } from './first-playable';
  */
 export const QUIET_HOLLOW_V7_SEED = 3;
 export const QUIET_HOLLOW_V7_CLUE =
-  'Each visitor chooses a home from the open spots, even a quiet one. Fill 13 of 14 hexes for the third star: longer pods leave less room for mistakes.';
+  'Fit pairs and trios, then choose where visitors settle. Aim for 13 of 14 planted hexes.';
 
 const moss: Cell = { terrain: 'moss', chime: false };
 const pond: Cell = { terrain: 'pond', chime: false };
@@ -53,7 +53,7 @@ export interface QuietHollowV7Deal {
   readonly island: GardenIsland;
 }
 
-/** PROVISIONAL bags: 3 trihexes + 5 duos each. Order only matters through the seeded shuffle. */
+/** PROVISIONAL bags of 8 pods; trihex counts differ per deal (original 4, chime-first 3, moss-first 2). Order only matters through the seeded shuffle. */
 export const QUIET_HOLLOW_V7_DEALS = [
   {
     id: 'original', label: 'Original', seed: 3,
