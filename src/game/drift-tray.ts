@@ -45,7 +45,8 @@ export function trayPresentation(state: EveningController) {
         // Trihex art is drawn at the real direction, so the card needs no CSS rotation.
         art: pod.extension ? podCardArtSvg(pod, { direction: (aimed && direction ? direction : 0) as Direction, size: 'desktop', marks: TERRAIN_MARKS }) : null,
         shapeWord: shape === 'pair' ? '' : ` · ${shape}`,
-        chime: cells.some(cell => cell.chime),
+        // Trihex art carries its own chime mark on the tile; only pair cards get the legend chip.
+        chime: !pod.extension && pod.halves.some(half => half.chime),
         halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
         angle: !pod.extension && aimed && direction ? -direction * 60 : 0,
         detail: misfit === i ? 'Does not fit' : cells.map(cellDetail).join(' + '),

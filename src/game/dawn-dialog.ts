@@ -1,23 +1,17 @@
 import { dawnScore, FULL_MOON_BONUS } from '../rules/dawn';
 import type { GameState } from '../rules/game';
+import { fillProgress, fillReadout } from './fill-progress';
 import { dawnTip, scoreSentence } from './game-hud';
+export { fillReadout };
 import { departedNotes } from './heart-reasons';
 
 let dialogId = 0;
 
-/** Planted-hex progress, e.g. "Planted 9 of 14 hexes; the third star needs 13." Null on islands with no fill target. */
-export function fillReadout(state: GameState, score = dawnScore(state)): string | null {
-  const need = state.island.shape.minimumFilled;
-  if (need === undefined || score.filled === undefined) return null;
-  return `Planted ${score.filled} of ${state.island.shape.hexes.length} hexes; the third star needs ${need}.`;
-}
-
 /** When points already reach the next star but fill holds it back, say so instead of "0 more points". */
 export function fillTip(state: GameState, score = dawnScore(state)): string | null {
-  const { stars, minimumFilled } = state.island.shape;
-  if (minimumFilled === undefined || score.filled === undefined || score.stars >= stars.length || score.total < stars[score.stars]) return null;
-  const short = minimumFilled - score.filled;
-  return short > 0 ? `Tip: your points reach the next star, but ${short} more ${short === 1 ? 'hex' : 'hexes'} must be planted (${score.filled} of ${minimumFilled}).` : null;
+  const fill = fillProgress(state), { stars } = state.island.shape;
+  if (!fill || score.stars >= stars.length || score.total < stars[score.stars] || !fill.short) return null;
+  return `Tip: your points reach the next star, but ${fill.short} more ${fill.short === 1 ? 'hex' : 'hexes'} must be planted (${fill.filled} of ${fill.need}).`;
 }
 
 /** Every Dawn line, straight from the rules score; zero stars and a missed Full Moon are stated plainly. */
@@ -31,7 +25,7 @@ export function dawnSummary(state: GameState) {
       scoreSentence(score),
       score.fullMoon ? `Full Moon +${score.fullMoon} — every visitor is here at Dawn with at least one heart.`
         : `Full Moon: not earned. For +${FULL_MOON_BONUS}, every visitor must be here at Dawn with at least one heart.`,
-      ...(fillReadout(state, score) ? [fillReadout(state, score)!] : []),
+      ...(fillReadout(state) ? [fillReadout(state)!] : []),
       ...departedNotes(state),
       fillTip(state, score) ?? dawnTip(state, score),
     ],

@@ -56,3 +56,14 @@ describe('trihex drift tray cards', () => {
     expect(trayControls(choose).undo.hidden).toBe(false);
   });
 });
+
+describe('trihex chime cue', () => {
+  it('lives only on the tile art, with no duplicate card chip; pairs keep their single chip', () => {
+    const offers = trayPresentation(withPods([bent])).offers;
+    expect(offers[0].chime).toBe(false);
+    expect(offers[0].art!.match(/pod-art-chime/g)).toHaveLength(1);
+    expect(offers[0].label).toContain('pond with wind chime');
+    const pair: Pod = { id: 'chime-pair', halves: [{ terrain: 'moss', chime: true }, { terrain: 'pond', chime: false }] };
+    expect(trayPresentation(withPods([pair])).offers[0].chime).toBe(true);
+  });
+});
