@@ -7,13 +7,13 @@ import { FIRST_PLAYABLE_ISLAND } from './first-playable';
  * requirement. It is a separate module: the legacy Quiet Hollow, its deals and the Tutorial
  * are untouched and stay available as data fixtures.
  *
- * PROVISIONAL: the pod inventories and the star targets below are drafts until the
- * certificates in tests/data/quiet-hollow-v7-certificates.ts are replayed (tests/quiet-hollow-v7.test.ts).
- * Nothing here is wired into the picker; activation belongs to the controls slice.
+ * Inventories and per-deal star targets are certified by replaying the static routes in
+ * tests/data/quiet-hollow-v7-certificates.ts (tests/quiet-hollow-v7.test.ts). Nothing here is
+ * wired into the picker; activation belongs to the controls slice.
  */
 export const QUIET_HOLLOW_V7_SEED = 3;
 export const QUIET_HOLLOW_V7_CLUE =
-  'Each visitor chooses a home from the open spots, even a quiet one. Fill 13 of 14 hexes for the third star: longer pods leave less room for mistakes.';
+  'Fit pairs and trios, then choose where visitors settle. Aim for 13 of 14 planted hexes.';
 
 const moss: Cell = { terrain: 'moss', chime: false };
 const pond: Cell = { terrain: 'pond', chime: false };
@@ -42,9 +42,10 @@ const visitor = (id: string) => QUIET_HOLLOW_ISLAND.visitors.find(v => v.id === 
 export const QUIET_HOLLOW_V7_SHAPE: IslandShape = {
   id: 'quiet-hollow', name: 'Quiet Hollow', mooring: hex(0, 0), nights: 5,
   hexes: QUIET_HOLLOW_ISLAND.shape.hexes,
-  stars: [11, 16, 21], // PROVISIONAL draft targets
+  stars: [10, 15, 20],
   minimumFilled: 13,
 };
+const shapeWith = (stars: IslandShape['stars']): IslandShape => ({ ...QUIET_HOLLOW_V7_SHAPE, stars });
 
 export interface QuietHollowV7Deal {
   readonly id: string;
@@ -53,7 +54,7 @@ export interface QuietHollowV7Deal {
   readonly island: GardenIsland;
 }
 
-/** PROVISIONAL bags: 3 trihexes + 5 duos each. Order only matters through the seeded shuffle. */
+/** Bags of 8 pods; trihex counts differ per deal (original 4, chime-first 3, moss-first 2). Order only matters through the seeded shuffle. */
 export const QUIET_HOLLOW_V7_DEALS = [
   {
     id: 'original', label: 'Original', seed: 3,
@@ -62,16 +63,14 @@ export const QUIET_HOLLOW_V7_DEALS = [
   },
   {
     id: 'chime-first', label: 'Chime & Quiet', seed: 11,
-    island: { shape: QUIET_HOLLOW_V7_SHAPE, settlement: 'choose', visitors: ['ringo', 'nib', 'pip', 'ripple', 'pebble'].map(visitor),
+    island: { shape: shapeWith([8, 12, 15]), settlement: 'choose', visitors: ['ringo', 'nib', 'pip', 'ripple', 'pebble'].map(visitor),
       pods: pods('chiming-flowers', 'flower-bank', 'moss-run', 'moss-bank', 'stone-ridge', 'still-water', 'pond-bank', 'meadow-run') },
   },
   {
     id: 'moss-first', label: 'Moss & Moonwater', seed: 23,
-    island: { shape: QUIET_HOLLOW_V7_SHAPE, settlement: 'choose', visitors: ['pip', 'nib', 'ringo', 'ripple', 'pebble'].map(visitor),
+    island: { shape: shapeWith([10, 15, 19]), settlement: 'choose', visitors: ['pip', 'nib', 'ringo', 'ripple', 'pebble'].map(visitor),
       pods: pods('moss-bank', 'moss-bend', 'pond-bank', 'still-water', 'chiming-flowers', 'flower-bank', 'stone-bank', 'chime-bend') },
   },
 ] as const satisfies readonly QuietHollowV7Deal[];
 
 export const QUIET_HOLLOW_V7_ISLAND: GardenIsland = QUIET_HOLLOW_V7_DEALS[0].island;
-/** True until tests/quiet-hollow-v7.test.ts certifies inventories and targets. */
-export const QUIET_HOLLOW_V7_PROVISIONAL = true;
