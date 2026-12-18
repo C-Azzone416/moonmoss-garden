@@ -86,8 +86,7 @@ export function createAtmosphere(app: Application): Atmosphere {
 
   const tick = (ticker: { deltaMS: number }) => { if (motion.matches) return; t += ticker.deltaMS / 1000; draw(); };
   app.ticker.add(tick);
-  const onResize = () => layout();
-  window.addEventListener('resize', onResize);
+  app.renderer.on('resize', layout);
   motion.addEventListener('change', draw);
   layout();
   let destroyed = false;
@@ -96,7 +95,7 @@ export function createAtmosphere(app: Application): Atmosphere {
       if (destroyed) return;
       destroyed = true;
       app.ticker.remove(tick);
-      window.removeEventListener('resize', onResize);
+      app.renderer.off('resize', layout);
       motion.removeEventListener('change', draw);
       root.destroy({ children: true });
       skyWash.destroy();
