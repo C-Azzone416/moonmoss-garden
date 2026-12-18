@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { parseHexKey, type Hex } from '../../src/rules';
+import { type Hex } from '../../src/rules';
 import { pointAt } from './board-point';
 import { keyPlan, routeFor, type KeyPlan } from './v7-oracle';
 import { chooseHome, expectHomes, finishNight, homePicker, homeRadio, keyboardHomeAndNightfall, pickerNightfall, plantOffered, traversalKey } from './v7-route';
