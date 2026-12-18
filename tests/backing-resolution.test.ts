@@ -14,9 +14,10 @@ describe('backingResolution', () => {
     const hi = backingResolution(3200, 1800, 2);
     expect(3200 * 1800 * hi * hi).toBeLessThanOrEqual(LARGE_BACKING_PIXELS * 1.001);
   });
-  it('never exceeds the native ratio or falls below the floor', () => {
+  it('never exceeds the native ratio and honors the cap at extreme sizes', () => {
     expect(backingResolution(2722, 1534, 0.5)).toBe(0.5);
-    expect(backingResolution(8000, 6000, 1)).toBe(0.5);
+    const huge = backingResolution(8000, 6000, 1);
+    expect(8000 * 6000 * huge * huge).toBeLessThanOrEqual(LARGE_BACKING_PIXELS * 1.001);
     expect(backingResolution(100, 100, 0)).toBe(1);
   });
 });

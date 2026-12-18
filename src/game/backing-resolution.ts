@@ -4,14 +4,12 @@ import type { Application } from 'pixi.js';
 export const NATIVE_CSS_AREA = 2_500_000;
 /** Above that area the WebGL backing store targets this many physical pixels. */
 export const LARGE_BACKING_PIXELS = 1_800_000;
-/** The floor keeps a very large viewport from dropping to an unreadable backing store. */
-export const MIN_RESOLUTION = 0.5;
 
 /** Pixi resolution (backing pixels per CSS pixel) for a CSS viewport and device pixel ratio. */
 export function backingResolution(cssWidth: number, cssHeight: number, dpr: number): number {
   const native = dpr > 0 ? dpr : 1, area = cssWidth * cssHeight;
   if (!(area > NATIVE_CSS_AREA)) return native;
-  return Math.min(native, Math.max(MIN_RESOLUTION, Math.sqrt(LARGE_BACKING_PIXELS / area)));
+  return Math.min(native, Math.sqrt(LARGE_BACKING_PIXELS / area));
 }
 
 /**
@@ -30,7 +28,7 @@ export function fitBackingToWindow(app: Application) {
   // Moving the window to another display changes the ratio without a resize event.
   const watch = () => {
     const query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-    query.addEventListener('change', () => { app.resize(); watch(); }, { once: true });
+    query.addEventListener('change', () => { app.queueResize(); watch(); }, { once: true });
   };
   watch();
 }
