@@ -61,7 +61,8 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },
   });
-  // Visitor wishes live in the visitor panel and the HUD reference, not the shell.
+  // Explicit-home choices sit first inside the Visitors section (hidden unless the island asks for one).
+  visitors.element.prepend(session.homes);
   session.shell.querySelector('h1')!.textContent = options.dealLabel ? `${content.shape.name} — ${options.dealLabel}` : content.shape.name;
   composition.append(session.shell, slot, session.element, panels, dawn.element);
   overlay.append(composition);

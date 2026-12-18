@@ -1,0 +1,32 @@
+.home-picker {
+  margin: 0;
+  padding: 0.6rem 0.9rem 0.8rem;
+  border: 1px solid #829b78;
+  border-radius: 0.7rem;
+  background: #f5f3df;
+  color: #263c30;
+}
+.home-picker[hidden] { display: none; }
+.home-picker legend { padding: 0 0.3rem; font-weight: 700; }
+.home-picker .home-picker-note,
+.home-picker .home-picker-summary { margin: 0.2rem 0 0.4rem; }
+.home-picker .home-picker-summary:empty { display: none; }
+.home-picker .home-picker-options { display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; }
+.home-picker .home-picker-option {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.4rem 0.7rem; min-height: 2.25rem;
+  border: 1px solid #829b78; border-radius: 0.5rem; background: #fffdf8; cursor: pointer;
+}
+.home-picker .home-picker-option:has(input:checked) { background: #dfe9d4; border-color: #263c30; font-weight: 700; }
+.home-picker .home-picker-option:has(input:focus-visible) { outline: 3px solid #263c30; outline-offset: 2px; }
+.home-picker .home-picker-nightfall { cursor: pointer; padding: 0.45rem 0.8rem; margin-top: 0.3rem; }
+@media (forced-colors: active) {
+  .home-picker .home-picker-option:has(input:checked) { outline: 2px solid Highlight; }
+}
+/* Inside the Visitors section of a play run. */
+.visitor-panel > .home-picker { margin: 0 0 8px; min-width: 0; box-sizing: border-box; border-width: 2px; border-color: var(--ink, #263c30); border-radius: 12px; }
+.visitor-panel .home-picker .home-picker-options { flex-direction: column; flex-wrap: nowrap; }
+.visitor-panel .home-picker .home-picker-option { min-height: 44px; }
+.visitor-panel .home-picker .home-picker-nightfall { min-height: 44px; font: 600 16px var(--font-display); color: var(--cream); background: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
+.visitor-panel .home-picker .home-picker-nightfall:disabled { opacity: 0.55; cursor: not-allowed; }
+.visitor-panel .home-picker .home-picker-nightfall:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }

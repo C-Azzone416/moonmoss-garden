@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { createBoardView } from '../../src/game/board-view';
+import { BOARD_HEX_SIZE as size } from '../../src/game/critter-presentation';
+import { hexCenter } from '../../src/game/geometry';
+import { chosenSummary, homePickerModel, homePrompt, nightfallGate, reconcileHome } from '../../src/game/home-picker';
+import { eveningController } from '../../src/game/evening-controller';
+import { planNightfall } from '../../src/game/nightfall-motion';
+import {
+  endEvening, eveningHomes, hex, hexEquals, legalPlacements, newGame, plantEvening, undo,
+  type Cell, type CritterKind, type GameState, type GardenIsland, type Pod,
+} from '../../src/rules';
+
+const moss: Cell = { terrain: 'moss', chime: false };
+const pond: Cell = { terrain: 'pond', chime: false };
+const duo = (i: number): Pod => ({ id: `d${i}`, halves: [moss, pond] });
+const tri: Pod = { id: 'tri', halves: [moss, pond], extension: { cell: moss, turn: 1 } };
+const shape = (n: number) => ({ id: 'l', name: 'L', nights: 3, stars: [1, 2, 3] as [number, number, number], mooring: hex(0, 0),
+  hexes: Array.from({ length: n }, (_, q) => hex(q, 0)) });
+const island = (settlement: 'auto' | 'choose' | undefined, kinds: CritterKind[], pods: Pod[] = Array.from({ length: 6 }, (_, i) => duo(i)), n = 8): GardenIsland =>
+  ({ shape: shape(n), visitors: kinds.map((kind, i) => ({ id: `v${i}`, kind, name: `V${i}` })), pods, ...(settlement ? { settlement } : {}) });
+const planted = (g: GameState) => plantEvening(g, 0, legalPlacements(g.board, g.drift.pods[0])[0]);
+
+describe('home picker model', () => {
+  it('is dormant outside choose islands, before planting, and at dawn', () => {
+    const auto = planted(newGame(island(undefined, ['axolotl', 'axolotl', 'axolotl']), 1));
+    expect(homePickerModel(auto)).toBeNull();
+    const choose = newGame(island('choose', ['axolotl', 'axolotl', 'axolotl']), 1);
+    expect(homePickerModel(choose)).toBeNull(); // pods still fit: nothing to choose yet
+    expect(homePickerModel({ ...planted(choose), phase: 'dawn' })).toBeNull();
+  });
+
+  it('after planting lists exactly the rules\' eligible homes, best first, zero hearts included, no default', () => {
+    const g = planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2));
+    const model = homePickerModel(g)!;
+    expect(model.reason).toBe('planted');
+    expect(model.required).toBe(true);
+    expect(model.homes.map(h => [h.at, h.hearts])).toEqual(eveningHomes(g).map(s => [s.at, s.hearts]));
+    expect(model.homes.some(h => h.hearts === 0)).toBe(true); // goat-kid with no chimes
+    expect(model.homes[0].label).toMatch(/^(Row 1, spot \d+|The mooring) · \d hearts?$/);
+    expect(reconcileHome(model, null)).toBeNull(); // nothing is chosen for the player
+  });
+
+  it('keeps one authoritative choice and drops it when it is not eligible', () => {
+    const g = planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2));
+    const model = homePickerModel(g)!;
+    const second = model.homes[1].at;
+    expect(reconcileHome(model, second)).toEqual(second);
+    expect(reconcileHome(model, hex(40, 40))).toBeNull();
+    expect(reconcileHome(null, second)).toBeNull();
+  });
+
+  it('resets on Undo: a different question has a different signature and no model', () => {
+    const g = planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2));
+    const model = homePickerModel(g)!;
+    const back = undo(g);
+    expect(homePickerModel(back)).toBeNull();
+    expect(reconcileHome(homePickerModel(back), model.homes[0].at)).toBeNull();
+    const again = planted(back);
+    expect(again.board).not.toBe(g.board); // the session keys its choice on board identity
+  });
+});
+
+describe('Nightfall gate', () => {
+  const g = planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2));
+  const model = homePickerModel(g)!;
+
+  it('is unavailable until a valid choice, then hands that exact home to the rules', () => {
+    expect(nightfallGate(g, null)).toMatchObject({ ok: false, reason: expect.stringContaining('Choose a home for V0') });
+    expect(nightfallGate(g, hex(40, 40)).ok).toBe(false);
+    for (const choice of [model.homes[0], model.homes[model.homes.length - 1]]) {
+      const gate = nightfallGate(g, choice.at);
+      expect(gate).toEqual({ ok: true, home: choice.at });
+      const plan = planNightfall(g, (gate as { home: typeof choice.at }).home);
+      expect(plan.finalState).toEqual(endEvening(g, choice.at));
+      expect(plan.visitor).toMatchObject({ status: 'settled', hearts: choice.hearts });
+      expect(hexEquals((plan.visitor as { at: typeof choice.at }).at, choice.at)).toBe(true);
+    }
+    expect(() => planNightfall(g)).toThrow(/Choose a home/); // the rules still refuse an unchosen home
+  });
+
+  it('keeps auto islands exactly as before', () => {
+    const auto = newGame(island(undefined, ['axolotl', 'axolotl', 'axolotl']), 1);
+    expect(nightfallGate(auto, null).ok).toBe(false);
+    expect(nightfallGate(planted(auto), null)).toEqual({ ok: true });
+  });
+
+  it('summarises the chosen home truthfully, and only for a valid choice', () => {
+    const pick = model.homes[0];
+    const text = chosenSummary(g, model, pick.at);
+    const plan = planNightfall(g, pick.at);
+    expect(text).toContain(`V0 would settle at ${pick.label}`);
+    for (const r of plan.residents) expect(text).toContain(`${r.before} hearts`.replace('1 hearts', '1 heart'));
+    expect(chosenSummary(g, model, null)).toBe('');
+    expect(homePrompt(model)).toMatch(/Pod planted\. Choose tonight's home for V0/);
+  });
+});
+
+describe('no-fit', () => {
+  // Three-hex line: mooring plus two wild hexes; trihexes cannot fit but Nightfall is still allowed.
+  const stuck = (kinds: CritterKind[]) => newGame(island('choose', kinds, [tri, tri, tri, tri, tri, tri], 3), 1);
+
+  it('asks for a home when the offers truly cannot fit, with no planting', () => {
+    const g = stuck(['goat-kid', 'goat-kid', 'goat-kid']);
+    const model = homePickerModel(g)!;
+    expect(model.reason).toBe('no-fit');
+    expect(model.homes.map(h => h.at)).toEqual(eveningHomes(g).map(s => s.at));
+    expect(model.required).toBe(true);
+    expect(homePrompt(model)).toMatch(/^No offered pod fits/);
+    expect(nightfallGate(g, null).ok).toBe(false);
+    const choice = model.homes[model.homes.length - 1];
+    expect(nightfallGate(g, choice.at)).toEqual({ ok: true, home: choice.at });
+    expect(planNightfall(g, choice.at).finalState.night).toBe(2);
+  });
+
+  it('floats automatically, with Nightfall possible, when no home is eligible', () => {
+    const g = stuck(['axolotl', 'axolotl', 'axolotl']); // no pond planted: nowhere to settle
+    const model = homePickerModel(g)!;
+    expect(model.homes).toHaveLength(0);
+    expect(model.required).toBe(false);
+    expect(homePrompt(model)).toMatch(/^None of these pods fit, and V0 has no free home and will float away/);
+    expect(nightfallGate(g, null)).toEqual({ ok: true });
+    const plan = planNightfall(g);
+    expect(plan.visitor.status).toBe('floated');
+    expect(plan.finalState.floated).toBe(1);
+  });
+});
+
+describe('board home markers', () => {
+  const g = planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2));
+  const board = createBoardView(g.board, g.residents);
+  const model = homePickerModel(g)!;
+
+  it('marks only candidates, distinguishes the chosen one, and hit-tests them', () => {
+    board.setHomes(model.homes.map(h => h.at), model.homes[1].at);
+    const layer = board.view.children.find(c => c.label === 'home-markers')!;
+    expect(layer.children).toHaveLength(model.homes.length);
+    expect(layer.children.filter(c => c.label === 'home-marker-chosen')).toHaveLength(1);
+    const at = model.homes[2].at;
+    const hit = board.homeAt(hexCenter(at, size));
+    expect(hit && hexEquals(hit, at)).toBe(true);
+    const noHome = g.board.island.hexes.find(h => !model.homes.some(m => hexEquals(m.at, h)))!;
+    expect(board.homeAt(hexCenter(noHome, size))).toBeNull();
+    expect(board.homeAt(null)).toBeNull();
+  });
+
+  it('survives board updates and clears on demand', () => {
+    board.setHomes(model.homes.map(h => h.at), null);
+    board.update(eveningController(g));
+    expect(board.view.children.find(c => c.label === 'home-markers')!.children).toHaveLength(model.homes.length);
+    board.setHomes([], null);
+    expect(board.view.children.find(c => c.label === 'home-markers')!.children).toHaveLength(0);
+    expect(board.homeAt(hexCenter(model.homes[0].at, size))).toBeNull();
+  });
+});
+
+describe('model caching', () => {
+  it('computes once per immutable snapshot and never shares across snapshots', () => {
+    const g = planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2));
+    expect(homePickerModel(g)).toBe(homePickerModel(g));
+    expect(homePickerModel(planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2)))).not.toBe(homePickerModel(g));
+    const none = newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2);
+    expect(homePickerModel(none)).toBeNull();
+    expect(homePickerModel(none)).toBeNull();
+  });
+});
