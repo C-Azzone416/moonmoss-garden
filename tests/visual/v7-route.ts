@@ -7,17 +7,17 @@ import { pointAt } from './board-point';
  * route (exact offered pod ID, anchor, turn, and for 'choose' islands the exact home); nothing is
  * searched, defaulted or invented here. It ships nothing and touches no source.
  */
-export type HomeChoice =
-  | { readonly at: Hex }        // an explicit eligible home, selected through its radio (value = hexKey)
-  | { readonly float: true };   // the picker is asked but offers no home: the visitor floats away
-
+/**
+ * One certified night, in the certificate's own Step shape. `take: null` is a no-fit night (nothing is planted,
+ * the picker is already open). `home` omitted means the certificate says no home was eligible: the visitor floats.
+ */
 export interface V7Step {
-  /** Exact offered pod ID. Omit for a certified no-fit night (nothing is planted, the picker is asked at once). */
-  readonly take?: string;
+  readonly take: string | null;
   readonly anchor?: Hex;
   readonly direction?: Direction;
-  readonly home: HomeChoice;
+  readonly home?: Hex;
 }
+type HomeChoice = Pick<V7Step, 'home'>;
 
 /** Button/radio traversal key per engine: Safari's default navigation uses Option+Tab (as in empty-ground and dawn-visitor-chime). */
 export const traversalKey = (browserName: string) => browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -38,7 +38,7 @@ export const pickerNightfall = (page: Page) => homePicker(page).locator('.home-p
 /** Select a pod, press R `direction` times, aim at the anchor, and click to plant. Returns the aim point. */
 export async function plantOffered(page: Page, step: Pick<V7Step, 'take' | 'anchor' | 'direction'>, opts: DriveOptions = {}) {
   const { take, anchor, direction = 0 } = step;
-  if (take === undefined || !anchor) throw new Error('plantOffered needs an exact pod ID and anchor');
+  if (take === null || !anchor) throw new Error('plantOffered needs an exact pod ID and anchor');
   await page.locator(`[data-pod-id="${take}"]`).click();
   for (let i = 0; i < direction; i++) await page.keyboard.press('r');
   const point = await pointAt(page, opts.hollow ?? true, anchor.q, anchor.r);
@@ -72,17 +72,26 @@ export async function pickerNightfallPress(page: Page) {
 }
 
 /**
- * One whole certified night: plant (unless no-fit), choose the home (unless it floats), Nightfall.
- * A no-fit night is skipped by certificate: there is no take, the picker is already open.
+ * One whole certified night: plant (unless no-fit), choose the certified home (or assert none is offered),
+ * then Nightfall from the picker.
  */
 export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = {}) {
-  const noFit = step.take === undefined;
-  if (!noFit) await plantOffered(page, step, opts);
+  if (step.take !== null) await plantOffered(page, step, opts);
   await expect(homePicker(page)).toBeVisible();
-  if (opts.keyboard) return keyboardHomeAndNightfall(page, step.home, opts.tab);
-  if ('at' in step.home) await chooseHome(page, step.home.at);
+  if (opts.keyboard) return keyboardHomeAndNightfall(page, step, opts.tab);
+  if (step.home) await chooseHome(page, step.home);
   else await expect(homePicker(page).locator('input[type=radio]')).toHaveCount(0);
   await pickerNightfallPress(page);
+}
+
+/** Replay a whole certified route, optionally observing each night after it lands. */
+export async function replayRoute(page: Page, steps: readonly V7Step[], opts: DriveOptions = {},
+  after?: (index: number, step: V7Step) => Promise<void>) {
+  for (const [i, step] of steps.entries()) {
+    await expect(page.locator('.night-counter')).toContainText(`Night ${i + 1} of ${steps.length}`);
+    await driveNight(page, step, opts);
+    if (after) await after(i, step);
+  }
 }
 
 const MAX_KEYS = 40;
@@ -93,17 +102,17 @@ const activeValue = (page: Page) => page.evaluate(() => (document.activeElement 
  * arrow to the exact home's radio, Tab to the picker's Nightfall, Enter. Bounded; fails loudly if focus never arrives.
  * It proves only this scripted path, not general keyboard access.
  */
-export async function keyboardHomeAndNightfall(page: Page, home: HomeChoice, tab = 'Tab') {
+export async function keyboardHomeAndNightfall(page: Page, { home }: HomeChoice, tab = 'Tab') {
   const onRadio = () => page.evaluate(() => !!document.activeElement?.closest('.home-picker') && (document.activeElement as HTMLInputElement).type === 'radio');
   const onNightfall = () => page.evaluate(() => document.activeElement?.classList.contains('home-picker-nightfall') ?? false);
-  if ('at' in home) {
-    const wanted = hexKey(home.at);
+  if (home) {
+    const wanted = hexKey(home);
     for (let i = 0; i < MAX_KEYS && !(await onRadio()); i++) await page.keyboard.press(tab);
     expect(await onRadio(), 'Tab reached the home radios').toBe(true);
     for (let i = 0; i < MAX_KEYS && (await activeValue(page)) !== wanted; i++) await page.keyboard.press('ArrowDown');
     expect(await activeValue(page)).toBe(wanted);
-    if (!(await homeRadio(page, home.at).isChecked())) await page.keyboard.press('Space');
-    await expect(homeRadio(page, home.at)).toBeChecked();
+    if (!(await homeRadio(page, home).isChecked())) await page.keyboard.press('Space');
+    await expect(homeRadio(page, home)).toBeChecked();
   }
   for (let i = 0; i < MAX_KEYS && !(await onNightfall()); i++) await page.keyboard.press(tab);
   expect(await onNightfall(), 'Tab reached the picker Nightfall').toBe(true);
