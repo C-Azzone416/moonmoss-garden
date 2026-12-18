@@ -68,7 +68,7 @@ describe('game HUD', () => {
     hud.update(state);
     expect(message.textContent).toBe('');
     expect(explanation.textContent).toBe(scoreExplanation(state));
-    expect(explanation.textContent).toBe(`Dawn score = all hearts + size of your biggest moss patch, +4 Full Moon if all ${state.island.visitors.length} visitors settle and keep a heart. Stars at ${state.island.shape.stars.join(' / ')}.`);
+    expect(explanation.textContent).toBe(`Dawn score = all hearts + size of your biggest moss patch. Full Moon adds 4 points if all ${state.island.visitors.length} visitors are here at Dawn with at least one heart each. Stars at ${state.island.shape.stars.join(' / ')}.`);
   });
 
   it('writes the Dawn score as one plain sentence with plurals and Full Moon only when earned', () => {

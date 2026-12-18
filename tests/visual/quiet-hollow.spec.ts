@@ -55,18 +55,47 @@ async function evidence(page: Page, label: string) {
   await page.screenshot({ path: `${env.QUIET_HOLLOW_EVIDENCE}/${test.info().project.name}-${page.viewportSize()!.width}-${label}.png` });
 }
 
+// Original, seed 3. A different legal choice must not advance the lineup or
+// consume an offer until the player accepts it at Nightfall.
+async function undoDetour(page: Page, night: 1 | 3) {
+  const tray = page.locator('.drift-tray'), panel = page.locator('.visitor-panel');
+  const forecast = panel.locator('.offer-forecast');
+  const offers = await tray.getAttribute('data-offers'), before = await forecast.innerText();
+  const heading = night === 1 ? 'Nib' : 'Ringo';
+  const [id, q, r, d] = night === 1 ? ['stone-bank', 0, -2, 5] as const : ['chiming-flowers', 2, -1, 4] as const;
+  await page.locator(`[data-pod-id="${id}"]`).click();
+  for (let i = 0; i < d; i++) await page.keyboard.press('r');
+  const at = await pointAt(page, true, q, r);
+  await page.mouse.move(at.x, at.y);
+  await expect(panel).toContainText(night === 1 ? 'Nib would float away' : 'Pebble: 3 → 2 hearts (−1)');
+  await page.mouse.click(at.x, at.y);
+  await expect(tray).toHaveAttribute('data-locked', 'true');
+  await expect(forecast).toHaveText(before);
+  await expect(panel.locator('h3')).toContainText(heading);
+  await expect(panel).not.toContainText('Nib floated away');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(tray).toHaveAttribute('data-locked', 'false');
+  await expect(tray).toHaveAttribute('data-offers', offers!);
+  await expect(forecast).toHaveText(before);
+  await expect(panel.locator('h3')).toContainText(heading);
+  await expect(page.locator('.game-hud')).toContainText(night === 1 ? 'Hearts: 0' : 'Hearts: 4');
+}
+
 async function play(page: Page, hollow: boolean) {
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
   for (const [i, step] of (hollow ? l2 : l1).entries()) {
     await expect(page.locator('.night-counter')).toHaveText(`Night ${i + 1} of ${hollow ? l2.length : l1.length}`);
+    if (hollow && page.viewportSize()!.width === small.width && (i === 0 || i === 2)) {
+      await undoDetour(page, i === 0 ? 1 : 3);
+    }
     await page.locator(`[data-pod-id="${step.id}"]`).click();
     for (let j = 0; j < step.d; j++) await page.keyboard.press('r');
     const point = await pointAt(page, hollow, step.q, step.r);
     await page.mouse.move(point.x, point.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     const panel = page.locator('.visitor-panel');
-    await expect(panel).toContainText(`would settle here with ${hollow ? [1, 3, 1, 2, 3][i] : 1} heart`);
-    if (hollow && i === 1) await expect(panel).toContainText('Pebble would settle here with 3 hearts');
+    await expect(panel).toContainText(new RegExp(`would settle at (?:the mooring|row [1-5], spot [1-5]) with ${hollow ? [1, 3, 1, 2, 3][i] : 1} heart`));
+    if (hollow && i === 1) await expect(panel).toContainText('Pebble would settle at row 1, spot 3 with 3 hearts');
     await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
     await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
     if (hollow) {
@@ -98,6 +127,11 @@ async function play(page: Page, hollow: boolean) {
     await page.mouse.click(point.x, point.y);
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-locked', 'true');
     await page.getByRole('button', { name: 'Nightfall', exact: true }).click();
+    if (hollow) {
+      if (i === 0) await expect(panel).toContainText('Nib settled with 1 heart');
+      if (i < 3) await expect(panel.locator('.offer-forecast')).toHaveText(new RegExp(`^Offered night ${i + 3}:`));
+      else await expect(panel.locator('.offer-forecast')).toHaveCount(0);
+    }
   }
   await expect(page.locator('.night-counter')).toHaveText(`Night ${hollow ? l2.length : l1.length} of ${hollow ? l2.length : l1.length} · Dawn`);
   const sentence = hollow ? 'Score 20 = 12 hearts + 4 for your biggest moss patch + 4 Full Moon bonus.' : 'Score 9 = 3 hearts + 2 for your biggest moss patch + 4 Full Moon bonus.';
@@ -146,9 +180,8 @@ test('wide direct Quiet Hollow → Dawn → fresh Restart keeps clues and previe
 });
 
 
-test('selected Chime & Quiet deal survives a complete run and Restart', async ({ page }) => {
+for (const deal of QUIET_HOLLOW_DEALS.filter(d => d.id !== 'original')) test(`selected ${deal.label} deal survives a complete run and Restart`, async ({ page }) => {
   test.setTimeout(60_000);
-  const deal = QUIET_HOLLOW_DEALS.find(candidate => candidate.label === 'Chime & Quiet')!;
   await page.setViewportSize(small);
   await page.goto('/');
   const select = page.getByLabel('Quiet Hollow deal');
@@ -161,7 +194,7 @@ test('selected Chime & Quiet deal survives a complete run and Restart', async ({
   const panel = page.locator('.visitor-panel');
   const offers = JSON.stringify(newGame(deal.island, deal.seed).drift.pods.map(pod => pod.id));
   await expect(title).toContainText(deal.label);
-  await evidence(page, 'chime-deal-night1');
+  await evidence(page, `${deal.id}-night1`);
   await expect(tray).toHaveAttribute('data-offers', offers);
   await expect(page.locator('.pod-card').first()).toBeFocused();
   const openingTitle = await title.textContent();

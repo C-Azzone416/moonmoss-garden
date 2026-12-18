@@ -1,4 +1,5 @@
 import { allHearts } from './critters';
+import { dawnScore, type DawnScore } from './dawn';
 import { endEvening, plant, type GameState } from './game';
 import { type Hex } from './hex';
 import { type Placement } from './pods';
@@ -9,10 +10,12 @@ export type PreviewVisitor =
 export interface Preview {
   readonly visitor: PreviewVisitor;
   readonly residents: readonly { readonly id: string; readonly before: number; readonly after: number }[];
+  /** Live hearts only. At the end of the garden, dawn also includes moss and Full Moon. */
   readonly total: { readonly before: number; readonly after: number };
+  readonly dawn?: DawnScore;
 }
 
-/** Live hearts, including the arriving visitor after nightfall; this is not dawn scoring. */
+/** Predict the coming Nightfall. Only a move that reaches Dawn has a final score. */
 export function preview(state: GameState, driftIndex: number, placement: Placement): Preview {
   // Invariant: validation and all nightfall decisions are exactly those of the real transition.
   const planted = plant(state, driftIndex, placement);
@@ -30,5 +33,6 @@ export function preview(state: GameState, driftIndex: number, placement: Placeme
   });
   const sum = (values: ReadonlyMap<string, number>) => [...values.values()].reduce((a, b) => a + b, 0);
   return Object.freeze({ visitor, residents: Object.freeze(residents),
+    ...(result.phase === 'dawn' ? { dawn: dawnScore(result) } : {}),
     total: Object.freeze({ before: sum(before), after: sum(after) }) });
 }

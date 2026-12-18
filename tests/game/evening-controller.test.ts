@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { eveningController, select, rotate, snap, ghost, place, undoPlacement } from '../../src/game/evening-controller';
+import { eveningController, select, rotate, snap, ghost, place, undoPlacement, moveFootprint, focusFootprint } from '../../src/game/evening-controller';
 import { hexCenter } from '../../src/game/geometry';
 import { newGame, endEvening, type GardenIsland } from '../../src/rules/game';
 import { PLACEHOLDER_ISLAND } from '../../src/rules/islands';
+import { isOnIsland } from '../../src/rules/board';
 import { legalPlacements } from '../../src/rules/pods';
 import { preview } from '../../src/rules/preview';
 
@@ -99,6 +100,24 @@ describe('evening controller', () => {
       expect(undoPlacement(eveningController(settled)).game).toBe(settled);
     }
   });
+  it('recovers off-island pointer aim only on arrows and preserves the selected pod and direction', () => {
+    let selected = select(start(), 2);
+    for (let turn = 0; turn < 6; turn++) {
+      for (const point of [{ x: -999, y: 0 }, { x: 999, y: 0 }, { x: 0, y: -999 }, { x: 0, y: 999 }]) {
+        const outside = snap(selected, point, size);
+        expect(place(focusFootprint(outside))).toBe(outside);
+        for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+          const recovered = moveFootprint(outside, key);
+          expect(recovered.game).toBe(selected.game);
+          expect(recovered.selection?.pod).toBe(selected.selection!.pod);
+          expect(isOnIsland(recovered.game.board, recovered.selection!.anchor!)).toBe(true);
+          expect(recovered.selection).toEqual(moveFootprint(selected, key).selection);
+        }
+      }
+      selected = rotate(selected);
+    }
+  });
+
   it('wraps rotation and resets selection when choosing another slot', () => {
     let s = select(start(), 0);
     for (let i = 0; i < 6; i++) { expect(s.selection?.direction).toBe(i); s = rotate(s); }

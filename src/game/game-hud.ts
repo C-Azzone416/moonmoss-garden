@@ -9,7 +9,7 @@ export const KEY_ORDER: readonly CritterKind[] = ['roly-poly', 'axolotl', 'goat-
 
 /** How the dawn score is built, before it happens. Every number comes from the rules. */
 export function scoreExplanation(state: GameState): string {
-  return `Dawn score = all hearts + size of your biggest moss patch, +${FULL_MOON_BONUS} Full Moon if all ${state.island.visitors.length} visitors settle and keep a heart. Stars at ${state.island.shape.stars.join(' / ')}.`;
+  return `Dawn score = all hearts + size of your biggest moss patch. Full Moon adds ${FULL_MOON_BONUS} points if all ${state.island.visitors.length} visitors are here at Dawn with at least one heart each. Stars at ${state.island.shape.stars.join(' / ')}.`;
 }
 
 /** The plain Dawn sentence, e.g. "Score 4 = 1 heart + 3 for your biggest moss patch." */

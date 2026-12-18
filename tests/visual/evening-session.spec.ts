@@ -216,3 +216,49 @@ test('float-away is announced through the live status', async ({ page }) => {
   });
   expect(result).toBe(true);
 });
+
+test('Skip animations and system reduced motion also cover planting', async ({ page }) => {
+  await page.goto('/');
+  for (const mode of ['toggle', 'skip', 'system'] as const) {
+    await page.emulateMedia({ reducedMotion: mode === 'system' ? 'reduce' : 'no-preference' });
+    const result = await page.evaluate(async mode => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      const { eveningFixture } = await load('/src/game/evening-fixture.ts');
+      const { createEveningSession } = await load('/src/game/evening-session.ts');
+      const { createBoardView } = await load('/src/game/board-view.ts');
+      const { BOARD_HEX_SIZE } = await load('/src/game/critter-presentation.ts');
+      const { legalPlacements } = await load('/src/rules/pods.ts');
+      const { hexCenter } = await load('/src/game/geometry.ts');
+      const initial = eveningFixture('initial', BOARD_HEX_SIZE), board = createBoardView(initial.game.board);
+      const canvas = document.createElement('canvas');
+      canvas.width = 800; canvas.height = 600;
+      document.body.append(canvas);
+      const session = createEveningSession(initial, canvas, canvas, board);
+      const click = (selector: string) => session.element.querySelector(selector).click();
+      const placement = legalPlacements(initial.game.board, initial.game.drift.pods[0]).find((p: { direction: number }) => p.direction === 0);
+      const { x, y } = hexCenter(placement.anchor, BOARD_HEX_SIZE), rect = canvas.getBoundingClientRect();
+      function plant() {
+        click('[data-slot="0"]');
+        for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, {
+          pointerId: 1, pointerType: 'mouse', clientX: rect.x + x * rect.width / 800, clientY: rect.y + y * rect.height / 600,
+        }));
+      }
+      const moving = () => board.view.children[0].children.filter((tile: { alpha: number; scale: { x: number } }) =>
+        tile.alpha !== 1 || tile.scale.x !== 1).length;
+      if (mode === 'skip') click('.skip-motion');
+      plant();
+      const before = moving();
+      if (mode === 'toggle') click('.skip-motion');
+      const after = moving(), planted = session.state.game.history.length;
+      click('.undo');
+      const restored = session.state.game.board === initial.game.board;
+      plant();
+      const replay = moving();
+      click('.nightfall');
+      const advanced = session.state.game.night - initial.game.night;
+      session.destroy(); canvas.remove(); board.view.destroy({ children: true });
+      return { before, after, planted, restored, replay, advanced };
+    }, mode);
+    expect(result, mode).toEqual({ before: mode === 'toggle' ? 2 : 0, after: 0, planted: 1, restored: true, replay: 0, advanced: 1 });
+  }
+});
