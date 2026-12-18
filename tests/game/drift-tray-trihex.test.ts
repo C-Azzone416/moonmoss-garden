@@ -21,7 +21,7 @@ describe('trihex drift tray cards', () => {
     expect(offer.art).toContain('data-shape="bent"');
     expect(offer.art).toContain('✦');
     expect(offer.shapeWord).toBe(' · bent');
-    expect(offer.detail).toBe('Moss + Pond ✦ + Stone');
+    expect(offer.detail).toBe('Moss + Pond + Stone');
     expect(offer.label).toBe('Pod 1: moss, pond with wind chime and stone, three tiles in a bent line.');
     expect(`${offer.detail} ${offer.label}`).not.toMatch(/axolotl|tortoise|goat|roly|nib|pebble|ringo|pip|likes|attract/i);
     expect(trayPresentation(withPods([straight])).offers[0].label).toContain('straight line');

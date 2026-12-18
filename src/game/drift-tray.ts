@@ -23,6 +23,7 @@ export const DAWN_HINT = 'Dawn has arrived. Your garden is complete.';
 export const podTerrainText = (pod: Pod) => pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ');
 
 const cap = (terrain: string) => `${terrain[0].toUpperCase()}${terrain.slice(1)}`;
+// Trihex tile art already carries its own chime mark, so the text detail does not repeat it.
 const cellDetail = (cell: { terrain: string; chime: boolean }) => `${cap(cell.terrain)}${cell.chime ? ` ${CHIME_MARK}` : ''}`;
 
 /** The tray derives all labels and hooks from the live controller offer. */
@@ -49,7 +50,7 @@ export function trayPresentation(state: EveningController) {
         chime: !pod.extension && pod.halves.some(half => half.chime),
         halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
         angle: !pod.extension && aimed && direction ? -direction * 60 : 0,
-        detail: misfit === i ? 'Does not fit' : cells.map(cellDetail).join(' + '),
+        detail: misfit === i ? 'Does not fit' : cells.map(cell => pod.extension ? cap(cell.terrain) : cellDetail(cell)).join(' + '),
         label: `Pod ${i + 1}: ${pod.extension ? podArtLabel(pod) : podTerrainText(pod)}.${misfit === i ? ' Does not fit.' : ''}${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
       };
     }),
