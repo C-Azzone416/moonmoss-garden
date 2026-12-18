@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import {
+  allHearts, createBoard, dawnScore, endEvening, eveningHomes, hex, hexKey, homeChoices, isLegalPlacement, legalPlacements,
+  neighbour, newGame, noPodFits, placePod, plantEvening, podFits, podFootprint, preview, undo, validateIsland,
+  type Cell, type CritterKind, type GardenIsland, type Placement, type Pod,
+} from '../src/rules';
+
+const moss: Cell = { terrain: 'moss', chime: false };
+const pond: Cell = { terrain: 'pond', chime: false };
+const line = (n: number) => Array.from({ length: n }, (_, q) => hex(q, 0));
+const shape = (n: number, extra = {}) => ({ id: 'l', name: 'L', nights: 3, stars: [1, 2, 3] as [number, number, number], mooring: hex(0, 0), hexes: line(n), ...extra });
+const tri: Pod = { id: 'tri', halves: [moss, pond], extension: { cell: moss, turn: 1 } };
+const straight: Pod = { id: 'st', halves: [moss, pond], extension: { cell: moss, turn: 0 } };
+const duo = (i: number): Pod => ({ id: `d${i}`, halves: [moss, moss] });
+const garden = (extra: Partial<GardenIsland> = {}, kinds: CritterKind[] = ['axolotl', 'goat-kid', 'roly-poly'], sh = shape(8)): GardenIsland => ({
+  shape: sh, visitors: kinds.map((kind, i) => ({ id: `v${i}`, kind })), pods: Array.from({ length: 6 }, (_, i) => duo(i)), ...extra });
+
+describe('trihex pods', () => {
+  it('footprints: straight and bent, shared with legality and planting', () => {
+    const a = hex(1, 0);
+    const s = podFootprint({ pod: straight, anchor: a, direction: 0 })!;
+    expect(s.map(f => hexKey(f.hex))).toEqual(['1,0', '2,0', '3,0']);
+    const b = podFootprint({ pod: tri, anchor: a, direction: 0 })!;
+    expect(b.map(f => hexKey(f.hex))).toEqual(['1,0', '2,0', hexKey(neighbour(hex(2, 0), 1))]);
+    expect(b.map(f => f.cell.terrain)).toEqual(['moss', 'pond', 'moss']);
+    expect(podFootprint({ pod: tri, anchor: a, direction: 7 as never })).toBeUndefined();
+    expect(podFootprint({ pod: { ...tri, extension: { cell: moss, turn: 2 as never } }, anchor: a, direction: 0 })).toBeUndefined();
+    expect(podFootprint({ pod: duo(0), anchor: a, direction: 0 })).toHaveLength(2);
+  });
+  it('legality requires every cell wild and on island; plants three', () => {
+    const board = createBoard(shape(4));
+    expect(isLegalPlacement(board, { pod: straight, anchor: hex(1, 0), direction: 0 })).toBe(true);
+    expect(isLegalPlacement(board, { pod: straight, anchor: hex(2, 0), direction: 0 })).toBe(false); // third off island
+    expect(isLegalPlacement(board, { pod: tri, anchor: hex(1, 0), direction: 0 })).toBe(false); // bent third off island (r=-1)
+    const next = placePod(board, { pod: straight, anchor: hex(1, 0), direction: 0 });
+    expect(next.cells.size).toBe(4);
+    expect(next.cells.get('3,0')).toEqual(moss);
+    // touching planted only through the third hex still counts
+    expect(isLegalPlacement(board, { pod: straight, anchor: hex(3, 0), direction: 3 })).toBe(true); // only the third hex (1,0) touches the mooring
+    expect(legalPlacements(board, tri).every(p => isLegalPlacement(board, p))).toBe(true);
+  });
+  it('bent shape on a hex field fits and is adjacent via third hex only', () => {
+    const hexes = [hex(0, 0), hex(1, 0), hex(0, 1), hex(1, 1), hex(2, 0), hex(2, 1), hex(-1, 2), hex(0, 2), hex(1, 2)];
+    const board = createBoard({ ...shape(1), hexes });
+    const placements = legalPlacements(board, tri);
+    expect(placements.length).toBeGreaterThan(0);
+    for (const p of placements) expect(podFootprint(p)!.length).toBe(3);
+  });
+});
+
+describe('no-fit uses the actual offered pods', () => {
+  it('a trihex that cannot fit lets Nightfall skip only when every offer fails', () => {
+    const board = createBoard(shape(3)); // mooring + 2 wild in a line: duo fits, trihex does not
+    expect(podFits(board, tri)).toBe(false);
+    expect(podFits(board, duo(0))).toBe(true);
+    expect(noPodFits(board, [tri, straight, tri])).toBe(true);
+    expect(noPodFits(board, [tri, duo(0), tri])).toBe(false);
+    const sh = shape(3, { nights: 3 });
+    const pods = [tri, straight, tri, tri, tri, tri];
+    const island = garden({ pods, shape: sh });
+    const s = newGame(island, 1);
+    expect(s.drift.pods.every(p => p.extension)).toBe(true);
+    const after = endEvening(s); // no pod fits: allowed without planting
+    expect(after.night).toBe(2);
+    const fit = newGame(garden({ pods: [duo(0), duo(1), duo(2), duo(3), duo(4), duo(5)], shape: sh }), 1);
+    expect(() => endEvening(fit)).toThrow(/plant/i);
+  });
+});
+
+describe('choose-home settlement', () => {
+  // board: mooring stone + moss pods; axolotl wants pond.
+  const choose = (kinds: CritterKind[], sh = shape(8)) => garden({ settlement: 'choose', pods: [
+    { id: 'p0', halves: [pond, pond] }, ...Array.from({ length: 5 }, (_, i) => ({ id: `p${i + 1}`, halves: [pond, moss] as [Cell, Cell] }))] }, kinds, sh);
+  const firstMove = (s: ReturnType<typeof newGame>) => { const p = s.drift.pods[0]; return { p, m: legalPlacements(s.board, p)[0] }; };
+
+  it('lists scored homes, requires an explicit eligible one, and preview matches Nightfall', () => {
+    const s0 = newGame(choose(['axolotl', 'goat-kid', 'roly-poly']), 3);
+    const { m } = firstMove(s0);
+    const planted = plantEvening(s0, 0, m);
+    const homes = eveningHomes(planted);
+    expect(homes.length).toBeGreaterThan(0);
+    expect(homes).toEqual(homeChoices(planted.board, planted.residents, 'axolotl'));
+    expect(homes.every(h => planted.board.cells.get(hexKey(h.at))!.terrain === 'pond')).toBe(true);
+    expect(() => endEvening(planted)).toThrow(/home/i);
+    expect(() => endEvening(planted, hex(0, 0))).toThrow(/eligible/i); // stone
+    for (const h of homes) {
+      const p = preview(s0, 0, m, h.at);
+      const real = endEvening(planted, h.at);
+      expect(p.visitor).toEqual({ status: 'settled', at: h.at, hearts: h.hearts });
+      expect(real.residents[0].hex).toEqual(h.at);
+      expect(p.homes).toEqual(homes);
+      const after = allHearts(real.board, real.residents);
+      expect(after.get('v0')).toBe(h.hearts);
+    }
+    expect(preview(s0, 0, m).visitor).toMatchObject({ status: 'settled', at: homes[0].at });
+  });
+  it('floats automatically only when no home is eligible; zero hearts is still a home', () => {
+    const s0 = newGame(garden({ settlement: 'choose', pods: Array.from({ length: 6 }, (_, i) => duo(i)) }, ['axolotl', 'goat-kid', 'roly-poly']), 2);
+    const planted = plantEvening(s0, 0, legalPlacements(s0.board, s0.drift.pods[0])[0]);
+    expect(eveningHomes(planted)).toEqual([]); // no ponds anywhere
+    const n = endEvening(planted);
+    expect(n.floated).toBe(1);
+    expect(n.residents).toHaveLength(0);
+    // Night 2 goat-kid: no chimes, every moss/stone hex is eligible at 0 hearts; must choose.
+    const s2 = n; const p2 = plantEvening(s2, 0, legalPlacements(s2.board, s2.drift.pods[0])[0]);
+    const homes = eveningHomes(p2);
+    expect(homes.length).toBeGreaterThan(0);
+    expect(homes.every(h => h.hearts === 0)).toBe(true);
+    const z = endEvening(p2, homes[homes.length - 1].at);
+    expect(z.residents).toHaveLength(1);
+    expect(z.floated).toBe(1);
+  });
+  it('occupied hexes are not eligible; auto mode rejects a home and keeps legacy bestSpot', () => {
+    const s0 = newGame(choose(['goat-kid', 'goat-kid', 'goat-kid']), 5);
+    const a = plantEvening(s0, 0, legalPlacements(s0.board, s0.drift.pods[0])[0]);
+    const home = eveningHomes(a)[0].at;
+    const n2 = endEvening(a, home);
+    const b = plantEvening(n2, 0, legalPlacements(n2.board, n2.drift.pods[0])[0]);
+    expect(eveningHomes(b).some(h => hexKey(h.at) === hexKey(home))).toBe(false);
+    expect(() => endEvening(b, home)).toThrow(/eligible/i);
+    const auto = newGame(garden(), 5);
+    const pa = plantEvening(auto, 0, legalPlacements(auto.board, auto.drift.pods[0])[0]);
+    expect(() => endEvening(pa, hex(0, 0))).toThrow();
+    expect(preview(auto, 0, legalPlacements(auto.board, auto.drift.pods[0])[0]).homes).toBeUndefined();
+  });
+  it('undo restores board/drift and homes are not stored; replanting gives same homes', () => {
+    const s0 = newGame(choose(['axolotl', 'goat-kid', 'roly-poly']), 3);
+    const m = legalPlacements(s0.board, s0.drift.pods[0])[0];
+    const planted = plantEvening(s0, 0, m);
+    const back = undo(planted);
+    expect(back.board).toBe(s0.board); expect(back.drift).toBe(s0.drift); expect(back.history).toEqual([]);
+    expect(eveningHomes(plantEvening(back, 0, m))).toEqual(eveningHomes(planted));
+  });
+});
+
+describe('minimumFilled', () => {
+  const full = (minimumFilled?: number) => {
+    const sh = shape(4, { nights: 1, stars: [1, 2, 3], ...(minimumFilled === undefined ? {} : { minimumFilled }) });
+    return garden({ shape: sh, pods: Array.from({ length: 4 }, (_, i) => duo(i)) }, ['roly-poly']);
+  };
+  const play = (g: GardenIsland) => { const s = newGame(g, 1); return endEvening(plantEvening(s, 0, legalPlacements(s.board, s.drift.pods[0])[0])); };
+  it('withholds only the third star until enough hexes are planted', () => {
+    const base = dawnScore(play(full()));
+    expect(base.stars).toBe(3); expect(base).not.toHaveProperty('filled');
+    const ok = dawnScore(play(full(3)));
+    expect(ok).toMatchObject({ stars: 3, filled: 3, total: base.total });
+    const short = dawnScore(play(full(4)));
+    expect(short.stars).toBe(2); expect(short.total).toBe(base.total); expect(short.filled).toBe(3);
+  });
+  it('validates the setting', () => {
+    expect(validateIsland(shape(3, { minimumFilled: 4 }))).not.toEqual([]);
+    expect(validateIsland(shape(3, { minimumFilled: 1.5 }))).not.toEqual([]);
+    expect(validateIsland(shape(3, { minimumFilled: 3 }))).toEqual([]);
+  });
+});
+
+it('scoring parity: preview dawn equals actual dawn with trihexes in a choose game', () => {
+  const g = garden({ settlement: 'choose', pods: [tri, straight, duo(0), duo(1), duo(2), duo(3)] }, ['goat-kid', 'tortoise', 'roly-poly'], shape(14));
+  for (let seed = 0; seed < 6; seed++) {
+    let s = newGame(g, seed);
+    while (s.phase === 'evening') {
+      let moves: [number, Placement][] = [0, 1, 2].flatMap(i => legalPlacements(s.board, s.drift.pods[i]).map(m => [i, m] as [number, Placement]));
+      if (!moves.length) { s = endEvening(s); continue; }
+      const [i, m] = moves[seed % moves.length];
+      const planted = plantEvening(s, i, m);
+      const homes = eveningHomes(planted);
+      const home = homes.length ? homes[seed % homes.length].at : undefined;
+      const p = preview(s, i, m, home);
+      s = endEvening(planted, home);
+      expect(p.dawn).toEqual(s.phase === 'dawn' ? dawnScore(s) : undefined);
+      expect(p.visitor.status).toBe(home ? 'settled' : 'floated');
+    }
+  }
+});

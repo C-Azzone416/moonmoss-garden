@@ -10,6 +10,8 @@ export interface DawnScore {
   readonly fullMoon: number;
   readonly total: number;
   readonly stars: number;
+  /** Planted hex count; present only when the island sets minimumFilled. */
+  readonly filled?: number;
 }
 
 /** Bonus points when every scheduled visitor settles and still has a heart at dawn. */
@@ -26,8 +28,10 @@ export function dawnScore(state: GameState): DawnScore {
     scheduled.every(v => state.residents.some(r => r.id === v.id && r.kind === v.kind && (scores.get(r.id) ?? 0) > 0)) ? FULL_MOON_BONUS : 0;
   const quilt = largestPatchSize(state.board, 'moss');
   const total = hearts + quilt + fullMoon;
-  const stars = state.island.shape.stars.filter(target => total >= target).length;
-  return Object.freeze({ hearts, quilt, fullMoon, total, stars });
+  const { stars: targets, minimumFilled } = state.island.shape;
+  const filled = state.board.cells.size;
+  const stars = targets.filter((target, i) => total >= target && (i < 2 || minimumFilled === undefined || filled >= minimumFilled)).length;
+  return Object.freeze({ hearts, quilt, fullMoon, total, stars, ...(minimumFilled === undefined ? {} : { filled }) });
 }
 
 /** Return 'skip' only when no placement is possible; placements use the exact offered pod. */
