@@ -22,6 +22,11 @@ export interface IslandShape {
   readonly nights: number;
   /** Scores for one, two and three stars, lowest first. */
   readonly stars: readonly [number, number, number];
+  /**
+   * Optional: the third star also needs at least this many planted hexes at dawn
+   * (mooring stone included). Absent = no such requirement.
+   */
+  readonly minimumFilled?: number;
 }
 
 const keySets = new WeakMap<IslandShape, ReadonlySet<HexKey>>();
@@ -109,6 +114,11 @@ export function validateIsland(island: IslandShape): string[] {
   if (!Number.isInteger(island.nights) || island.nights < 1) problems.push('nights must be a whole number of at least 1');
   const [one, two, three] = island.stars;
   if (!(one < two && two < three)) problems.push('star targets must go up');
+
+  if (island.minimumFilled !== undefined &&
+    (!Number.isInteger(island.minimumFilled) || island.minimumFilled < 1 || island.minimumFilled > island.hexes.length)) {
+    problems.push('minimumFilled must be a whole number from 1 to the island size');
+  }
 
   // Every hex must be reachable from the mooring stone, or pods could never reach it.
   if (keys.size > 0) {

@@ -12,7 +12,7 @@ export * from './pods';
 export * from './critters';
 
 export * from './settling';
-export { newGame, visibleVisitors, plant as plantEvening, undo, endEvening } from './game';
+export { newGame, visibleVisitors, plant as plantEvening, undo, endEvening, eveningHomes } from './game';
 export type { GardenIsland, EveningSnapshot, GameState } from './game';
 export * from './dawn';
 

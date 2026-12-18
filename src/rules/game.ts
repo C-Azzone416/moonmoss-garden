@@ -1,15 +1,21 @@
 import { createBoard, type Board } from './board';
 import { type Critter } from './critters';
+import { type Hex } from './hex';
 import { type IslandShape, validateIsland } from './island';
-import { canPlaceAnywhere, createDrift, isLegalPlacement, placePod, take, type Drift, type Placement, type Pod } from './pods';
+import { noPodFits, createDrift, isLegalPlacement, placePod, take, type Drift, type Placement, type Pod } from './pods';
 import { hashSeed, makeRng } from './rng';
-import { settle, type Visitor } from './settling';
+import { homeChoices, settle, type Spot, type Visitor } from './settling';
 
 /** Complete, finite content for one garden. Visitor order is the order of arrival. */
 export interface GardenIsland {
   readonly shape: IslandShape;
   readonly visitors: readonly Visitor[];
   readonly pods: readonly Pod[];
+  /**
+   * 'auto' (default): the visitor takes the best home. 'choose': Nightfall needs an explicit
+   * eligible home whenever any exists; it floats automatically only when none does.
+   */
+  readonly settlement?: 'auto' | 'choose';
 }
 
 /** The evening snapshot saved before a placement, for the night loop to restore. */
@@ -44,7 +50,9 @@ function snapshotIsland(island: GardenIsland): GardenIsland {
       mooring: Object.freeze({ ...shape.mooring }), stars: Object.freeze([...shape.stars]) as unknown as IslandShape['stars'] }),
     visitors: Object.freeze(island.visitors.map(v => Object.freeze({ ...v }))),
     pods: Object.freeze(island.pods.map(p => Object.freeze({ ...p,
-      halves: Object.freeze(p.halves.map(h => Object.freeze({ ...h }))) as unknown as Pod['halves'] }))),
+      halves: Object.freeze(p.halves.map(h => Object.freeze({ ...h }))) as unknown as Pod['halves'],
+      ...(p.extension ? { extension: Object.freeze({ ...p.extension, cell: Object.freeze({ ...p.extension.cell }) }) } : {}) }))),
+    ...(island.settlement ? { settlement: island.settlement } : {}),
   });
 }
 
@@ -58,6 +66,9 @@ export function newGame(island: GardenIsland, seed: number | string): GameState 
   if (island.visitors.length !== island.shape.nights) throw new Error('Visitor order must contain exactly one visitor per night');
   const ids = island.visitors.map(v => v.id);
   if (new Set(ids).size !== ids.length) throw new Error('Visitor IDs must be unique');
+  if (island.settlement !== undefined && island.settlement !== 'auto' && island.settlement !== 'choose') {
+    throw new Error('Settlement must be auto or choose');
+  }
   if (island.pods.length < island.shape.nights + 3) {
     throw new Error(`Pod bag requires at least ${island.shape.nights + 3} pods (three offers plus one replacement per night)`);
   }
@@ -105,10 +116,26 @@ export function undo(state: GameState): GameState {
   return Object.freeze({ ...state, board: snapshot.board, drift: snapshot.drift, history: Object.freeze([]) });
 }
 
-export function endEvening(state: GameState): GameState {
+/**
+ * Eligible homes for tonight's visitor on the current board, best first (empty = will float).
+ * In evening, call after planting (or when nothing fits) to offer the choice.
+ */
+export function eveningHomes(state: GameState): readonly Spot[] {
   if (state.phase !== 'evening') throw new Error('Not evening');
-  if (!state.history.length && canPlaceAnywhere(state.board)) throw new Error('Must plant before nightfall');
-  const result = settle(state.board, state.residents, state.island.visitors[state.night - 1]);
+  return Object.freeze(homeChoices(state.board, state.residents, state.island.visitors[state.night - 1].kind));
+}
+
+/**
+ * Nightfall. `home` is the explicit destination: required in 'choose' settlement whenever an eligible
+ * home exists, and rejected in 'auto' settlement. Preview calls this with the same arguments.
+ */
+export function endEvening(state: GameState, home?: Hex): GameState {
+  if (state.phase !== 'evening') throw new Error('Not evening');
+  if (!state.history.length && !noPodFits(state.board, state.drift.pods)) throw new Error('Must plant before nightfall');
+  const choose = state.island.settlement === 'choose';
+  if (!choose && home) throw new Error('This island does not offer a choice of home');
+  if (choose && !home && eveningHomes(state).length) throw new Error('Choose a home for the visitor');
+  const result = settle(state.board, state.residents, state.island.visitors[state.night - 1], home);
   const residents = Object.freeze(result.critters.map(c => Object.freeze({ ...c, hex: Object.freeze({ ...c.hex }) })));
   const last = state.night === state.island.shape.nights;
   return Object.freeze({ ...state, residents, floated: state.floated + ('floated' in result ? 1 : 0),
