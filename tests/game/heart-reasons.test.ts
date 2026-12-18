@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEART_RULES, habitatText, heartInputs, keyLine } from '../../src/game/heart-reasons';
+import { HEART_RULES, habitatText, heartInputs } from '../../src/game/heart-reasons';
 import { createBoard, plant, type Board } from '../../src/rules/board';
 import { CRITTERS, type Critter, type CritterKind } from '../../src/rules/critters';
 import { hex, withinRange } from '../../src/rules/hex';
@@ -32,12 +32,8 @@ describe('heart reasons', () => {
     expect(checked).toBeGreaterThan(1000);
   });
 
-  it('derives habitat from the rules terrain lists and writes one key line per critter', () => {
+  it('derives habitat from the rules terrain lists', () => {
     expect(KINDS.map(habitatText)).toEqual(['Moss', 'Pond', 'anywhere planted', 'Moss or Moonflower']);
-    for (const kind of KINDS) {
-      expect(keyLine(kind)).toMatch(/^Lives (on|anywhere)/);
-      expect(keyLine(kind).length).toBeLessThan(120);
-    }
   });
 
   it('explains why with the counted inputs, and suggests the next heart until the maximum', () => {

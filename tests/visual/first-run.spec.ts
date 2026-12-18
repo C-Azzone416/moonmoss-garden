@@ -72,7 +72,9 @@ for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at 
   expect(r.shell.bottom).toBeLessThanOrEqual(r.tray.top);
   await expect(page.locator('.critter-cue')).toHaveCount(0);
   const visitors = page.locator('.visitor-panel');
-  for (const wish of ['+1 heart per 2 hexes in its moss patch', 'Needs a free Pond tile to settle']) {
+  // Tonight's visitor states its wishes once; Nib's wait for his own night.
+  await expect(visitors).not.toContainText('Pond tile');
+  for (const wish of ['+1 heart per 2 hexes in its moss patch']) {
     await expect(visitors.getByText(wish)).toBeVisible();
     await expect(visitors.getByText(wish)).toBeInViewport({ ratio: 1 });
   }

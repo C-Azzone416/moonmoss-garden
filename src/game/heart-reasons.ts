@@ -96,12 +96,6 @@ export function livesText(kind: CritterKind): string {
   return habitat === 'anywhere planted' ? `lives ${habitat}` : `lives on ${habitat}`;
 }
 
-/** One short key line: where the critter can live and exactly how it earns or loses hearts. */
-export function keyLine(kind: CritterKind): string {
-  const lives = livesText(kind);
-  return `${lives[0].toUpperCase()}${lives.slice(1)}. ${HEART_RULES[kind].gives}`;
-}
-
 /** The most hearts tonight's visitor could have arrived with, over every offered pod and legal placement. */
 export function bestOfferedHearts(evening: GameState): number {
   let best = -1;

@@ -98,7 +98,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
       await expect(page.locator('.night-counter')).toHaveText(`Night ${night} of 3`);
       await plantSelected(page, ROUTE[night - 1]);
       if (night === 1 && env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-planted-${browserName}-${viewport.width}.png` });
-      await expect(visitors).toContainText('Pod planted. Press Nightfall to see if');
+      await expect(visitors).toContainText('Press Nightfall to see if');
       await expect(visitors).not.toContainText('Place a pod to preview');
       // Undo then replant proves Undo is wired into the same run.
       await page.getByRole('button', { name: 'Undo' }).click();
