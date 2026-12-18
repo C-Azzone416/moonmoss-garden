@@ -2,6 +2,7 @@ import { Application, type Container } from 'pixi.js';
 import './style.css';
 import { critterFixture } from './game/critter-fixtures';
 import { createAtmosphere } from './game/atmosphere';
+import { backingResolution, fitBackingToWindow } from './game/backing-resolution';
 import { createBoardView } from './game/board-view';
 import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from './game/evening-fixture';
 import { ghost } from './game/evening-controller';
@@ -19,7 +20,8 @@ import type { Terrain } from './rules/island';
 
 async function start() {
   const app = new Application();
-  await app.init({ backgroundAlpha: 0, resizeTo: window, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
+  await app.init({ backgroundAlpha: 0, resizeTo: window, antialias: true, autoDensity: false, resolution: backingResolution(window.innerWidth, window.innerHeight, window.devicePixelRatio) });
+  fitBackingToWindow(app);
   document.getElementById('stage')!.appendChild(app.canvas);
   createAtmosphere(app);
   let board = createBoard(PLACEHOLDER_ISLAND);
