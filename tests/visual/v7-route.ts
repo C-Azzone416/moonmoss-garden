@@ -20,7 +20,7 @@ export interface V7Step {
 }
 
 export interface DriveOptions {
-  /** Select the home with arrow/space keys instead of a pointer click. */
+  /** Progress from the planted pod to Nightfall with real Tab/Arrow/Enter key presses and focus assertions only. */
   readonly keyboard?: boolean;
   /** Which board geometry pointAt maps through (Quiet Hollow is the only v7 island here). */
   readonly hollow?: boolean;
@@ -44,11 +44,11 @@ export async function plantOffered(page: Page, step: Pick<V7Step, 'take' | 'anch
   return point;
 }
 
-/** Choose the explicit home by its exact hexKey radio. Click by default; keyboard focuses it and presses Space. */
+/** Choose the explicit home by its exact hexKey radio. Pointer only: a radio check(). Keyboard progression is keyboardHomeAndNightfall. */
 export async function chooseHome(page: Page, at: Hex, opts: DriveOptions = {}) {
   const radio = homeRadio(page, at);
   await expect(radio, `home ${hexKey(at)} must be an offered eligible home`).toBeVisible();
-  if (opts.keyboard) { await radio.focus(); await page.keyboard.press('Space'); } else await radio.check();
+  await radio.check();
   await expect(radio).toBeChecked();
 }
 
@@ -74,7 +74,34 @@ export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = 
   const noFit = step.take === undefined;
   if (!noFit) await plantOffered(page, step, opts);
   await expect(homePicker(page)).toBeVisible();
+  if (opts.keyboard) return keyboardHomeAndNightfall(page, step.home);
   if ('at' in step.home) await chooseHome(page, step.home.at, opts);
   else await expect(homePicker(page).locator('input[type=radio]')).toHaveCount(0);
   await pickerNightfallPress(page);
+}
+
+const MAX_KEYS = 40;
+const activeValue = (page: Page) => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.value ?? null);
+
+/**
+ * Real keyboard progression after planting: Tab (never .focus()) until focus is on the picker's radio group,
+ * arrow to the exact home's radio, Tab to the picker's Nightfall, Enter. Bounded; fails loudly if focus never arrives.
+ * It proves only this scripted path, not general keyboard access.
+ */
+export async function keyboardHomeAndNightfall(page: Page, home: HomeChoice) {
+  const onRadio = () => page.evaluate(() => !!document.activeElement?.closest('.home-picker') && (document.activeElement as HTMLInputElement).type === 'radio');
+  const onNightfall = () => page.evaluate(() => document.activeElement?.classList.contains('home-picker-nightfall') ?? false);
+  if ('at' in home) {
+    const wanted = hexKey(home.at);
+    for (let i = 0; i < MAX_KEYS && !(await onRadio()); i++) await page.keyboard.press('Tab');
+    expect(await onRadio(), 'Tab reached the home radios').toBe(true);
+    for (let i = 0; i < MAX_KEYS && (await activeValue(page)) !== wanted; i++) await page.keyboard.press('ArrowDown');
+    expect(await activeValue(page)).toBe(wanted);
+    if (!(await homeRadio(page, home.at).isChecked())) await page.keyboard.press('Space');
+    await expect(homeRadio(page, home.at)).toBeChecked();
+  }
+  for (let i = 0; i < MAX_KEYS && !(await onNightfall()); i++) await page.keyboard.press('Tab');
+  expect(await onNightfall(), 'Tab reached the picker Nightfall').toBe(true);
+  await expect(pickerNightfall(page)).toBeEnabled();
+  await page.keyboard.press('Enter');
 }
