@@ -104,3 +104,16 @@ describe('game HUD', () => {
     expect(tip).toMatch(/^Tip: \d+ more points? for the next star\. Give Pip, Nib and Ringo a heart for the \+4 Full Moon bonus\. Pip lives on Moss; \+1 heart per 2 hexes in its moss patch, up to 3\.$/);
   });
 });
+
+describe('game HUD fill line', () => {
+  const target = (game: ReturnType<typeof newGame>) => ({ ...game, island: { ...game.island, shape: { ...game.island.shape, minimumFilled: 13 } } });
+  it('adds a planted-progress line only on islands with a fill target', () => {
+    const plain = createGameHud(eveningFixture('initial', 40).game, () => {}).element as unknown as ElementStub;
+    expect(plain.children.some(c => c.className === 'fill-readout')).toBe(false);
+    const game = target(eveningFixture('initial', 40).game);
+    const hud = createGameHud(game, () => {}).element as unknown as ElementStub;
+    const line = hud.children.find(c => c.className === 'fill-readout')!;
+    expect(line.textContent).toBe(`Planted ${game.board.cells.size} of ${game.island.shape.hexes.length} hexes; the third star needs 13.`);
+    expect(line.hidden).toBe(false);
+  });
+});

@@ -1,6 +1,8 @@
-import type { Pod } from '../rules/pods';
+import type { Direction, Pod } from '../rules/pods';
 import { livePreview, rotate, select, type EveningController } from './evening-controller';
 import { footprintDescription } from './placement-fit';
+import { podArtLabel, podCardArtSvg, podShape, type PodShape } from './pod-card-art';
+import './pod-card-art.css';
 
 export const CHIME_MARK = '✦';
 
@@ -20,6 +22,10 @@ export const DAWN_HINT = 'Dawn has arrived. Your garden is complete.';
 /** Terrain and chime only; what a placement does for visitors is the visitor panel's live preview. */
 export const podTerrainText = (pod: Pod) => pod.halves.map(half => `${half.terrain}${half.chime ? ' with wind chime' : ''}`).join(' and ');
 
+const cap = (terrain: string) => `${terrain[0].toUpperCase()}${terrain.slice(1)}`;
+// Trihex tile art already carries its own chime mark, so the text detail does not repeat it.
+const cellDetail = (cell: { terrain: string; chime: boolean }) => `${cap(cell.terrain)}${cell.chime ? ` ${CHIME_MARK}` : ''}`;
+
 /** The tray derives all labels and hooks from the live controller offer. */
 export function trayPresentation(state: EveningController) {
   const slot = state.selection?.slot ?? null;
@@ -31,13 +37,23 @@ export function trayPresentation(state: EveningController) {
   const reason = dawn ? 'the garden is complete at dawn' : 'tonight\'s pod is planted';
   return {
     slot, direction, locked, dawn,
-    offers: state.game.drift.pods.map((pod, i) => ({
-      id: pod.id, selected: slot === i && !dawn,
-      halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
-      angle: slot === i && direction && !dawn ? -direction * 60 : 0,
-      detail: misfit === i ? 'Does not fit' : pod.halves.map(half => `${half.terrain[0].toUpperCase()}${half.terrain.slice(1)}${half.chime ? ` ${CHIME_MARK}` : ''}`).join(' + '),
-      label: `Pod ${i + 1}: ${podTerrainText(pod)}.${misfit === i ? ' Does not fit.' : ''}${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
-    })),
+    offers: state.game.drift.pods.map((pod, i) => {
+      const aimed = slot === i && !dawn;
+      const shape: PodShape = podShape(pod);
+      const cells = pod.extension ? [...pod.halves, pod.extension.cell] : [...pod.halves];
+      return {
+        id: pod.id, selected: aimed, shape,
+        // Trihex art is drawn at the real direction, so the card needs no CSS rotation.
+        art: pod.extension ? podCardArtSvg(pod, { direction: (aimed && direction ? direction : 0) as Direction, size: 'desktop', marks: TERRAIN_MARKS }) : null,
+        shapeWord: shape === 'pair' ? '' : ` · ${shape}`,
+        // Trihex art carries its own chime mark on the tile; only pair cards get the legend chip.
+        chime: !pod.extension && pod.halves.some(half => half.chime),
+        halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
+        angle: !pod.extension && aimed && direction ? -direction * 60 : 0,
+        detail: misfit === i ? 'Does not fit' : cells.map(cell => pod.extension ? cap(cell.terrain) : cellDetail(cell)).join(' + '),
+        label: `Pod ${i + 1}: ${pod.extension ? podArtLabel(pod) : podTerrainText(pod)}.${misfit === i ? ' Does not fit.' : ''}${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
+      };
+    }),
     status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
 }
@@ -51,7 +67,8 @@ export function trayControls(state: EveningController, busy = false) {
     rotateHint: { hidden: dawn },
     skip: { hidden: dawn, disabled: dawn },
     undo: { hidden: !planted, disabled: busy },
-    nightfall: { hidden: !planted, disabled: busy },
+    // On 'choose' islands the home picker is the single Nightfall control.
+    nightfall: { hidden: !planted || state.game.island.settlement === 'choose', disabled: busy },
   };
 }
 
@@ -101,15 +118,21 @@ export function createDriftTray(initial: EveningController, update: (state: Even
       button.dataset.slot = String(i); button.dataset.podId = offer.id;
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
-      const pair = document.createElement('span'); pair.className = 'pod-pair'; pair.setAttribute('aria-hidden', 'true'); pair.style.transform = `rotate(${offer.angle}deg)`;
-      for (const half of offer.halves) {
-        const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
-        tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/></svg>`; pair.appendChild(tile);
+      const pair = document.createElement('span'); pair.className = 'pod-pair'; pair.setAttribute('aria-hidden', 'true');
+      if (offer.art) {
+        // The SVG square is constant across rotations, so the card never reflows.
+        pair.classList.add('pod-trihex'); pair.dataset.shape = offer.shape; pair.innerHTML = offer.art;
+      } else {
+        pair.style.transform = `rotate(${offer.angle}deg)`;
+        for (const half of offer.halves) {
+          const tile = document.createElement('span'); tile.className = `pod-half ${half.terrain}`;
+          tile.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${half.mark}"/></svg>`; pair.appendChild(tile);
+        }
       }
-      const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = `Pod ${i + 1}<small></small>`; name.querySelector('small')!.textContent = offer.detail;
+      const name = document.createElement('span'); name.className = 'pod-name'; name.innerHTML = '<span class="pod-title"></span><small></small>'; name.querySelector('.pod-title')!.textContent = `Pod ${i + 1}${offer.shapeWord}`; name.querySelector('small')!.textContent = offer.detail;
       button.append(pair, name);
       // One decorative legend chip per chime-bearing card, fixed top-right and outside the rotating pair.
-      if (offer.halves.some(half => half.chime)) {
+      if (offer.chime) {
         const chip = document.createElement('span'); chip.className = 'chime-key'; chip.setAttribute('aria-hidden', 'true'); chip.textContent = CHIME_MARK;
         button.classList.add('has-chime'); button.appendChild(chip);
       }

@@ -1,6 +1,8 @@
 import { dawnScore, FULL_MOON_BONUS } from '../rules/dawn';
 import type { GameState } from '../rules/game';
+import { fillReadout } from './fill-progress';
 import { dawnTip, scoreSentence } from './game-hud';
+export { fillReadout };
 import { departedNotes } from './heart-reasons';
 
 let dialogId = 0;
@@ -16,6 +18,7 @@ export function dawnSummary(state: GameState) {
       scoreSentence(score),
       score.fullMoon ? `Full Moon +${score.fullMoon} — every visitor is here at Dawn with at least one heart.`
         : `Full Moon: not earned. For +${FULL_MOON_BONUS}, every visitor must be here at Dawn with at least one heart.`,
+      ...(fillReadout(state) ? [fillReadout(state)!] : []),
       ...departedNotes(state),
       dawnTip(state, score),
     ],
