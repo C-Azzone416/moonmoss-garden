@@ -1,6 +1,7 @@
 import { eveningController, focusFootprint, moveFootprint, ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
 import { isOnIsland } from '../rules/board';
-import { neighbour, type Hex } from '../rules/hex';
+import type { Hex } from '../rules/hex';
+import { podFootprint } from '../rules/pods';
 import { createDriftTray } from './drift-tray';
 import { createFirstRunShell } from './first-run-shell';
 import { createNightfallDriver, planNightfall, type MotionClock } from './nightfall-motion';
@@ -15,7 +16,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   screen: { width: number; height: number }, board: {
     snap(state: EveningController, point: { x: number; y: number } | null): EveningController;
     update(state: EveningController): void;
-    settle(hexes: readonly [Hex, Hex]): { cancel(): void };
+    settle(hexes: readonly Hex[]): { cancel(): void };
     addNightfallOverlay?(view: Container): void;
   }, options: { clock?: MotionClock<number>; reducedMotion?: () => boolean;
     /** Called after every authoritative state change (and once at mount) so other views can follow the rules state. */
@@ -118,8 +119,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (next === state) { tray.update(state, placementFit(state.game.board, candidate)); return; }
     placedSlot = slot;
     change(next);
-    const { anchor, direction } = candidate.placement;
-    if (!reduceMotion()) activeSettle = board.settle([anchor, neighbour(anchor, direction)]);
+    if (!reduceMotion()) activeSettle = board.settle(podFootprint(candidate.placement)!.map(f => f.hex));
   }
   function clear(e: PointerEvent) {
     if (animating || !accepts(e)) return;

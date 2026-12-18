@@ -3,7 +3,8 @@ import { cellAt, isOnIsland, wildHexes, type Board } from '../rules/board';
 import type { Critter, CritterKind } from '../rules/critters';
 import { BOARD_HEX_SIZE, critterPresentation } from './critter-presentation';
 import { critterArtGraphics, critterToken } from './critter-token';
-import { hexKey, neighbour, type Hex } from '../rules/hex';
+import { podFootprint } from '../rules/pods';
+import { hexKey, type Hex } from '../rules/hex';
 import { ghost, snap, type EveningController } from './evening-controller';
 import { hexCenter, hexCorners, pixelHex } from './geometry';
 import { PALETTE } from './palette';
@@ -164,29 +165,28 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       }
       const candidate = ghost(state);
       if (!candidate) return;
-      const { anchor, direction, pod } = candidate.placement;
-      for (const [i, h] of [anchor, neighbour(anchor, direction)].entries()) {
-        const p = hexCenter(h, SIZE);
-        const color = candidate.legal ? PALETTE[pod.halves[i].terrain] : 0x96949c;
+      for (const { hex, cell } of podFootprint(candidate.placement) ?? []) {
+        const p = hexCenter(hex, SIZE);
+        const color = candidate.legal ? PALETTE[cell.terrain] : 0x96949c;
         const half = new Container();
         half.position.set(p.x, p.y);
         const shape = new Graphics().poly(hexCorners(SIZE - 2))
           .fill({ color, alpha: candidate.legal ? 0.78 : 0.22 }).stroke({ color: PALETTE.ink, alpha: candidate.legal ? 0.8 : 0.45, width: 2 });
-        half.addChild(shape, terrainMark(pod.halves[i]));
+        half.addChild(shape, terrainMark(cell));
         if (!candidate.legal) half.addChild(invalidMark());
-        if (pod.halves[i].chime) half.addChild(chimeKey());
+        if (cell.chime) half.addChild(chimeKey());
         overlay.addChild(half);
       }
     },
-    /** Animate exactly two occupied board hexes. Call after updating the board. */
-    settle(hexes: readonly [Hex, Hex], options: { clock?: SettleClock; reducedMotion?: boolean; duration?: number } = {}) {
+    /** Animate the two or three occupied board hexes of a footprint. Call after updating the board. */
+    settle(hexes: readonly Hex[], options: { clock?: SettleClock; reducedMotion?: boolean; duration?: number } = {}) {
       const keys = hexes.map(hexKey);
       const tiles = keys.map(key => content.tiles.get(key));
-      if (keys[0] === keys[1] || tiles.some((tile, i) => !tile || !cellAtBoard(keys[i]))) {
-        throw new Error('Settle requires two distinct occupied board hexes');
+      if (hexes.length < 2 || hexes.length > 3 || new Set(keys).size !== keys.length || tiles.some((tile, i) => !tile || !cellAtBoard(keys[i]))) {
+        throw new Error(`Settle requires ${hexes.length === 3 ? 'three' : 'two'} distinct occupied board hexes`);
       }
       active?.cancel();
-      const targets = tiles as [Container, Container];
+      const targets = tiles as Container[];
       const clock = options.clock ?? browserClock;
       const duration = options.duration ?? 300;
       const reduced = options.reducedMotion ?? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
