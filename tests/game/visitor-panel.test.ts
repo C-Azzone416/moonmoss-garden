@@ -61,13 +61,14 @@ it('on choose islands lists only what the placement changes; classic keeps every
   const at = { q: 1, r: -2 };
   const unchanged = { residents: [], total: { before: 3, after: 3 }, moss: { before: 2, after: 2 }, homes: [{ at, hearts: 1 }], visitor: { status: 'settled', at, hearts: 1 } } as never;
   expect(visitorPanelContent(choose, unchanged).details).toEqual([
-    'If you plant here, with the best available home:', 'Pip would settle at row 1, spot 2 with 1 heart.']);
+    'Preview using the home with the most hearts:', 'Pip would settle at row 1, spot 2 with 1 heart.']);
   const changed = { ...(unchanged as object), residents: [{ id: 'resident', before: 3, after: 2 }], total: { before: 3, after: 4 }, moss: { before: 2, after: 2 } } as never;
   expect(visitorPanelContent(choose, changed).details).toEqual([
-    'If you plant here, with the best available home:', 'Pip would settle at row 1, spot 2 with 1 heart.',
+    'Preview using the home with the most hearts:', 'Pip would settle at row 1, spot 2 with 1 heart.',
     'Garden hearts: 3 → 4 (+1).', 'Pebble: 3 → 2 hearts (−1).']);
   const floated = { ...(unchanged as object), visitor: { status: 'floated', hearts: 0 } } as never;
-  expect(visitorPanelContent(choose, floated).details[1]).toBe('Pip would float away with 0 hearts.');
+  expect(visitorPanelContent(choose, floated).details).toEqual([
+    'If you plant here, after tonight:', 'Pip would float away with 0 hearts.']);
   const dawn = { ...(unchanged as object), dawn: { total: 12, stars: 2, fullMoon: 4 } } as never;
   expect(visitorPanelContent(choose, dawn).details).toContain('Projected Dawn total 12 · 2 stars · Full Moon +4');
   const classic = { ...state(), board: { island: {}, cells: new Map() } } as unknown as GameState;
@@ -122,12 +123,12 @@ it('uses text nodes, updates, and removes its semantic section', () => {
   } finally { Object.defineProperty(globalThis, 'document', { configurable: true, value: old }); }
 });
 
-it('labels a choose-island preplant preview as the best tentative home, not the final result', () => {
+it('labels a choose-island projection with the home that earns the most hearts', () => {
   const choose = { ...state(2), board: { island: {}, cells: new Map() }, island: { ...state(2).island, settlement: 'choose' } } as unknown as GameState;
   const preview = { visitor: { status: 'settled', at: { q: 0, r: 0 }, hearts: 2 }, residents: [{ id: 'resident', before: 3, after: 2 }],
     total: { before: 3, after: 4 }, homes: [{ at: { q: 0, r: 0 }, hearts: 2 }] } as never;
   const details = visitorPanelContent(choose, preview).details;
-  expect(details[0]).toBe('If you plant here, with the best available home:');
+  expect(details[0]).toBe('Preview using the home with the most hearts:');
   expect(details.some(d => d.startsWith('Nib would settle at'))).toBe(true);
   expect(details.some(d => d.includes('3 → 2 hearts'))).toBe(true); // resident effects kept
   // Classic islands (no homes list) keep the original wording.
