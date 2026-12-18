@@ -45,7 +45,7 @@ export async function plantOffered(page: Page, step: Pick<V7Step, 'take' | 'anch
 }
 
 /** Choose the explicit home by its exact hexKey radio. Pointer only: a radio check(). Keyboard progression is keyboardHomeAndNightfall. */
-export async function chooseHome(page: Page, at: Hex, opts: DriveOptions = {}) {
+export async function chooseHome(page: Page, at: Hex) {
   const radio = homeRadio(page, at);
   await expect(radio, `home ${hexKey(at)} must be an offered eligible home`).toBeVisible();
   await radio.check();
@@ -75,7 +75,7 @@ export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = 
   if (!noFit) await plantOffered(page, step, opts);
   await expect(homePicker(page)).toBeVisible();
   if (opts.keyboard) return keyboardHomeAndNightfall(page, step.home);
-  if ('at' in step.home) await chooseHome(page, step.home.at, opts);
+  if ('at' in step.home) await chooseHome(page, step.home.at);
   else await expect(homePicker(page).locator('input[type=radio]')).toHaveCount(0);
   await pickerNightfallPress(page);
 }
