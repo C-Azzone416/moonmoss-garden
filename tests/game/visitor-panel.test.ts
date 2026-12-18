@@ -107,7 +107,7 @@ it('labels a choose-island preplant preview as the best tentative home, not the 
   const preview = { visitor: { status: 'settled', at: { q: 0, r: 0 }, hearts: 2 }, residents: [{ id: 'resident', before: 3, after: 2 }],
     total: { before: 3, after: 4 }, homes: [{ at: { q: 0, r: 0 }, hearts: 2 }] } as never;
   const details = visitorPanelContent(choose, preview).details;
-  expect(details[0]).toBe('If you plant here, with the best home for tonight (not final):');
+  expect(details[0]).toBe('If you plant here, with the best available home:');
   expect(details.some(d => d.startsWith('Nib would settle at'))).toBe(true);
   expect(details.some(d => d.includes('3 → 2 hearts'))).toBe(true); // resident effects kept
   // Classic islands (no homes list) keep the original wording.
@@ -118,4 +118,43 @@ it('leaves the planted prompt to the home picker on choose islands only', () => 
   const choose = { ...state(2), island: { ...state(2).island, settlement: 'choose' } } as unknown as GameState;
   expect(plantedMessage(choose)).toBeUndefined();
   expect(plantedMessage(state(2))).toBe('Press Nightfall to see if Nib settles.');
+});
+
+it('on choose islands names upcoming visitors by name and night only, shows one generic plan note and the whole trio in the forecast', async () => {
+  const { QUIET_HOLLOW_ISLAND } = await import('../../src/content/quiet-hollow');
+  const { newGame } = await import('../../src/rules/game');
+  const trio = (p: typeof QUIET_HOLLOW_ISLAND.pods[number]) => ({ ...p, extension: { cell: { terrain: 'stone', chime: true }, turn: 0 } }) as typeof p;
+  const choose = newGame({ ...QUIET_HOLLOW_ISLAND, settlement: 'choose', pods: QUIET_HOLLOW_ISLAND.pods.map(trio) }, 3);
+  class Element {
+    children: Element[] = []; textContent = ''; attributes: Record<string, string> = {}; className = ''; title = ''; innerHTML = ''; dataset: Record<string, string> = {};
+    classList = { add: (c: string) => { this.className = `${this.className} ${c}`.trim(); } };
+    constructor(public tag: string) {}
+    setAttribute(k: string, v: string) { this.attributes[k] = v; }
+    append(...nodes: Element[]) { this.children.push(...nodes); }
+    replaceChildren(...nodes: Element[]) { this.children = nodes; }
+    remove() {}
+  }
+  const old = globalThis.document;
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: (tag: string) => new Element(tag) } });
+  try {
+    const panel = createVisitorPanel(choose, null, 'species clue');
+    const [lineup] = (panel.element as unknown as Element).children;
+    const texts = lineup.children.flatMap(c => [c.textContent, ...c.children.map(i => i.textContent)]);
+    expect(lineup.children.find(c => c.className === 'plan-clue')!.textContent).toBe('Visitors stay in the homes you choose, so those tiles stay occupied.');
+    expect(texts).not.toContain('species clue');
+    const upcoming = lineup.children[2].children.find(c => c.className.includes('upcoming-visitor'))!;
+    expect(upcoming.textContent).toBe('Pebble · Night 2');
+    const forecast = lineup.children.find(c => c.className === 'offer-forecast')!.textContent;
+    expect(forecast.split(' · ')[0].match(/ \+ /g)).toHaveLength(2);
+    expect(forecast).toContain('stone with wind chime');
+  } finally { Object.defineProperty(globalThis, 'document', { configurable: true, value: old }); }
+});
+
+it('words a choose-island Dawn projection affirmatively', () => {
+  const choose = { ...state(2), board: { island: {}, cells: new Map() }, island: { ...state(2).island, settlement: 'choose' } } as unknown as GameState;
+  const dawn = { visitor: { status: 'settled', at: { q: 0, r: 0 }, hearts: 2 }, residents: [], total: { before: 3, after: 4 },
+    homes: [{ at: { q: 0, r: 0 }, hearts: 2 }], dawn: { total: 12, stars: 2, fullMoon: 4 } } as never;
+  const details = visitorPanelContent(choose, dawn).details;
+  expect(details).toContain('Projected Dawn total 12 · 2 stars · Full Moon +4');
+  expect(details.join(' ')).not.toMatch(/not final/);
 });

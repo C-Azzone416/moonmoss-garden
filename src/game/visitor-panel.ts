@@ -47,6 +47,13 @@ export type PanelPreview = Preview & { readonly moss?: { readonly before: number
 const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const change = (before: number, after: number) => after === before ? `${before} (no change)` : `${before} → ${after} (${signed(after - before)})`;
 
+/** Choose islands: one generic note, no species-specific repetition (Visitors keep the homes they were given). */
+export const CHOOSE_PLAN_NOTE = 'Visitors stay in the homes you choose, so those tiles stay occupied.';
+
+/** Every cell of an offered pod, trio extension included, as "moss + pond with wind chime + stone". */
+export const forecastCells = (pod: Pod) => [...pod.halves, ...(pod.extension ? [pod.extension.cell] : [])]
+  .map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ');
+
 export function replacementForecast(state: GameState): readonly { night: number; pod: Pod }[] {
   if (state.phase === 'dawn') return [];
   // Plant/Undo/Nightfall animation keep the pre-plant drift, so rows only change once the night advances.
@@ -74,14 +81,14 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
     // Choose islands: the home is picked after planting, so this is the best tentative home, not the result.
     const tentative = state.island.settlement === 'choose' && !!preview.homes;
-    details.push(tentative ? 'If you plant here, with the best home for tonight (not final):' : 'If you plant here, after tonight:');
+    details.push(tentative ? 'If you plant here, with the best available home:' : 'If you plant here, after tonight:');
     const v = preview.visitor;
     details.push(v.status === 'settled'
       ? `${entries[0].name} would settle at ${cellName(state.island.shape, v.at)} with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
     if (preview.dawn) {
       const { total, stars, fullMoon } = preview.dawn;
-      details.push(`Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}${tentative ? ' (not final)' : ''}`);
+      details.push(`${tentative ? 'Projected Dawn total' : 'Dawn total'} ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
     }
     details.push(`Garden hearts: ${change(preview.total.before, preview.total.after)}.`);
     if (preview.moss) details.push(`Biggest moss patch: ${change(preview.moss.before, preview.moss.after)}.`);
@@ -113,6 +120,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
   element.append(lineup, outcome);
   let lastDetails: string[] = [];
   const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
+    const choose = state.island.settlement === 'choose';
     const { entries, details } = visitorPanelContent(state, nextPreview, message, !!planClue);
     lineup.replaceChildren();
     const heading = document.createElement('h2');
@@ -121,7 +129,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
     if (planClue && state.phase !== 'dawn') {
       const clue = document.createElement('p');
       clue.className = 'plan-clue';
-      clue.textContent = state.floated
+      clue.textContent = choose ? CHOOSE_PLAN_NOTE : state.floated
         ? 'Visitors keep their chosen spots. Check the preview to see how their hearts change.'
         : planClue;
       lineup.append(clue);
@@ -134,7 +142,8 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         item.dataset.kind = entry.critter;
         if (planClue && index > 0) {
           item.classList.add('upcoming-visitor');
-          item.textContent = `${entry.title} · ${upcomingNeeds[entry.critter]}`;
+          // Choose islands name the visitor and night only; species needs are not repeated.
+          item.textContent = choose ? entry.title : `${entry.title} · ${upcomingNeeds[entry.critter]}`;
           list.append(item);
           return;
         }
@@ -159,7 +168,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
       if (forecast.length) {
         const p = document.createElement('p');
         p.className = 'offer-forecast';
-        p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${pod.halves.map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ')}`).join(' · ');
+        p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${forecastCells(pod)}`).join(' · ');
         lineup.append(p);
       }
     }
