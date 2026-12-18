@@ -17,7 +17,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--sky);
+  background: linear-gradient(#b9c0e6, var(--sky) 55%, #e4e4f4) fixed;
   color: var(--ink);
   font-family: var(--font-body);
   overflow: hidden;
