@@ -85,16 +85,16 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   const details: string[] = [];
   if (preview && entries.length) {
     // Compare two authoritative snapshots: now, and after planting here plus tonight's Nightfall.
-    // Choose islands: the home is picked after planting, so this is the best tentative home, not the result.
-    const choose = state.island.settlement === 'choose', tentative = choose && !!preview.homes;
-    details.push(tentative ? 'If you plant here, with the best available home:' : 'If you plant here, after tonight:');
     const v = preview.visitor;
+    // Before the player chooses, the preview uses the home that earns the most hearts tonight.
+    const choose = state.island.settlement === 'choose';
+    details.push(choose && v.status === 'settled' ? 'Preview using the home with the most hearts:' : 'If you plant here, after tonight:');
     details.push(v.status === 'settled'
       ? `${entries[0].name} would settle at ${cellName(state.island.shape, v.at)} with ${heartsText(v.hearts)}.`
       : `${entries[0].name} would float away with 0 hearts.`);
     if (preview.dawn) {
       const { total, stars, fullMoon } = preview.dawn;
-      details.push(`${tentative ? 'Projected Dawn total' : 'Dawn total'} ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
+      details.push(`${choose ? 'Projected Dawn total' : 'Dawn total'} ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
     }
     // Choose islands show only what this placement changes; classic keeps every row.
     const changed = (before: number, after: number) => !choose || before !== after;

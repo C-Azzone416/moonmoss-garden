@@ -8,8 +8,7 @@ import { FIRST_PLAYABLE_ISLAND } from './first-playable';
  * are untouched and stay available as data fixtures.
  *
  * Inventories and per-deal star targets are certified by replaying the static routes in
- * tests/data/quiet-hollow-v7-certificates.ts (tests/quiet-hollow-v7.test.ts). Nothing here is
- * wired into the picker; activation belongs to the controls slice.
+ * tests/data/quiet-hollow-v7-certificates.ts (tests/quiet-hollow-v7.test.ts).
  */
 export const QUIET_HOLLOW_V7_SEED = 3;
 export const QUIET_HOLLOW_V7_CLUE =
