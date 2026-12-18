@@ -4,7 +4,7 @@ import { hexEquals, type Hex } from '../rules/hex';
 import { podFootprint } from '../rules/pods';
 import { createDriftTray } from './drift-tray';
 import { createFirstRunShell } from './first-run-shell';
-import { chosenSummary, createHomePicker, homePickerModel, homePrompt, nightfallGate, reconcileHome } from './home-picker';
+import { chosenSummary, createHomePicker, homePickerModel, nightfallGate, reconcileHome } from './home-picker';
 import { createNightfallDriver, planNightfall, type MotionClock } from './nightfall-motion';
 import { createNightfallOverlay } from './nightfall-overlay';
 import type { Container } from 'pixi.js';
@@ -53,6 +53,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
       state = eveningController(frame.plan.finalState);
       board.update(state); shell.update(state); syncKeyboardAccess(); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
       refreshHomes();
+      restoreHomeFocus();
       if (!destroyed) options.onChange?.(state, message, home);
     } else if (message) tray.update(state, message);
   });
@@ -64,9 +65,11 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     const gate = nightfallGate(state.game, home);
     if (!gate.ok) {
       // A missing choice is explained and handed to the picker; other refusals stay as quiet as before.
-      if (homePickerModel(state.game)?.required) { tray.update(state, gate.reason); refreshHomes(true); }
+      if (homePickerModel(state.game)?.required) refreshHomes(true);
       return;
     }
+    // Remember whether the player was working in the picker, to hand focus back once the night turns.
+    returnFocus = !!homePickerModel(state.game) && picker.contains(document.activeElement);
     const plan = planNightfall(state.game, gate.home);
     cancelSettle(); activePointer = null; animating = true; syncKeyboardAccess(); tray.setBusy(true); refreshHomes();
     overlay = createNightfallOverlay(state.game.residents); board.addNightfallOverlay?.(overlay.view);
@@ -82,30 +85,25 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (!next) { refreshHomes(); return; }
     if (home && hexEquals(home, next)) return;
     home = next;
-    const model = homePickerModel(state.game)!;
-    tray.update(state, `${model.homes.find(h => hexEquals(h.at, next))!.label} chosen. Press Nightfall.`);
     refreshHomes();
     options.onChange?.(state, undefined, home);
   }
-  function defaultStatus() {
-    const model = homePickerModel(state.game);
-    return model ? homePrompt(model) : placementFit(state.game.board, ghost(state));
+  /** After Nightfall from the picker: first pod to plant, or the first home / Nightfall if nothing fits. Never otherwise. */
+  let returnFocus = false;
+  function restoreHomeFocus() {
+    const wanted = returnFocus; returnFocus = false;
+    if (!wanted || destroyed || state.game.phase !== 'evening') return;
+    if (homePickerModel(state.game)) picker.focus();
+    else tray.element.querySelector<HTMLButtonElement>('button.pod-card:enabled')?.focus();
   }
-  /** Re-sync the picker, board markers and the tray's Nightfall button. Never moves focus unless asked (or focus would be lost). */
+  /** Re-sync the picker and board markers. Never moves focus unless asked. */
   function refreshHomes(focus = false) {
     if (state.game.board !== homeBoard || state.game.night !== homeNight) { home = null; homeBoard = state.game.board; homeNight = state.game.night; }
     const model = homePickerModel(state.game);
     home = reconcileHome(model, home);
     picker.update(model, home, { busy: animating, summary: model && home ? chosenSummary(state.game, model, home) : '' });
     board.setHomes?.(model && !animating ? model.homes.map(h => h.at) : [], home);
-    const button = tray.element.querySelector<HTMLButtonElement>('button.nightfall');
-    const waiting = !!model?.required && !home;
-    const lost = !!button && document.activeElement === button;
-    if (button && !animating && model?.reason === 'planted') {
-      button.disabled = waiting;
-      if (waiting) button.setAttribute('aria-describedby', picker.element.getAttribute('aria-describedby')!); else button.removeAttribute('aria-describedby');
-    }
-    if (waiting && (focus || focusHomes || lost)) picker.focus();
+    if (!!model?.required && !home && (focus || focusHomes)) picker.focus();
     focusHomes = false;
   }
   function cancelSettle() { activeSettle?.cancel(); activeSettle = undefined; }
@@ -133,7 +131,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     board.update(state);
     shell.update(state);
     syncKeyboardAccess();
-    tray.update(state, message ?? defaultStatus());
+    tray.update(state, message ?? placementFit(state.game.board, ghost(state)));
     refreshHomes();
     options.onChange?.(state, message, home);
   }
@@ -214,7 +212,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   canvas.addEventListener('pointercancel', clear);
   board.update(state);
   syncKeyboardAccess();
-  tray.update(state, defaultStatus());
+  tray.update(state, placementFit(state.game.board, ghost(state)));
   refreshHomes();
   options.onChange?.(state, undefined, home);
   return { element: tray.element, homes: picker.element, shell: shell.element, get state() { return state; }, get home() { return home; }, destroy() {

@@ -23,9 +23,10 @@
 @media (forced-colors: active) {
   .home-picker .home-picker-option:has(input:checked) { outline: 2px solid Highlight; }
 }
-/* In the side column of a play run. */
-.play-panels > .home-picker { flex: 0 0 auto; pointer-events: auto; box-sizing: border-box; border-width: 2px; border-color: var(--ink, #263c30); border-radius: 14px; }
-.play-panels .home-picker .home-picker-options { flex-direction: column; flex-wrap: nowrap; }
-.play-panels .home-picker .home-picker-option { min-height: 44px; }
-.play-panels .home-picker .home-picker-nightfall { min-height: 44px; font: 600 16px var(--font-display); color: var(--cream); background: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
-.play-panels .home-picker .home-picker-nightfall:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
+/* Inside the Visitors section of a play run. */
+.visitor-panel > .home-picker { margin: 0 0 8px; min-width: 0; box-sizing: border-box; border-width: 2px; border-color: var(--ink, #263c30); border-radius: 12px; }
+.visitor-panel .home-picker .home-picker-options { flex-direction: column; flex-wrap: nowrap; }
+.visitor-panel .home-picker .home-picker-option { min-height: 44px; }
+.visitor-panel .home-picker .home-picker-nightfall { min-height: 44px; font: 600 16px var(--font-display); color: var(--cream); background: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
+.visitor-panel .home-picker .home-picker-nightfall:disabled { opacity: 0.55; cursor: not-allowed; }
+.visitor-panel .home-picker .home-picker-nightfall:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }

@@ -152,3 +152,14 @@ describe('board home markers', () => {
     expect(board.homeAt(hexCenter(model.homes[0].at, size))).toBeNull();
   });
 });
+
+describe('model caching', () => {
+  it('computes once per immutable snapshot and never shares across snapshots', () => {
+    const g = planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2));
+    expect(homePickerModel(g)).toBe(homePickerModel(g));
+    expect(homePickerModel(planted(newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2)))).not.toBe(homePickerModel(g));
+    const none = newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2);
+    expect(homePickerModel(none)).toBeNull();
+    expect(homePickerModel(none)).toBeNull();
+  });
+});

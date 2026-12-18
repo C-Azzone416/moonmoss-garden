@@ -36,7 +36,16 @@ export function homeLabel(game: GameState, at: Hex, hearts: number): string {
  * The explicit-home question, or null when it is not being asked: only 'choose' islands, only in
  * evening, and only once the pod is planted or no offered pod can be (the rules' own no-fit test).
  */
+const models = new WeakMap<GameState, HomePickerModel | null>();
 export function homePickerModel(game: GameState): HomePickerModel | null {
+  // GameState is immutable, so the (fit-scanning) answer is computed once per snapshot.
+  if (models.has(game)) return models.get(game)!;
+  const model = computeModel(game);
+  models.set(game, model);
+  return model;
+}
+
+function computeModel(game: GameState): HomePickerModel | null {
   if (game.island.settlement !== 'choose' || game.phase !== 'evening') return null;
   const planted = game.history.length > 0;
   if (!planted && !noPodFits(game.board, game.drift.pods)) return null;
@@ -93,7 +102,7 @@ let pickerId = 0;
 
 export interface HomePickerOptions {
   onChoose(home: Hex): void;
-  /** Only the no-fit state has its own Nightfall button; after planting the tray's button is used. */
+  /** The picker's own Nightfall button is the one used in choose mode, planted or no-fit. */
   onNightfall(): void;
 }
 
@@ -120,7 +129,7 @@ export function createHomePicker(options: HomePickerOptions) {
   nightfall.type = 'button'; nightfall.className = 'home-picker-nightfall primary'; nightfall.hidden = true;
   nightfall.textContent = 'Nightfall';
   element.setAttribute('aria-describedby', note.id);
-  element.append(legend, note, list, summary, nightfall);
+  element.append(legend, note, list, nightfall, summary);
   nightfall.addEventListener('click', () => options.onNightfall());
   let signature = '', inputs: HTMLInputElement[] = [], busy = false;
 
@@ -155,8 +164,8 @@ export function createHomePicker(options: HomePickerOptions) {
       element.disabled = busy;
       const text = state.summary ?? '';
       if (summary.textContent !== text) summary.textContent = text;
-      nightfall.hidden = model.reason !== 'no-fit' || (model.required && !chosen);
-      nightfall.disabled = busy;
+      nightfall.hidden = false;
+      nightfall.disabled = busy || (model.required && !chosen);
     },
     /** Focus the first choice (or the checked one) for a new keyboard flow. */
     focus(): boolean {
