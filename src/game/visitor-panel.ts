@@ -36,7 +36,7 @@ function prefIcon(icon: PrefIcon): HTMLElement {
 
 /** After planting, the panel points at the next step instead of the preview prompt. */
 export function plantedMessage(state: GameState): string {
-  return `Pod planted. Press Nightfall to see if ${(state.island.visitors[state.night - 1].name ?? CRITTERS[state.island.visitors[state.night - 1].kind].nickname)} settles.`;
+  return `Press Nightfall to see if ${(state.island.visitors[state.night - 1].name ?? CRITTERS[state.island.visitors[state.night - 1].kind].nickname)} settles.`;
 }
 
 /** A rules preview plus the biggest moss patch before and after, for the score half of dawn. */
@@ -137,7 +137,8 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         const title = document.createElement('h3');
         title.textContent = entry.title;
         const text = document.createElement('div');
-        text.append(title, ...entry.prefs.map(pref => {
+        // Only tonight's visitor states its wishes; later arrivals get theirs on their own night.
+        text.append(title, ...(index ? [] : entry.prefs).map(pref => {
           const line = document.createElement('p');
           line.className = 'visitor-pref';
           line.append(...pref.icons.map(prefIcon), pref.text);
