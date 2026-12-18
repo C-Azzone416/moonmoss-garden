@@ -1,32 +1,20 @@
 import { test, expect, type Page } from '@playwright/test';
+import { legalPlacements } from '../../src/rules';
+import { pointAt } from './board-point';
+import { CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
+import { routeFor, scoreSentence } from './v7-oracle';
+import { finishNight, plantOffered } from './v7-route';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const NIB_LEFT = 'Nib left because there was no open Pond tile when he arrived.';
-// Real seeded routes: Quiet Hollow's Nib floats on Night 1 (0 stars); the tutorial Nib settles with 0 hearts.
-const FLOAT = [{ id: 'stone-bank', q: 0, r: -2, d: 5 }, { id: 'still-water', q: 1, r: -2, d: 0 }, { id: 'pond-bank', q: 1, r: 0, d: 1 }, { id: 'chiming-flowers', q: -1, r: -1, d: 4 }, { id: 'still-water-ripple', q: -1, r: 0, d: 4 }];
+// Quiet Hollow's Nib floats on Night 1 in a derived v7 route; the tutorial Nib settles with 0 hearts (classic, unchanged).
 const ZERO = [{ id: 'pond-bank', q: 0, r: -2, d: 5 }, { id: 'moss-bank', q: 1, r: -2, d: 0 }, { id: 'chiming-flowers', q: 1, r: -1, d: 0 }];
 
 async function evidence(page: Page, label: string) {
   if (env.DAWN_POLISH_EVIDENCE) await page.screenshot({ path: `${env.DAWN_POLISH_EVIDENCE}/${test.info().project.name}-${page.viewportSize()!.width}-${label}.png` });
 }
 
-/** Board-slot projection of a hex centre, as in quiet-hollow.spec.ts. */
-async function pointAt(page: Page, hollow: boolean, q: number, r: number) {
-  return page.evaluate(async ({ hollow, q, r }) => {
-    const geometry = '/src/game/geometry.ts', presentation = '/src/game/critter-presentation.ts';
-    const module = await import(/* @vite-ignore */ hollow ? '/src/content/quiet-hollow.ts' : '/src/content/first-playable.ts');
-    const { hexCenter } = await import(/* @vite-ignore */ geometry);
-    const { BOARD_HEX_SIZE: size } = await import(/* @vite-ignore */ presentation);
-    const centers = (module.QUIET_HOLLOW_ISLAND ?? module.FIRST_PLAYABLE_ISLAND).shape.hexes.map((h: { q: number; r: number }) => hexCenter(h, size));
-    const xs = centers.map((p: { x: number }) => p.x), ys = centers.map((p: { y: number }) => p.y);
-    const minX = Math.min(...xs) - size, maxX = Math.max(...xs) + size, minY = Math.min(...ys) - size, maxY = Math.max(...ys) + size;
-    const slot = document.querySelector('.board-slot')!.getBoundingClientRect();
-    const scale = Math.min(slot.width / (maxX - minX), slot.height / (maxY - minY), 3), p = hexCenter({ q, r }, size);
-    return { x: slot.left + slot.width / 2 + (p.x - (minX + maxX) / 2) * scale, y: slot.top + slot.height / 2 + (p.y - (minY + maxY) / 2) * scale };
-  }, { hollow, q, r });
-}
-
-async function plant(page: Page, hollow: boolean, step: typeof FLOAT[number]) {
+async function plant(page: Page, hollow: boolean, step: { id: string; q: number; r: number; d: number }) {
   await page.locator(`[data-pod-id="${step.id}"]`).click();
   for (let i = 0; i < step.d; i++) await page.keyboard.press('r');
   const point = await pointAt(page, hollow, step.q, step.r);
@@ -61,7 +49,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
 
-test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog, keyboard close/reopen and Garden picker', async ({ page, browserName }) => {
+test('Quiet Hollow: early Nib clue, lasting float reason, Dawn dialog with the float reason, keyboard close/reopen and Garden picker', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
@@ -74,42 +62,42 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await evidence(page, 'hollow-night1-cards');
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
 
-  await plant(page, true, FLOAT[0]);
+  const route = routeFor('original', { firstNight: 'float' });
+  expect(route.steps[0].home).toBeUndefined(); // Night 1 plants where no Pond is free: Nib has no eligible home
+  await plantOffered(page, route.steps[0]);
   await expect(panel).not.toContainText('left because'); // planted, not yet Nightfall
-  await page.getByRole('button', { name: 'Nightfall' }).click();
+  await expect(page.locator('.home-picker input[type=radio]')).toHaveCount(0);
+  await expect(page.locator('.home-picker-nightfall')).toBeEnabled(); // floats: nothing to choose
+  await finishNight(page, route.steps[0]);
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
-  await expect(panel.locator('.plan-clue')).toContainText('Visitors keep their chosen spots.');
+  await expect(panel.locator('.plan-clue')).toHaveText(CHOOSE_PLAN_NOTE_COPY);
   await expect(panel.locator('.plan-clue')).not.toContainText('Nib');
-  const water = page.locator('[data-pod-id=still-water]');
-  await expect(water.locator('.pod-name small')).toHaveText('Pond + Pond');
-  await expect(water).toHaveAccessibleName(/^Pod 1: pond and pond\.$/);
-  await water.click();
-  await page.mouse.move(...Object.values(await pointAt(page, true, 1, -2)) as [number, number]);
+  // Aiming a legal pod on Night 2 keeps the lasting reason visible, with the rules disclosure open too.
+  const second = route.nights[1].before, aimPod = second.drift.pods.find(p => legalPlacements(second.board, p).length)!;
+  await page.locator(`[data-pod-id="${aimPod.id}"]`).click();
+  const aim = legalPlacements(second.board, aimPod)[0].anchor, aimPoint = await pointAt(page, true, aim.q, aim.r);
+  await page.mouse.move(aimPoint.x, aimPoint.y);
   await expect(panel).toContainText('If you plant here');
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
   await page.locator('.how-to-play summary').click();
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
   await page.locator('.how-to-play summary').click();
-  await plant(page, true, FLOAT[1]);
-  await expect(panel).toContainText(NIB_LEFT);
-  await page.getByRole('button', { name: 'Nightfall' }).click();
-  await expect(panel).toContainText(NIB_LEFT);
-  await plant(page, true, FLOAT[2]);
-  await page.getByRole('button', { name: 'Nightfall' }).click();
-  for (const step of FLOAT.slice(3)) {
-    await plant(page, true, step);
-    await page.getByRole('button', { name: 'Nightfall' }).click();
+  for (const step of route.steps.slice(1)) {
+    await plantOffered(page, step);
+    await expect(panel).toContainText(NIB_LEFT);
+    await finishNight(page, step);
+    await expect(panel).toContainText(NIB_LEFT);
   }
   const dialog = page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveAccessibleDescription('0 of 3 stars · Total 2');
-  await expect(dialog).toContainText('Score 2 = 1 heart + 1 for your biggest moss patch.');
+  await expect(dialog).toHaveAccessibleDescription(`${route.score.stars} of 3 stars · Total ${route.score.total}`);
+  await expect(dialog).toContainText(scoreSentence(route.score));
   await expect(dialog).toContainText('Full Moon: not earned');
   await expect(dialog).toContainText(NIB_LEFT);
   await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Garden picker', 'Close']);
   await expect(dialog.getByRole('button', { name: 'Garden picker' })).toBeFocused();
   for (const button of await dialog.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
-  await evidence(page, 'hollow-dawn-zero-stars');
+  await evidence(page, 'hollow-dawn-float');
   // Keyboard stays in the modal: Tab and Shift+Tab move between its buttons, with a solid focus ring.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'; // Safari's default button navigation uses Option+Tab.
   await page.keyboard.press(tab);
@@ -122,7 +110,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const results = page.locator('.game-hud').getByRole('button', { name: 'Dawn results' });
   await expect(results).toBeFocused();
-  await expect(page.locator('.game-hud')).toContainText('Stars: 0 of 3');
+  await expect(page.locator('.game-hud')).toContainText(`Stars: ${route.score.stars} of 3`);
   await expect(panel).toContainText(NIB_LEFT);
   await page.keyboard.press('Enter');
   await expect(dialog).toBeVisible();
@@ -137,7 +125,7 @@ test('Quiet Hollow: early Nib clue, lasting float reason, zero-star Dawn dialog,
   for (const [selector, count] of [['.play-composition', 0], ['dialog', 0], ['canvas', 1], ['.start-screen', 1]] as const) await expect(page.locator(selector)).toHaveCount(count);
   await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
   await fresh(page, 'Quiet Hollow');
-  await expect(page.locator('.plan-clue')).toContainText('Nib and Ripple');
+  await expect(page.locator('.plan-clue')).toHaveText(CHOOSE_PLAN_NOTE_COPY);
   expect(errors).toEqual([]);
 });
 
