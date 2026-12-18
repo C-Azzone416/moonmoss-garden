@@ -19,7 +19,12 @@ export interface V7Step {
   readonly home: HomeChoice;
 }
 
+/** Button/radio traversal key per engine: Safari's default navigation uses Option+Tab (as in empty-ground and dawn-visitor-chime). */
+export const traversalKey = (browserName: string) => browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+
 export interface DriveOptions {
+  /** Traversal key for keyboard progression; pass traversalKey(browserName) from the test's fixture. Defaults to 'Tab'. */
+  readonly tab?: string;
   /** Progress from the planted pod to Nightfall with real Tab/Arrow/Enter key presses and focus assertions only. */
   readonly keyboard?: boolean;
   /** Which board geometry pointAt maps through (Quiet Hollow is the only v7 island here). */
@@ -74,7 +79,7 @@ export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = 
   const noFit = step.take === undefined;
   if (!noFit) await plantOffered(page, step, opts);
   await expect(homePicker(page)).toBeVisible();
-  if (opts.keyboard) return keyboardHomeAndNightfall(page, step.home);
+  if (opts.keyboard) return keyboardHomeAndNightfall(page, step.home, opts.tab);
   if ('at' in step.home) await chooseHome(page, step.home.at);
   else await expect(homePicker(page).locator('input[type=radio]')).toHaveCount(0);
   await pickerNightfallPress(page);
@@ -84,23 +89,23 @@ const MAX_KEYS = 40;
 const activeValue = (page: Page) => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.value ?? null);
 
 /**
- * Real keyboard progression after planting: Tab (never .focus()) until focus is on the picker's radio group,
+ * Real keyboard progression after planting: the traversal key (Tab, or Alt+Tab on WebKit; never .focus()) until focus is on the picker's radio group,
  * arrow to the exact home's radio, Tab to the picker's Nightfall, Enter. Bounded; fails loudly if focus never arrives.
  * It proves only this scripted path, not general keyboard access.
  */
-export async function keyboardHomeAndNightfall(page: Page, home: HomeChoice) {
+export async function keyboardHomeAndNightfall(page: Page, home: HomeChoice, tab = 'Tab') {
   const onRadio = () => page.evaluate(() => !!document.activeElement?.closest('.home-picker') && (document.activeElement as HTMLInputElement).type === 'radio');
   const onNightfall = () => page.evaluate(() => document.activeElement?.classList.contains('home-picker-nightfall') ?? false);
   if ('at' in home) {
     const wanted = hexKey(home.at);
-    for (let i = 0; i < MAX_KEYS && !(await onRadio()); i++) await page.keyboard.press('Tab');
+    for (let i = 0; i < MAX_KEYS && !(await onRadio()); i++) await page.keyboard.press(tab);
     expect(await onRadio(), 'Tab reached the home radios').toBe(true);
     for (let i = 0; i < MAX_KEYS && (await activeValue(page)) !== wanted; i++) await page.keyboard.press('ArrowDown');
     expect(await activeValue(page)).toBe(wanted);
     if (!(await homeRadio(page, home.at).isChecked())) await page.keyboard.press('Space');
     await expect(homeRadio(page, home.at)).toBeChecked();
   }
-  for (let i = 0; i < MAX_KEYS && !(await onNightfall()); i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < MAX_KEYS && !(await onNightfall()); i++) await page.keyboard.press(tab);
   expect(await onNightfall(), 'Tab reached the picker Nightfall').toBe(true);
   await expect(pickerNightfall(page)).toBeEnabled();
   await page.keyboard.press('Enter');
