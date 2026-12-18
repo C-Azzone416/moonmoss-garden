@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoardView } from '../../src/game/board-view';
 import { BOARD_HEX_SIZE as size } from '../../src/game/critter-presentation';
 import { hexCenter } from '../../src/game/geometry';
+import { visitorPanelContent } from '../../src/game/visitor-panel';
 import { chosenSummary, homePickerModel, homePrompt, nightfallGate, reconcileHome } from '../../src/game/home-picker';
 import { eveningController } from '../../src/game/evening-controller';
 import { planNightfall } from '../../src/game/nightfall-motion';
@@ -91,7 +92,7 @@ describe('Nightfall gate', () => {
     expect(text).toContain(`V0 would settle at ${pick.label}`);
     for (const r of plan.residents) expect(text).toContain(`${r.before} hearts`.replace('1 hearts', '1 heart'));
     expect(chosenSummary(g, model, null)).toBe('');
-    expect(homePrompt(model)).toMatch(/Pod planted\. Choose tonight's home for V0/);
+    expect(homePrompt(model)).toMatch(/^Pod planted\. Press Nightfall once a home is chosen\./);
   });
 });
 
@@ -161,5 +162,18 @@ describe('model caching', () => {
     const none = newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2);
     expect(homePickerModel(none)).toBeNull();
     expect(homePickerModel(none)).toBeNull();
+  });
+});
+
+describe('panel prompt in the picker phase', () => {
+  const none = 'Place a pod to preview tonight.';
+  it('is silent once planted or when nothing fits on choose islands, and still prompts before planting', () => {
+    const fresh = newGame(island('choose', ['goat-kid', 'axolotl', 'roly-poly']), 2);
+    expect(visitorPanelContent(fresh).details).toContain(none);
+    expect(visitorPanelContent(planted(fresh)).details).not.toContain(none);
+    const stuck = newGame(island('choose', ['goat-kid', 'goat-kid', 'goat-kid'], [tri, tri, tri, tri, tri, tri], 3), 1);
+    expect(visitorPanelContent(stuck).details).not.toContain(none);
+    const auto = planted(newGame(island(undefined, ['goat-kid', 'axolotl', 'roly-poly']), 2));
+    expect(visitorPanelContent(auto).details).toContain(none);
   });
 });

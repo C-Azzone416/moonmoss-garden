@@ -1,6 +1,6 @@
 import { eveningController, focusFootprint, moveFootprint, ghost, place, select, undoPlacement, type EveningController } from './evening-controller';
 import { isOnIsland } from '../rules/board';
-import { hexEquals, type Hex } from '../rules/hex';
+import { hexEquals, hexKey, type Hex } from '../rules/hex';
 import { podFootprint } from '../rules/pods';
 import { createDriftTray } from './drift-tray';
 import { createFirstRunShell } from './first-run-shell';
@@ -96,13 +96,21 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     else tray.element.querySelector<HTMLButtonElement>('button.pod-card:enabled')?.focus();
   }
   /** Re-sync the picker and board markers. Never moves focus unless asked. */
+  let homesKey = '';
   function refreshHomes(focus = false) {
     if (state.game.board !== homeBoard || state.game.night !== homeNight) { home = null; homeBoard = state.game.board; homeNight = state.game.night; }
     const model = homePickerModel(state.game);
     home = reconcileHome(model, home);
-    picker.update(model, home, { busy: animating, summary: model && home ? chosenSummary(state.game, model, home) : '' });
-    board.setHomes?.(model && !animating ? model.homes.map(h => h.at) : [], home);
-    if (!!model?.required && !home && (focus || focusHomes)) picker.focus();
+    // Aim ticks leave every input here unchanged: skip rebuilding the summary and the board markers then.
+    const key = `${model?.signature ?? ''}|${home ? hexKey(home) : ''}|${animating}`;
+    if (key !== homesKey) {
+      homesKey = key;
+      picker.update(model, home, { busy: animating, summary: model && home ? chosenSummary(state.game, model, home) : '' });
+      board.setHomes?.(model && !animating ? model.homes.map(h => h.at) : [], home);
+    }
+    // A keyboard plant hands focus to the picker even with no eligible home (its own Nightfall is the fallback),
+    // because restoring the canvas's default tabindex would otherwise drop it.
+    if (!!model && !home && (focus || focusHomes)) picker.focus();
     focusHomes = false;
   }
   function cancelSettle() { activeSettle?.cancel(); activeSettle = undefined; }

@@ -1,5 +1,5 @@
 import { visibleVisitors, type GameState } from '../rules/game';
-import { take, type Pod } from '../rules/pods';
+import { noPodFits, take, type Pod } from '../rules/pods';
 import { hashSeed, makeRng } from '../rules/rng';
 import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { type Preview } from '../rules/preview';
@@ -32,6 +32,12 @@ function prefIcon(icon: PrefIcon): HTMLElement {
   span.className = `pod-half ${icon}`;
   span.innerHTML = `<svg viewBox="0 0 32 36" aria-hidden="true"><path d="${TERRAIN_MARKS[icon]}"/></svg>`;
   return span;
+}
+
+/** Choose islands in the picker's phase: the pod is planted, or no offered pod fits. The picker owns the prompt then. */
+export function homePickerOwnsPrompt(state: GameState): boolean {
+  return state.island.settlement === 'choose' && state.phase === 'evening' &&
+    (state.history.length > 0 || noPodFits(state.board, state.drift.pods));
 }
 
 /** After planting, the panel points at the next step instead of the preview prompt. */
@@ -101,7 +107,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   }
   details.push(...departedNotes(state));
   if (message && !preview?.dawn) details.push(...message.split('\n'));
-  if (!preview && entries.length && !message) {
+  if (!preview && entries.length && !message && !homePickerOwnsPrompt(state)) {
     details.push('Place a pod to preview tonight.');
   }
   return { entries, details };
