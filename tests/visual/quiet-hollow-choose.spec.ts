@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { type Hex } from '../../src/rules';
 import { pointAt } from './board-point';
-import { keyPlan, routeFor, type KeyPlan } from './v7-oracle';
-import { chooseHome, expectHomes, finishNight, homePicker, homeRadio, keyboardHomeAndNightfall, pickerNightfall, plantOffered, traversalKey } from './v7-route';
+import { hasRoute, keyPlan, routeFor, scoreSentence, type DealId, type KeyPlan, type RouteKind } from './v7-oracle';
+import { chooseHome, expectHomes, finishNight, homePicker, replayRoute, homeRadio, keyboardHomeAndNightfall, pickerNightfall, plantOffered, traversalKey } from './v7-route';
 
 // The live choose flow, end to end on Night 1 of the original deal: nothing is preselected, a real pointer click on
 // a marked board home and the radios are one authoritative choice, and a keyboard plant hands focus to the picker.
@@ -80,3 +80,28 @@ test('keyboard plant with no eligible home: the visitor floats, the picker has n
   await expect(page.locator('.night-counter')).toHaveText(/^Night 2 of 5/);
   await expect(page.locator('.visitor-panel')).toContainText('left because');
 });
+
+// Every certified competing and no-fit route, played through the live picker, must land on its pinned Dawn.
+for (const id of ['original', 'chime-first', 'moss-first'] as DealId[]) for (const kind of ['competing', 'noFit'] as RouteKind[]) {
+  if (!hasRoute(id, kind)) continue;
+  test(`certified ${kind} route on ${id} reaches its pinned Dawn through the picker`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const route = routeFor(id, { route: kind });
+    await page.goto('/');
+    await page.getByLabel('Quiet Hollow deal').selectOption(id);
+    await page.getByRole('button', { name: 'Start Quiet Hollow', exact: true }).click();
+    await page.getByRole('button', { name: 'Skip animations: off' }).click();
+    await replayRoute(page, route.steps, {}, async i => {
+      if (i === route.steps.length - 1) return;
+      await expect(page.locator('.night-counter')).toContainText(`Night ${i + 2} of 5`);
+    });
+    if (kind === 'noFit') {
+      const none = route.steps.findIndex(s => s.take === null);
+      expect(none, 'the certified route has a no-fit night').toBeGreaterThanOrEqual(0);
+    }
+    const dialog = page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' });
+    await expect(dialog).toHaveAccessibleDescription(`${route.score.stars} of 3 stars · Total ${route.score.total}`);
+    await expect(dialog.getByText(scoreSentence(route.score), { exact: true })).toBeVisible();
+    await expect(dialog).toContainText(route.fill!);
+  });
+}

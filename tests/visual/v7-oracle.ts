@@ -1,8 +1,9 @@
 import { QUIET_HOLLOW_V7_DEALS } from '../../src/content/quiet-hollow-v7';
 import { eveningController, focusFootprint, ghost, moveFootprint, place, rotate, select, type EveningController } from '../../src/game/evening-controller';
 import { fillReadout } from '../../src/game/fill-progress';
-import { allHearts, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
+import { allHearts, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, type Direction, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
 import { noPodFits } from '../../src/rules/pods';
+import { V7_CERTIFICATES } from '../data/quiet-hollow-v7-certificates';
 import type { V7Step } from './v7-route';
 
 /**
@@ -30,40 +31,64 @@ export interface DerivedRoute {
 
 const hearts = (g: GameState) => [...allHearts(g.board, g.residents).values()].reduce((a, b) => a + b, 0);
 
-/**
- * Deterministic greedy route: each night take the (offered pod, placement, home) that leaves the most hearts,
- * then the most planted hexes, first-found on ties. `firstNight: 'float'` forces night 1 to plant where no home
- * is eligible, so the visitor floats away. A night where nothing fits is a `take: null` step.
- */
-export function routeFor(id: DealId, opts: { firstNight?: 'best' | 'float' } = {}): DerivedRoute {
+/** Replay exact steps through the real rules, recording each night's offers, before/planted states and eligible homes. */
+export function replaySteps(id: DealId, steps: readonly V7Step[]): DerivedRoute {
   let g = start(id);
-  const steps: V7Step[] = [], offers: string[][] = [], nights: DerivedRoute['nights'][number][] = [];
-  while (g.phase === 'evening') {
+  const offers: string[][] = [], nights: DerivedRoute['nights'][number][] = [];
+  for (const step of steps) {
     offers.push(g.drift.pods.map(p => p.id));
+    let planted = g;
+    if (step.take === null) {
+      if (!noPodFits(g.board, g.drift.pods)) throw new Error(`${id}: ${g.night} is not a no-fit night`);
+    } else {
+      const slot = g.drift.pods.findIndex(p => p.id === step.take);
+      if (slot < 0) throw new Error(`${id} night ${g.night}: ${step.take} is not offered`);
+      planted = plantEvening(g, slot, { pod: g.drift.pods[slot], anchor: step.anchor!, direction: step.direction! });
+    }
+    const homes = eveningHomes(planted).map(h => h.at);
+    nights.push({ before: g, planted, homes });
+    g = endEvening(planted, step.home);
+  }
+  return { id, steps, offers, nights, final: g, score: dawnScore(g), fill: fillReadout(g) };
+}
+
+export type RouteKind = 'best' | 'competing' | 'noFit';
+const certified = (id: DealId, kind: RouteKind): readonly V7Step[] => {
+  const route = V7_CERTIFICATES.find(c => c.id === id)!.routes[kind];
+  if (!route) throw new Error(`${id} has no certified ${kind} route`);
+  return route.steps.map(s => ({ take: s.take, ...(s.anchor ? { anchor: s.anchor } : {}), ...(s.direction !== undefined ? { direction: s.direction as Direction } : {}), ...(s.home ? { home: s.home } : {}) }));
+};
+export const hasRoute = (id: DealId, kind: RouteKind) => !!V7_CERTIFICATES.find(c => c.id === id)!.routes[kind];
+
+/**
+ * A certified route (default 'best', or 'competing' / 'noFit'), replayed through the live rules. `firstNight: 'float'`
+ * instead derives a deterministic greedy route whose Night 1 plants where no home is eligible, so the visitor floats:
+ * a distinct proof that is not a certificate.
+ */
+export function routeFor(id: DealId, opts: { route?: RouteKind; firstNight?: 'best' | 'float' } = {}): DerivedRoute {
+  if (opts.firstNight !== 'float') return replaySteps(id, certified(id, opts.route ?? 'best'));
+  let g = start(id);
+  const steps: V7Step[] = [];
+  while (g.phase === 'evening') {
     if (noPodFits(g.board, g.drift.pods)) {
       const home = eveningHomes(g)[0]?.at;
-      nights.push({ before: g, planted: g, homes: eveningHomes(g).map(h => h.at) });
       steps.push({ take: null, ...(home ? { home } : {}) });
       g = endEvening(g, home);
       continue;
     }
     let best: { score: number; step: V7Step; next: GameState } | undefined;
     for (const [index, pod] of g.drift.pods.entries()) for (const placement of legalPlacements(g.board, pod)) {
-      const planted = plantEvening(g, index, placement);
-      const homes = eveningHomes(planted);
-      if (opts.firstNight === 'float' && g.night === 1 && homes.length) continue;
+      const homes = eveningHomes(plantEvening(g, index, placement));
+      if (g.night === 1 && homes.length) continue;
       const home: Hex | undefined = homes[0]?.at;
-      const next = endEvening(planted, home);
+      const next = endEvening(plantEvening(g, index, placement), home);
       const score = hearts(next) * 100 + next.board.cells.size;
       if (!best || score > best.score) best = { score, next, step: { take: pod.id, anchor: placement.anchor, direction: placement.direction, ...(home ? { home } : {}) } };
     }
-    if (!best) throw new Error(`no ${opts.firstNight ?? 'best'} route for ${id} on night ${g.night}`);
-    const planted = plantEvening(g, g.drift.pods.findIndex(p => p.id === best!.step.take), legalPlacements(g.board, g.drift.pods.find(p => p.id === best!.step.take)!)
-      .find(pl => pl.direction === best!.step.direction && pl.anchor.q === best!.step.anchor!.q && pl.anchor.r === best!.step.anchor!.r)!);
-    nights.push({ before: g, planted, homes: eveningHomes(planted).map(h => h.at) });
+    if (!best) throw new Error(`no float route for ${id} on night ${g.night}`);
     steps.push(best.step); g = best.next;
   }
-  return { id, steps, offers, nights, final: g, score: dawnScore(g), fill: fillReadout(g) };
+  return replaySteps(id, steps);
 }
 
 const heartsWord = (n: number) => `${n} heart${n === 1 ? '' : 's'}`;

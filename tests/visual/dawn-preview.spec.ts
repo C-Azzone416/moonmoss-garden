@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { pointAt } from './board-point';
 import { BEST_HOME_HEADING } from './v7-copy';
 import { routeFor, type DealId } from './v7-oracle';
+import { preview as rulesPreview } from '../../src/rules';
 import { finishNight } from './v7-route';
 
 type Move = [id: string, q: number, r: number, direction: number];
@@ -53,12 +54,16 @@ for (const { name, hollow, route, total, stars, bonus } of cases) {
   });
 }
 
-// Live v7: the projection is the best available home's Dawn result (the derived route takes the best home each night),
-// so it must equal the actual Dawn the same route reaches, before planting and again after Undo.
-for (const id of ['original', 'chime-first', 'moss-first'] as DealId[]) test(`v7 ${id} projects the best-home Dawn result before planting and after Undo`, async ({ page }) => {
+// Live v7: before planting the projection is the best available home's Dawn result (from the rules); the certified route
+// then chooses its own home, and Dawn must show that certified score. Both hold before planting and again after Undo.
+for (const id of ['original', 'chime-first', 'moss-first'] as DealId[]) test(`v7 ${id} projects the best-home Dawn result before planting and after Undo, then Dawn shows the certified chosen-home score`, async ({ page }) => {
   test.setTimeout(120_000);
   const route = routeFor(id);
-  const { total, stars, fullMoon } = route.score;
+  const { total, stars, fullMoon } = route.score; // the certified chosen-home result, shown at Dawn
+  // The preview before planting shows the BEST available home's result, which the rules give for the last placement.
+  const lastStep = route.steps[route.steps.length - 1], lastNight = route.nights[route.nights.length - 1].before;
+  const lastPod = lastNight.drift.pods.find(p => p.id === lastStep.take)!;
+  const projected = rulesPreview(lastNight, lastNight.drift.pods.indexOf(lastPod), { pod: lastPod, anchor: lastStep.anchor!, direction: lastStep.direction! }).dawn!;
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   await page.getByLabel('Quiet Hollow deal').selectOption(id);
@@ -77,7 +82,7 @@ for (const id of ['original', 'chime-first', 'moss-first'] as DealId[]) test(`v7
       await expect(page.locator('.drift-status')).toContainText('This pod fits');
       await expect(panel).toContainText(BEST_HOME_HEADING);
       if (last) {
-        await expect(projection).toHaveText(`Projected Dawn total ${total} · ${stars} ${stars === 1 ? 'star' : 'stars'} · Full Moon +${fullMoon}`);
+        await expect(projection).toHaveText(`Projected Dawn total ${projected.total} · ${projected.stars} ${projected.stars === 1 ? 'star' : 'stars'} · Full Moon +${projected.fullMoon}`);
         await expect(projection).toBeInViewport({ ratio: 1 });
         await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
       } else await expect(projection).toHaveCount(0);

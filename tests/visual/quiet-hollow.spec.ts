@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { fillReadout } from '../../src/game/fill-progress';
-import { CRITTERS, legalPlacements } from '../../src/rules';
+import { CRITTERS, legalPlacements, preview as rulesPreview } from '../../src/rules';
 import { BEST_HOME_HEADING, CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
 import { pointAt } from './board-point';
 import { deal, routeFor, scoreSentence, start, type DealId } from './v7-oracle';
@@ -128,7 +128,11 @@ async function playV7(page: Page, id: DealId) {
       await expect(panel).toContainText(/would (?:settle at|float away)/);
       await Promise.all((await panel.locator('p, h3').all()).map(row => expect(row).toBeInViewport({ ratio: 1 })));
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport({ ratio: 1 });
-      if (i === 4) await expect(panel).toContainText(`Projected Dawn total ${route.score.total} · ${route.score.stars} ${route.score.stars === 1 ? 'star' : 'stars'}`);
+      if (i === 4) {
+        const pod = night.before.drift.pods.find(p => p.id === step.take)!;
+        const { dawn } = rulesPreview(night.before, night.before.drift.pods.indexOf(pod), { pod, anchor: step.anchor!, direction: step.direction! });
+        await expect(panel).toContainText(`Projected Dawn total ${dawn!.total} · ${dawn!.stars} ${dawn!.stars === 1 ? 'star' : 'stars'}`);
+      }
       else await expect(panel.getByText(/Dawn total/)).toHaveCount(0);
       // The exact rules disclosure fits beside every live row without moving the board.
       const slot = await page.locator('.board-slot').boundingBox();
@@ -186,7 +190,7 @@ test('direct Quiet Hollow entry has no gate or saved progress at 1280', async ({
   await expect(page.locator('.play-composition')).toHaveCount(0);
 });
 
-test('wide direct Quiet Hollow → Dawn → fresh Restart keeps clues and previews visible', async ({ page }) => {
+test('wide direct Quiet Hollow → certified Dawn → fresh Restart keeps clues and previews visible', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize(wide); await page.goto('/'); await evidence(page, 'start');
