@@ -1,7 +1,7 @@
 import { QUIET_HOLLOW_V7_DEALS } from '../../src/content/quiet-hollow-v7';
 import { eveningController, focusFootprint, ghost, moveFootprint, place, rotate, select, type EveningController } from '../../src/game/evening-controller';
 import { fillReadout } from '../../src/game/fill-progress';
-import { allHearts, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, type Direction, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
+import { allHearts, dawnScore, endEvening, eveningHomes, legalPlacements, newGame, plantEvening, type DawnScore, type GameState, type Hex } from '../../src/rules';
 import { noPodFits } from '../../src/rules/pods';
 import { V7_CERTIFICATES } from '../data/quiet-hollow-v7-certificates';
 import type { V7Step } from './v7-route';
@@ -56,7 +56,7 @@ export type RouteKind = 'best' | 'competing' | 'noFit';
 const certified = (id: DealId, kind: RouteKind): readonly V7Step[] => {
   const route = V7_CERTIFICATES.find(c => c.id === id)!.routes[kind];
   if (!route) throw new Error(`${id} has no certified ${kind} route`);
-  return route.steps.map(s => ({ take: s.take, ...(s.anchor ? { anchor: s.anchor } : {}), ...(s.direction !== undefined ? { direction: s.direction as Direction } : {}), ...(s.home ? { home: s.home } : {}) }));
+  return route.steps; // the certificate's strict Placed | NoFit union is assignable to the helper's Step
 };
 export const hasRoute = (id: DealId, kind: RouteKind) => !!V7_CERTIFICATES.find(c => c.id === id)!.routes[kind];
 

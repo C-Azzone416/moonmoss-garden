@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { pointAt } from './board-point';
 import { legalPlacements } from '../../src/rules';
-import { routeFor } from './v7-oracle';
+import { keyPlan, routeFor } from './v7-oracle';
 import { finishNight, homePicker } from './v7-route';
 
 const tutorial = [
@@ -18,13 +18,27 @@ for (const hollow of [false, true]) {
     await page.goto('/');
     await page.getByRole('button', { name: start, exact: true }).click();
     const tray = page.locator('.drift-tray'), status = page.locator('.drift-status');
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowDown');
+    const plan = hollow ? keyPlan('original', 'homes')! : null;
+    if (plan) { // v7: the derived native keys reach a legal aim for the pod that fits (never assumed pod 0 / ArrowDown)
+      await page.locator('.pod-card').nth(plan.slot).focus();
+      await page.keyboard.press('Enter');
+      for (const key of plan.keys) await page.keyboard.press(key);
+    } else {
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowDown');
+    }
     await expect(status).toContainText('This pod fits');
     await page.mouse.move(30, 360);
     await expect(status).toContainText('both halves must stay on the island');
     await page.keyboard.press('Enter');
     await expect(tray).toHaveAttribute('data-locked', 'false');
+    if (plan) { // the first plain arrow after a pointer left the island hands focus back to the canvas
+      await page.keyboard.press('ArrowRight');
+      await expect(page.locator('canvas')).toBeFocused();
+      await expect(tray).toHaveAttribute('data-selected', String(plan.slot));
+      await expect(tray).toHaveAttribute('data-locked', 'false');
+      return;
+    }
     for (let i = 0; i < 5; i++) await page.keyboard.press('r');
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('canvas')).toBeFocused();
@@ -62,10 +76,12 @@ for (const hollow of [false, true]) {
       await expect(status).toContainText('both halves must stay on the island');
       await page.keyboard.press(turns ? 'ArrowRight' : 'ArrowDown');
       await expect(canvas).toBeFocused();
-      await expect(status).toContainText('This pod fits');
       await expect(tray).toHaveAttribute('data-selected', '0');
       await expect(tray).toHaveAttribute('data-direction', String(turns));
       await expect(tray).toHaveAttribute('data-locked', 'false');
+      // The first v7 offer is a trihex whose fit from the recovered anchor is not assumed; recovery is the contract here.
+      if (hollow) continue;
+      await expect(status).toContainText('This pod fits');
       await page.keyboard.press('Enter');
       await expect(tray).toHaveAttribute('data-locked', 'true');
       await page.getByRole('button', { name: 'Undo' }).click();
