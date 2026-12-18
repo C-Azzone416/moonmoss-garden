@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
+import { hexKey, legalPlacements, podFootprint } from '../../src/rules';
 import { pointAt } from './board-point';
+import { start } from './v7-oracle';
 
 // #70: before the first move the shell teaches adjacency and the existing rotation, in both desktop gardens at 1280x720.
 async function open(page: Page, hollow: boolean) {
@@ -41,10 +43,20 @@ for (const hollow of [false, true]) test(`placement guidance teaches adjacency a
   expect(await dir()).not.toBe(mid);
   // After three rotations (west): (1,-2)->(0,-2) is empty but disconnected; (2,-1)->(1,-1) is adjacent and valid.
   expect(await dir()).toBe('3');
-  const lone = await pointAt(page, hollow, 1, -2);
+  // Classic: (1,-2) is disconnected and (2,-1) touches the garden. Quiet Hollow: the same two roles, found by the rules
+  // for the second offered pod facing west (both on the island, neither on the planted mooring).
+  let loneAt = { q: 1, r: -2 }, goodAt = { q: 2, r: -1 };
+  if (hollow) {
+    const g = start('original'), pod = g.drift.pods[1], island = new Set(g.island.shape.hexes.map(hexKey)), legal = legalPlacements(g.board, pod).filter(p => p.direction === 3);
+    const good = legal[0], isLegal = new Set(legal.map(p => hexKey(p.anchor)));
+    const lone = g.island.shape.hexes.find(h => !isLegal.has(hexKey(h)) && podFootprint({ pod, anchor: h, direction: 3 })!.every(f => island.has(hexKey(f.hex)) && hexKey(f.hex) !== hexKey(g.island.shape.mooring)));
+    expect(good && lone, 'derived a connected and a disconnected west aim').toBeTruthy();
+    goodAt = good.anchor; loneAt = lone!;
+  }
+  const lone = await pointAt(page, hollow, loneAt.q, loneAt.r);
   await page.mouse.move(lone.x, lone.y);
   await expect(status).toContainText('must touch the planted garden');
-  const good = await pointAt(page, hollow, 2, -1);
+  const good = await pointAt(page, hollow, goodAt.q, goodAt.r);
   await page.mouse.move(good.x, good.y);
   await expect(status).toContainText('This pod fits');
   await page.mouse.click(good.x, good.y);
