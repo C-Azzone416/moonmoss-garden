@@ -117,7 +117,7 @@ describe('no-fit', () => {
     const model = homePickerModel(g)!;
     expect(model.homes).toHaveLength(0);
     expect(model.required).toBe(false);
-    expect(homePrompt(model)).toMatch(/float away/);
+    expect(homePrompt(model)).toMatch(/^None of these pods fit, and V0 has no free home and will float away/);
     expect(nightfallGate(g, null)).toEqual({ ok: true });
     const plan = planNightfall(g);
     expect(plan.visitor.status).toBe('floated');

@@ -24,7 +24,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     homeAt?(global: { x: number; y: number } | null): Hex | null;
   }, options: { clock?: MotionClock<number>; reducedMotion?: () => boolean;
     /** Called after every authoritative state change (and once at mount) so other views can follow the rules state. */
-    onChange?: (state: EveningController, message?: string, home?: Hex | null) => void } = {}) {
+    onChange?: (state: EveningController, message?: string) => void } = {}) {
   let state = initial;
   const attributes = ['tabindex', 'role', 'aria-label', 'aria-describedby'] as const;
   const originalAttributes = new Map(attributes.map(name => [name, canvas.getAttribute(name)]));
@@ -54,7 +54,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
       board.update(state); shell.update(state); syncKeyboardAccess(); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
       refreshHomes();
       restoreHomeFocus();
-      if (!destroyed) options.onChange?.(state, message, home);
+      if (!destroyed) options.onChange?.(state, message);
     } else if (message) tray.update(state, message);
   });
   function reduceMotion() {
@@ -86,7 +86,6 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (home && hexEquals(home, next)) return;
     home = next;
     refreshHomes();
-    options.onChange?.(state, undefined, home);
   }
   /** After Nightfall from the picker: first pod to plant, or the first home / Nightfall if nothing fits. Never otherwise. */
   let returnFocus = false;
@@ -133,7 +132,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     syncKeyboardAccess();
     tray.update(state, message ?? placementFit(state.game.board, ghost(state)));
     refreshHomes();
-    options.onChange?.(state, message, home);
+    options.onChange?.(state, message);
   }
   function point(e: PointerEvent) {
     const rect = canvas.getBoundingClientRect();
@@ -214,7 +213,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   syncKeyboardAccess();
   tray.update(state, placementFit(state.game.board, ghost(state)));
   refreshHomes();
-  options.onChange?.(state, undefined, home);
+  options.onChange?.(state);
   return { element: tray.element, homes: picker.element, shell: shell.element, get state() { return state; }, get home() { return home; }, destroy() {
     if (destroyed) return;
     destroyed = true;

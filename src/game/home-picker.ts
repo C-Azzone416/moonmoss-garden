@@ -77,7 +77,10 @@ export function nightfallGate(game: GameState, chosen: Hex | null):
 
 /** Prompt for the status line while a choice is outstanding. */
 export function homePrompt(model: HomePickerModel): string {
-  if (!model.homes.length) return `${model.visitor} has no free home and will float away. Press Nightfall.`;
+  if (!model.homes.length) {
+    const lead = model.reason === 'no-fit' ? 'None of these pods fit, and ' : '';
+    return `${lead}${model.reason === 'no-fit' ? model.visitor : sentence(model.visitor)} has no free home and will float away. Press Nightfall.`;
+  }
   const lead = model.reason === 'planted' ? 'Pod planted.' : 'No offered pod fits.';
   return `${lead} Choose tonight's home for ${model.visitor}, then press Nightfall.`;
 }
