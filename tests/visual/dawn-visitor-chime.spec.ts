@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { legalPlacements } from '../../src/rules';
 import { pointAt } from './board-point';
 import { CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
-import { routeFor, scoreSentence } from './v7-oracle';
+import { previewHeading, routeFor, scoreSentence } from './v7-oracle';
 import { finishNight, plantOffered } from './v7-route';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
@@ -75,9 +75,11 @@ test('Quiet Hollow: early Nib clue, lasting float reason, Dawn dialog with the f
   // Aiming a legal pod on Night 2 keeps the lasting reason visible, with the rules disclosure open too.
   const second = route.nights[1].before, aimPod = second.drift.pods.find(p => legalPlacements(second.board, p).length)!;
   await page.locator(`[data-pod-id="${aimPod.id}"]`).click();
-  const aim = legalPlacements(second.board, aimPod)[0].anchor, aimPoint = await pointAt(page, true, aim.q, aim.r);
+  const legal = legalPlacements(second.board, aimPod)[0], aim = legal.anchor, aimPoint = await pointAt(page, true, aim.q, aim.r);
+  for (let i = 0; i < legal.direction; i++) await page.keyboard.press('r'); // face the legal placement, not just its anchor
   await page.mouse.move(aimPoint.x, aimPoint.y);
-  await expect(panel).toContainText('If you plant here');
+  await expect(page.locator('.drift-status')).toContainText('This pod fits');
+  await expect(panel).toContainText(previewHeading(second, { take: aimPod.id, anchor: aim, direction: legal.direction }));
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
   await page.locator('.how-to-play summary').click();
   await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });

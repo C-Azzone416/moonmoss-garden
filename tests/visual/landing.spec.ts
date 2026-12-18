@@ -53,6 +53,8 @@ test('Chime & Quiet 11 predicts the best home for Ringo, draws the pod chime, an
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(marks).toEqual(clear);
   await expect(page.locator('canvas')).toHaveAccessibleDescription(/Placement undone/);
+  // Undo deliberately reselects the pod facing east: turn it back to the exact placement before aiming again.
+  for (let i = 0; i < placement.direction; i++) await page.keyboard.press('r');
   await page.mouse.move(aim.x, aim.y);
   await expect.poll(marks).toEqual(shown);
   await page.mouse.click(aim.x, aim.y);
@@ -134,6 +136,8 @@ test('Chime & Quiet 11 keeps the projection, picker and Dawn in sync through rot
   await expect(card).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.home-picker')).toBeHidden();
   await expect(panel).not.toContainText(/Press Nightfall|Projected Dawn total/);
+  // Undo reselects facing east; restore the route's own facing before aiming again.
+  for (let i = 0; i < (step.direction ?? 0); i++) await page.keyboard.press('r');
   await page.mouse.move(anchor.x, anchor.y);
   await expect(panel).toContainText(projection(step.direction ?? 0)!);
   await page.mouse.click(anchor.x, anchor.y);
