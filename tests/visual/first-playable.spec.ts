@@ -31,9 +31,13 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
     await expect(visitors.getByText('Dawn total 9 · 3 stars · Full Moon +4')).toBeInViewport({ ratio: 1 });
     const slotBefore = await page.locator('.board-slot').boundingBox();
     const reference = help.locator('.help-reference');
-    await reference.focus();
-    await page.keyboard.press('End');
-    await expect.poll(() => reference.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    if (await reference.evaluate(el => el.scrollHeight > el.clientHeight)) {
+      await reference.focus();
+      await page.keyboard.press('End');
+      await expect.poll(() => reference.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    } else {
+      await expect(reference).toBeInViewport({ ratio: 1 });
+    }
     expect(await page.locator('.board-slot').boundingBox()).toEqual(slotBefore);
     const report = /settled with|floated away/.test((await visitors.textContent())!) ? 'arrival' : 'preview';
     if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/desktop-help-night3-${test.info().project.name}-${page.viewportSize()!.width}-${report}.png` });
