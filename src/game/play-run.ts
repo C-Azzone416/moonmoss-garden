@@ -10,6 +10,7 @@ import { createEveningSession } from './evening-session';
 import { createGameHud } from './game-hud';
 import { createDawnDialog } from './dawn-dialog';
 import { createVisitorPanel, plantedMessage } from './visitor-panel';
+import { chosenSummary, homePickerModel, homePrompt } from './home-picker';
 
 /** After Nightfall: who arrived, why they have their hearts, and one change that would have helped. */
 function arrival(before: GameState, after: GameState): string {
@@ -43,8 +44,9 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   panels.append(visitors.element, hud.element);
   let lastGame = initial.game, report: string | undefined, dawnShown = false;
   const session = createEveningSession(initial, app.canvas, app.screen, island, {
-    onChange(state) {
+    onChange(state, _message, home) {
       const game = state.game;
+      const homes = homePickerModel(game);
       if (game !== lastGame) {
         // Nightfall moved the rules on: report who arrived, from the authoritative residents.
         if (game.night !== lastGame.night || game.phase !== lastGame.phase) report = arrival(lastGame, game);
@@ -52,15 +54,22 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
         hud.update(game);
       }
       lastGame = game;
+      // Explicit-home islands: after planting, say what is outstanding or what the chosen home does.
+      if (homes && game.history.length) report = chosenSummary(game, homes, home ?? null) || homePrompt(homes);
       const prediction = livePreview(state);
       if (prediction?.visitor.status === 'settled') {
         island.showLanding(prediction.visitor.at, game.island.visitors[game.night - 1].kind);
       }
-      visitors.update(game, prediction, report);
+      // The pre-plant forecast is only a possible home: the player picks the real one after planting.
+      const tentative = prediction?.homes && prediction.visitor.status === 'settled'
+        ? `That is only a possible home: after planting you choose where ${game.island.visitors[game.night - 1].name ?? 'the visitor'} settles.` : undefined;
+      visitors.update(game, prediction, tentative ? [report, tentative].filter(Boolean).join('\n') : report);
       // Dawn results open once per run; the HUD's Dawn results button reopens them.
       if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },
   });
+  // Explicit-home choices sit first in the side column (hidden unless the island asks for one).
+  panels.prepend(session.homes);
   // Visitor wishes and the HUD legend replace the shell's generic critter cue during a run.
   session.shell.querySelector<HTMLElement>('.critter-cue')!.hidden = true;
   session.shell.querySelector('h1')!.textContent = options.dealLabel ? `${content.shape.name} — ${options.dealLabel}` : content.shape.name;

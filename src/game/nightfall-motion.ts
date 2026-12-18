@@ -9,9 +9,12 @@ export interface NightfallPlan {
   readonly residents: readonly { readonly id: string; readonly before: number; readonly after: number }[];
 }
 
-/** All outcomes come from the rules transition; presentation owns only its small path. */
-export function planNightfall(state: GameState): NightfallPlan {
-  const finalState = endEvening(state);
+/**
+ * All outcomes come from the rules transition; presentation owns only its small path.
+ * `home` is the player's explicit choice (choose-settlement islands) and goes straight to the rules.
+ */
+export function planNightfall(state: GameState, home?: Hex): NightfallPlan {
+  const finalState = endEvening(state, home);
   const before = allHearts(state.history[0]?.board ?? state.board, state.residents);
   const after = allHearts(finalState.board, finalState.residents);
   const arriving = finalState.residents.find(c => c.id === state.island.visitors[state.night - 1].id);

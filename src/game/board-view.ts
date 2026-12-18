@@ -121,6 +121,10 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
   view.addChild(content.view);
   const overlay = new Container();
   view.addChild(overlay);
+  // Home markers live apart from the ghost overlay so board updates never clear them.
+  const homeLayer = new Container({ label: 'home-markers' });
+  view.addChild(homeLayer);
+  let homeKeys = new Set<string>();
   let active: { cancel(): void } | undefined;
   return {
     view, bounds: content.bounds,
@@ -136,6 +140,28 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       overlay.addChild(marker);
     },
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
+    /** Mark the eligible homes (and the chosen one). Pass [] to clear. Presentation only; the rules own eligibility. */
+    setHomes(candidates: readonly Hex[], chosen: Hex | null = null) {
+      homeLayer.removeChildren().forEach(child => child.destroy({ children: true }));
+      homeKeys = new Set(candidates.map(hexKey));
+      for (const hex of candidates) {
+        const picked = !!chosen && hexKey(chosen) === hexKey(hex);
+        const marker = new Graphics({ label: picked ? 'home-marker-chosen' : 'home-marker' });
+        const p = hexCenter(hex, SIZE);
+        marker.poly(hexCorners(SIZE - 4)).stroke({ color: PALETTE.ink, width: picked ? 4 : 2.5, alpha: picked ? 1 : 0.75 });
+        if (picked) marker.poly(hexCorners(SIZE - 4)).fill({ color: PALETTE.cream, alpha: 0.35 });
+        else marker.circle(0, 0, 5).fill({ color: PALETTE.ink, alpha: 0.6 });
+        marker.position.set(p.x, p.y);
+        homeLayer.addChild(marker);
+      }
+    },
+    /** The marked home under a global point, if any. */
+    homeAt(global: { x: number; y: number } | null): Hex | null {
+      if (!global || !homeKeys.size) return null;
+      const local = view.toLocal(global);
+      const h = pixelHex(local.x, local.y, SIZE);
+      return homeKeys.has(hexKey(h)) ? h : null;
+    },
     update(state: EveningController) {
       // Updates own cancellation so settling tiles finish before content is rebuilt.
       active?.cancel();
