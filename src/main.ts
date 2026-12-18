@@ -2,6 +2,7 @@ import { Application, type Container } from 'pixi.js';
 import './style.css';
 import { PALETTE } from './game/palette';
 import { critterFixture } from './game/critter-fixtures';
+import { createAtmosphere } from './game/atmosphere';
 import { createBoardView } from './game/board-view';
 import { eveningFixture, EVENING_FIXTURE_STATES, type EveningFixtureState } from './game/evening-fixture';
 import { ghost } from './game/evening-controller';
@@ -22,6 +23,7 @@ async function start() {
   const app = new Application();
   await app.init({ background: PALETTE.sky, resizeTo: window, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
   document.getElementById('stage')!.appendChild(app.canvas);
+  createAtmosphere(app);
   let board = createBoard(PLACEHOLDER_ISLAND);
   const route = resolveRoute(import.meta.env.DEV ? location.search : '', import.meta.env.DEV, EVENING_FIXTURE_STATES);
   const fixture = route.kind === 'board' ? route.fixture : null;
