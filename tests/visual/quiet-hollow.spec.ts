@@ -4,7 +4,7 @@ import { CRITTERS, legalPlacements, preview as rulesPreview } from '../../src/ru
 import { CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
 import { pointAt } from './board-point';
 import { deal, previewHeading, routeFor, scoreSentence, start, type DealId } from './v7-oracle';
-import { driveNight, expectHomes, finishNight, plantOffered } from './v7-route';
+import { expectHomes, finishNight, plantOffered } from './v7-route';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const small = { width: 1280, height: 720 }, wide = { width: 2722, height: 1534 };
@@ -26,6 +26,8 @@ async function fresh(page: Page, hollow: boolean, id: DealId = 'original') {
   await expect(page.locator('.visitor-panel')).not.toContainText(/settled with|would settle|Pod planted/);
   await expect(page.locator('canvas')).not.toHaveAttribute('tabindex');
   if (hollow) {
+    await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', 'dusk');
+    await evidence(page, 'sky-dusk');
     const g = start(id), visitors = deal(id).island.visitors;
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(g.drift.pods.map(p => p.id)));
     await expect(page.locator('.visitor-entry h3')).toHaveText([`${nameOf(visitors[0])} · Night 1 · Tonight`]);
@@ -37,6 +39,7 @@ async function fresh(page: Page, hollow: boolean, id: DealId = 'original') {
     await expect(page.locator('.home-picker')).toBeHidden(); // nothing to choose before the first plant
     await evidence(page, 'night1-lineup');
   }
+  if (!hollow) await expect(page.locator('body')).not.toHaveAttribute('data-hollow-sky');
   for (const box of await page.locator('.first-run-shell, .board-slot, .drift-tray').all()) await expect(box).toBeInViewport({ ratio: 1 });
   expect(await page.locator('.first-run-shell, .drift-tray').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight))).toBe(true);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -67,6 +70,7 @@ async function undoDetour(page: Page, id: DealId, night: number) {
   const forecast = panel.locator('.offer-forecast');
   const offers = await tray.getAttribute('data-offers'), previous = await forecast.innerText();
   const heading = nameOf(deal(id).island.visitors[night]);
+  const sky = await page.locator('body').getAttribute('data-hollow-sky');
   // Any offered pod other than the route's, at its first legal placement (derived, never copied).
   const pod = before.drift.pods.find(p => p.id !== route.steps[night].take && legalPlacements(before.board, p).length)!;
   const placement = legalPlacements(before.board, pod)[0];
@@ -80,6 +84,7 @@ async function undoDetour(page: Page, id: DealId, night: number) {
   await expect(forecast).toHaveText(previous);
   await expect(panel.locator('h3')).toContainText(heading);
   await expect(page.locator('.home-picker')).toBeHidden();
+  await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', sky!);
 }
 
 async function playClassic(page: Page) {
@@ -153,6 +158,9 @@ async function playV7(page: Page, id: DealId) {
     await expect(page.locator('.drift-tray .nightfall')).toBeHidden();
     if (step.home) await expect(page.locator('.home-picker-nightfall')).toBeDisabled();
     await finishNight(page, step);
+    const sky = i === 4 ? 'dawn' : i === 3 ? 'late-night' : 'moonlight';
+    await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', sky);
+    if (i === 0 || i === 3 || i === 4) await evidence(page, `sky-${sky}`);
   }
   await expect(page.locator('.night-counter')).toHaveText('Night 5 of 5 · Dawn');
   const sentence = scoreSentence(route.score);
@@ -230,41 +238,4 @@ for (const { id, label } of ['chime-first', 'moss-first'].map(id => deal(id as D
   await expect(page.locator('.home-picker')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.pod-card').first()).toBeFocused();
-});
-
-// Exercise the actual v7 session at compact desktop size, including both remount routes.
-test('compact Quiet Hollow sky follows committed nights and resets', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 600 });
-  await page.goto('/');
-  await expect(page.locator('body')).not.toHaveAttribute('data-hollow-sky');
-  await page.getByRole('button', { name: 'Start Quiet Hollow', exact: true }).click();
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
-  await evidence(page, 'sky-dusk');
-  await page.evaluate(() => {
-    (window as any).skyWrites = 0;
-    new MutationObserver(records => { (window as any).skyWrites += records.length; }).observe(document.body, { attributes: true, attributeFilter: ['data-hollow-sky'] });
-  });
-  await page.getByRole('button', { name: 'Skip animations: off' }).click();
-  const steps = routeFor('original').steps;
-  await plantOffered(page, steps[0]);
-  await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
-  expect(await page.evaluate(() => (window as any).skyWrites)).toBe(0);
-  await finishNight(page, steps[0]);
-  await expect(body).toHaveAttribute('data-hollow-sky', 'moonlight');
-  await evidence(page, 'sky-moonlight');
-  for (let i = 1; i < steps.length; i++) {
-    await driveNight(page, steps[i]);
-    await expect(body).toHaveAttribute('data-hollow-sky', i === 4 ? 'dawn' : i === 3 ? 'late-night' : 'moonlight');
-  }
-  await evidence(page, 'sky-dawn');
-  await page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' }).getByRole('button', { name: 'Restart' }).click();
-  await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
-  await page.getByRole('button', { name: 'Skip animations: off' }).click();
-  for (const step of steps) await driveNight(page, step);
-  await expect(body).toHaveAttribute('data-hollow-sky', 'dawn');
-  await page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' }).getByRole('button', { name: 'Garden picker' }).click();
-  await expect(body).not.toHaveAttribute('data-hollow-sky');
-  await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
-  await expect(body).not.toHaveAttribute('data-hollow-sky');
 });

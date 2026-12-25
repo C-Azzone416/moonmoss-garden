@@ -121,7 +121,9 @@ test('Quiet Hollow: early Nib clue, lasting float reason, Dawn dialog with the f
   await page.locator('.how-to-play summary').click();
   await expect(page.getByRole('dialog')).toHaveCount(0); // shown automatically once per run
   await results.click();
+  await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', 'dawn');
   await dialog.getByRole('button', { name: 'Garden picker' }).click();
+  await expect(page.locator('body')).not.toHaveAttribute('data-hollow-sky');
   await expect(page.locator('.start-screen')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tutorial' })).toBeFocused();
   for (const [selector, count] of [['.play-composition', 0], ['dialog', 0], ['canvas', 1], ['.start-screen', 1]] as const) await expect(page.locator(selector)).toHaveCount(count);
