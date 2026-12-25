@@ -41,6 +41,11 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   const visitors = createVisitorPanel(initial.game, null, hollow ? QUIET_HOLLOW_V7_CLUE : undefined);
   visitors.element.classList.add('visitor-panel');
   panels.append(visitors.element, hud.element);
+  function updateSky(game: GameState) {
+    if (!hollow) return;
+    document.body.dataset.hollowSky = game.phase === 'dawn' ? 'dawn' : game.night === 1 ? 'dusk' : game.night === game.island.shape.nights ? 'late-night' : 'moonlight';
+  }
+  updateSky(initial.game);
   let lastGame = initial.game, report: string | undefined, dawnShown = false;
   const session = createEveningSession(initial, app.canvas, app.screen, island, {
     onChange(state) {
@@ -51,6 +56,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
         else report = game.history.length ? plantedMessage(game) : undefined;
         hud.update(game);
       }
+      updateSky(game);
       lastGame = game;
       const prediction = livePreview(state);
       if (prediction?.visitor.status === 'settled') {
@@ -105,6 +111,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       session.destroy();
       hud.destroy();
       visitors.destroy();
+      if (hollow) delete document.body.dataset.hollowSky;
       composition.remove();
       stage.removeChild(island.view);
       island.view.destroy({ children: true });
