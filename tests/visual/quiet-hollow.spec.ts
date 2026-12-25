@@ -4,7 +4,7 @@ import { CRITTERS, legalPlacements, preview as rulesPreview } from '../../src/ru
 import { CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
 import { pointAt } from './board-point';
 import { deal, previewHeading, routeFor, scoreSentence, start, type DealId } from './v7-oracle';
-import { expectHomes, finishNight, plantOffered } from './v7-route';
+import { driveNight, expectHomes, finishNight, plantOffered } from './v7-route';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const small = { width: 1280, height: 720 }, wide = { width: 2722, height: 1534 };
@@ -230,4 +230,41 @@ for (const { id, label } of ['chime-first', 'moss-first'].map(id => deal(id as D
   await expect(page.locator('.home-picker')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.pod-card').first()).toBeFocused();
+});
+
+// Exercise the actual v7 session at compact desktop size, including both remount routes.
+test('compact Quiet Hollow sky follows committed nights and resets', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto('/');
+  await expect(page.locator('body')).not.toHaveAttribute('data-hollow-sky');
+  await page.getByRole('button', { name: 'Start Quiet Hollow', exact: true }).click();
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
+  await evidence(page, 'sky-dusk');
+  await page.evaluate(() => {
+    (window as any).skyWrites = 0;
+    new MutationObserver(records => { (window as any).skyWrites += records.length; }).observe(document.body, { attributes: true, attributeFilter: ['data-hollow-sky'] });
+  });
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  const steps = routeFor('original').steps;
+  await plantOffered(page, steps[0]);
+  await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
+  expect(await page.evaluate(() => (window as any).skyWrites)).toBe(0);
+  await finishNight(page, steps[0]);
+  await expect(body).toHaveAttribute('data-hollow-sky', 'moonlight');
+  await evidence(page, 'sky-moonlight');
+  for (let i = 1; i < steps.length; i++) {
+    await driveNight(page, steps[i]);
+    await expect(body).toHaveAttribute('data-hollow-sky', i === 4 ? 'dawn' : i === 3 ? 'late-night' : 'moonlight');
+  }
+  await evidence(page, 'sky-dawn');
+  await page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' }).getByRole('button', { name: 'Restart' }).click();
+  await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
+  await page.getByRole('button', { name: 'Skip animations: off' }).click();
+  for (const step of steps) await driveNight(page, step);
+  await expect(body).toHaveAttribute('data-hollow-sky', 'dawn');
+  await page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' }).getByRole('button', { name: 'Garden picker' }).click();
+  await expect(body).not.toHaveAttribute('data-hollow-sky');
+  await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
+  await expect(body).not.toHaveAttribute('data-hollow-sky');
 });

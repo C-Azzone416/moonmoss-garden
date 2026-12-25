@@ -21,7 +21,7 @@ interface Star { g: Graphics; nx: number; ny: number; phase: number; speed: numb
 interface Cloud { g: Graphics; ny: number; speed: number; offset: number; scale: number }
 interface Fly { g: Graphics; nx: number; ny: number; phase: number; reach: number }
 
-export interface Atmosphere { destroy(): void }
+export interface Atmosphere { setDawn(dawn: boolean): void; destroy(): void }
 
 export function createAtmosphere(app: Application): Atmosphere {
   const root = new Container();
@@ -35,7 +35,11 @@ export function createAtmosphere(app: Application): Atmosphere {
   for (const s of stars) { s.g.poly([0, -s.size * 2, s.size, 0, 0, s.size * 2, -s.size, 0]).fill(PALETTE.cream); }
   for (const c of clouds) { c.g.roundRect(-70, -8, 140, 16, 8).roundRect(-40, -22, 70, 20, 10).fill(CLOUD); c.g.alpha = 0.7; }
   for (const f of flies) { f.g.circle(0, 0, 5).fill({ color: PALETTE.chime, alpha: 0.25 }).circle(0, 0, 2.2).fill(PALETTE.chime); }
-  root.addChild(...stars.map(s => s.g), halo, moon, ...clouds.map(c => c.g), hills, ...flies.map(f => f.g));
+  const starLayer = new Container(), moonLayer = new Container(), flyLayer = new Container();
+  starLayer.addChild(...stars.map(s => s.g));
+  moonLayer.addChild(halo, moon);
+  flyLayer.addChild(...flies.map(f => f.g));
+  root.addChild(starLayer, moonLayer, ...clouds.map(c => c.g), hills, flyLayer);
   app.stage.addChildAt(root, 0);
 
   let w = 0, h = 0, t = 0;
@@ -85,6 +89,11 @@ export function createAtmosphere(app: Application): Atmosphere {
   layout();
   let destroyed = false;
   return {
+    setDawn(dawn) {
+      starLayer.alpha = dawn ? 0.18 : 1;
+      moonLayer.alpha = dawn ? 0.3 : 1;
+      flyLayer.alpha = dawn ? 0.18 : 1;
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;

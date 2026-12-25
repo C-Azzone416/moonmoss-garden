@@ -5,9 +5,7 @@
 }
 
 /* Quiet Hollow's paper sky changes only when the authoritative night advances. */
-@media (min-width: 1025px) {
-  body[data-hollow-sky="dusk"] { background: linear-gradient(#9c9bc8 0%, #c7b5cf 52%, #f1c0ac 100%) fixed; }
-  body[data-hollow-sky="moonlight"] { background: linear-gradient(#626e9e 0%, #909ec5 52%, #c5c9db 100%) fixed; }
-  body[data-hollow-sky="late-night"] { background: linear-gradient(#68769f 0%, #a6abc8 50%, #e7b5a9 100%) fixed; }
-  body[data-hollow-sky="dawn"] { background: linear-gradient(#a8b6d8 0%, #e1c3cc 48%, #f6b78f 85%, #ffe0ab 100%) fixed; }
-}
+body[data-hollow-sky="dusk"] { background: linear-gradient(#9c9bc8 0%, #c7b5cf 52%, #f1c0ac 100%) fixed; }
+body[data-hollow-sky="moonlight"] { background: linear-gradient(#626e9e 0%, #909ec5 52%, #c5c9db 100%) fixed; }
+body[data-hollow-sky="late-night"] { background: linear-gradient(#68769f 0%, #a6abc8 50%, #e7b5a9 100%) fixed; }
+body[data-hollow-sky="dawn"] { background: radial-gradient(ellipse 55% 45% at 50% 85%, rgba(255, 224, 164, 0.9), transparent 72%), linear-gradient(#a8b6d8 0%, #e1c3cc 48%, #f6b78f 85%, #ffe0ab 100%) fixed; }

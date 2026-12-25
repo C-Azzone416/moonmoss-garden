@@ -23,7 +23,7 @@ async function start() {
   await app.init({ backgroundAlpha: 0, resizeTo: window, antialias: true, autoDensity: false, resolution: backingResolution(window.innerWidth, window.innerHeight, window.devicePixelRatio) });
   fitBackingToWindow(app);
   document.getElementById('stage')!.appendChild(app.canvas);
-  createAtmosphere(app);
+  const atmosphere = createAtmosphere(app);
   let board = createBoard(PLACEHOLDER_ISLAND);
   const route = resolveRoute(import.meta.env.DEV ? location.search : '', import.meta.env.DEV, EVENING_FIXTURE_STATES);
   const fixture = route.kind === 'board' ? route.fixture : null;
@@ -52,6 +52,7 @@ async function start() {
   const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false, deal?: QuietHollowV7Deal) => {
     run?.destroy();
     run = mountPlayRun(app, app.stage, overlay, () => startRun(content, true, deal), {
+      setDawnAtmosphere: dawn => atmosphere.setDawn(dawn),
       island: content, seed: deal?.seed, dealLabel: deal?.id === 'original' ? undefined : deal?.label,
       onNext: content === FIRST_PLAYABLE_ISLAND ? () => {
         const original = QUIET_HOLLOW_V7_DEALS[0];
