@@ -99,6 +99,7 @@ for (const hollow of [false, true]) {
     if (hollow) {
       await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
       await expect(body).toHaveCSS('background-image', /rgb\(156, 155, 200\)/);
+      await expect(page.locator('.play-panels')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     } else await expect(body).not.toHaveAttribute('data-hollow-sky');
     const slot = page.locator('.board-slot'), status = page.locator('.drift-status');
     const board = (await slot.boundingBox())!;

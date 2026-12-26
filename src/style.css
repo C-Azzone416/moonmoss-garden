@@ -251,6 +251,7 @@ body {
   .play-composition .hint { font-size: 13px; line-height: 1.14; }
   .board-slot { grid-area: 1 / 2; }
   .play-panels { grid-area: 1 / 3 / 3; gap: 8px; font-size: 13px; background: var(--sky); }
+  .quiet-hollow .play-panels { background: transparent; }
   .play-panels > section { padding: 6px; }
   .play-panels .visitor-panel { display: flex; flex-direction: column; flex-shrink: 1; }
   .visitor-panel > * { flex-shrink: 0; }
