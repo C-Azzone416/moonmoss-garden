@@ -1,0 +1,11 @@
+/* The sky wash (html/body in style.css) and the faint paper-edge frame are CSS, so the WebGL canvas (transparent) only draws moon, stars, clouds, hills and fireflies. */
+#stage::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 max(14px, 2vw) rgba(255, 253, 248, 0.18);
+}
+
+/* Quiet Hollow's paper sky changes only when the authoritative night advances. */
+body[data-hollow-sky="dusk"] { background: linear-gradient(#9c9bc8 0%, #c7b5cf 52%, #f1c0ac 100%) fixed; }
+body[data-hollow-sky="moonlight"] { background: linear-gradient(#626e9e 0%, #909ec5 52%, #c5c9db 100%) fixed; }
+body[data-hollow-sky="late-night"] { background: linear-gradient(#68769f 0%, #a6abc8 50%, #e7b5a9 100%) fixed; }
+body[data-hollow-sky="dawn"] { background: radial-gradient(ellipse 55% 45% at 50% 85%, rgba(255, 224, 164, 0.9), transparent 72%), linear-gradient(#a8b6d8 0%, #e1c3cc 48%, #f6b78f 85%, #ffe0ab 100%) fixed; }

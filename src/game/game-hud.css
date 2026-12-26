@@ -1,0 +1,10 @@
+.game-hud {
+  padding: 0.8rem 1rem;
+  border: 1px solid #829b78;
+  border-radius: 0.7rem;
+  background: #f5f3df;
+  color: #263c30;
+}
+.game-hud h2, .game-hud p { margin: 0.25rem 0; }
+.game-hud ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0; list-style: none; }
+.game-hud button { cursor: pointer; padding: 0.45rem 0.8rem; }

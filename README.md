@@ -1,11 +1,22 @@
 # Moonmoss Garden
 
-A cozy solo tile-laying puzzle. Each night you add a piece of garden to a tiny floating paper island, then watch the critters drift in and pick the spot they like best. At dawn you count their hearts.
+A cozy solo tile-laying puzzle with pastel paper-cut art. Plant garden pods, choose homes for visiting critters, and count their hearts at dawn.
 
-Solo, 10 to 15 minutes, 9 nights a garden. Pastel paper-cut art, web first.
+**Version 0.1.0** is the first release, for desktop browsers. Progress is not saved between page loads. See the [release notes](CHANGELOG.md).
 
-- **Design:** [docs/design.md](docs/design.md) has the rules as built for milestone 0.1. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
+Start with the Tutorial to learn the garden, then explore five-night Quiet Hollow and its choice of deals. Quiet Hollow's sky travels from dusk through moonlight to a warm dawn.
+
+- **Design:** [docs/design.md](docs/design.md) preserves the historical 0.1 design. Current rules are below. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
+- **Process:** [docs/process.md](docs/process.md) describes the project workflow.
 - **Plan:** milestone **0.1 One island** is laid out as issues. Start from the tracking issue, #16.
+
+## How to play
+
+Choose a pod from the drift and place it on empty hexes touching the planted garden. Rotate with the Rotate button, R, or right-click. Hover to preview and click to plant. On the board, arrow keys move the aim and Enter or Space plants. Undo lets you try again before Nightfall. Skip animations is available in the drift controls.
+
+The three-night Tutorial settles each visitor automatically in its best eligible home. In five-night Quiet Hollow, pods can cover two or three hexes. After planting, choose an eligible home for the visitor before Nightfall. A visitor with no eligible home floats away. If no offered pod fits, the night still proceeds. Residents stay put, and their hearts change with the garden.
+
+At dawn, hearts and the largest moss patch contribute points, with a full-moon bonus when every visitor has a heart. Each deal has its own star targets. Quiet Hollow also requires 13 of 14 hexes planted for the third star.
 
 ## Run it
 
@@ -18,11 +29,21 @@ npm run dev
 
 Then open http://localhost:5175.
 
+Install browser binaries before running visual tests or verify:
+
 ```
-npm test           # vitest: rules
+npx playwright install chromium webkit
+```
+
+```
+npm run verify     # unit and visual tests, build, and dependency audit
+npm test           # Vitest unit and game tests
 npm run typecheck  # app, plus src/rules on its own with no DOM
 npm run build      # typecheck + production build into dist/
+npm run test:visual # Playwright browser tests
 ```
+
+`npm install` automatically configures `.githooks` when no hook path is configured. If you use a custom `core.hooksPath`, integrate `.githooks/pre-push` into your own hooks or run `npm run verify` before pushing.
 
 ## Layout
 
@@ -30,11 +51,13 @@ npm run build      # typecheck + production build into dist/
 |---|---|
 | `src/rules/` | Pure TypeScript rules: island, pods, critters, settling, preview, scoring, seeded random numbers. No DOM, no Pixi. Typechecked alone by `tsconfig.rules.json`. |
 | `src/game/` | PixiJS 8 board, paper layers, critter animation. |
-| `src/ui/` | HTML overlay: top bar, dawn tally, menus. |
-| `tests/` | Vitest. Rules tests first; the game layer stays thin. |
+| `src/content/` | Tutorial and live Quiet Hollow content. |
+| `tests/` | Unit tests, historical content certificates, and Playwright visual tests. |
 
 ## Stack
 
 PixiJS 8, TypeScript and Vite, the same toolchain as Starfin Salvage. Menus are HTML over the canvas. Web first as an installable PWA later; platform calls (saves, fullscreen) stay behind small interfaces so a desktop wrap is easy.
 
 Moonmoss Garden is an original design.
+
+Issue #8 retains a [deferred phone performance check](docs/decisions.md#deferred-phone-performance-check). The current support and test matrix cover desktop browsers.

@@ -1,5 +1,7 @@
 # Moonmoss Garden: rules for 0.1
 
+**Historical design:** This document records the historical 0.1 proposal. See the [README](../README.md#how-to-play) for current controls and rules, and the [live content](../src/content/quiet-hollow-v7.ts) and [rules](../src/rules/) for current behavior.
+
 The spec the milestone 0.1 issues build against. It covers only what 0.1 needs. Lines marked **default** are calls the proposal left open; change them freely, and update this file when you do.
 
 ## What 0.1 proves
@@ -12,6 +14,8 @@ That watching critters choose is fun and readable. One island, four critters, pl
 - An island is a hand-made set of about 22 hexes with one **mooring stone** in the middle. The mooring stone is planted from the start as stone terrain.
 - A hex is **planted** once a pod half sits on it. Unplanted hexes are **wild**. A planted hex with no critter on it is **open**.
 - A hex is on the **edge** if any of its six neighbours is off the island.
+- Islands are drawn as text maps (`parseIslandMap` in `src/rules/island.ts`), and the mooring stone always sits at `(0, 0)`, so "nearest the mooring stone" is plain hex distance from the origin.
+- A **patch** is a connected group of planted hexes of one terrain.
 
 ## Pods and the drift
 

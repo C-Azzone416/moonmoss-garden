@@ -1,5 +1,6 @@
 :root {
   --sky: #d6dcf3;
+  --cream: #fffdf8;
   --moon: #fff4dc;
   --moss: #a9d3a2;
   --pond: #a3cde8;
@@ -16,7 +17,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--sky);
+  background: linear-gradient(#b9c0e6, var(--sky) 55%, #e4e4f4) fixed;
   color: var(--ink);
   font-family: var(--font-body);
   overflow: hidden;
@@ -34,4 +35,260 @@ body {
 }
 #overlay > * {
   pointer-events: auto;
+}
+
+.fixture-label {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--cream);
+  font-size: 14px;
+}
+
+.drift-tray {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  width: min(640px, calc(100% - 48px)); box-sizing: border-box;
+  padding: 16px; border: 2px solid var(--ink); border-radius: 18px;
+  background: var(--cream); box-shadow: 0 7px 0 #2e2a4033;
+}
+.drift-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.drift-heading strong { font: 600 20px var(--font-display); }
+.drift-heading small { display: block; font-size: 12px; }
+.drift-tray button { color: var(--ink); font: inherit; cursor: pointer; }
+.drift-tray button:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
+.rotate, .undo { min-width: 44px; min-height: 44px; padding: 8px 18px; border: 2px solid var(--ink); border-radius: 10px; background: var(--moon); }
+.rotate:disabled { opacity: .5; cursor: default; }
+.drift-offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.pod-card { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 78px; border: 2px solid #aaa1a0; border-radius: 12px; background: #fffdf8; }
+.pod-card.has-chime { padding-right: 32px; }
+.pod-card > .chime-key { position: absolute; top: 5px; right: 5px; }
+.pod-card[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); background: var(--moon); }
+.pod-pair { position: relative; display: flex; flex: 0 0 auto; }
+.pod-half { display: grid; place-items: center; width: 32px; height: 36px; background: var(--stone); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.pod-half svg { width: 100%; height: 100%; overflow: visible; }
+.pod-half path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pod-half + .pod-half { margin-left: -2px; }
+.pod-half.moss { background: var(--moss); } .pod-half.pond { background: var(--pond); } .pod-half.moonflower { background: var(--moonflower); }
+.drift-status { display: block; margin-top: 10px; font-size: 14px; }
+.drift-status .footprint-description {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .drift-tray { bottom: 8px; width: calc(100% - 20px); padding: 12px; }
+  .pod-card { flex-direction: column; gap: 2px; font-size: 13px !important; }
+  .pod-pair { margin: 15px 0; }
+}
+
+/* Keep touch gestures on the board available to the placement session. */
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.drift-tray .nightfall, .drift-tray .skip-motion { min-height: 44px; margin: 8px 8px 0 0; }
+
+/* First-run shell: title, goal, night counter, hint and legend sit above the island. */
+.first-run-shell {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  width: min(760px, calc(100% - 24px)); box-sizing: border-box; padding: 10px 16px;
+  text-align: center; background: #fffdf8d9; border: 2px solid var(--ink); border-radius: 16px;
+}
+.first-run-shell h1 { margin: 0; font: 600 26px var(--font-display); }
+.shell-top { display: flex; align-items: baseline; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.night-counter { font-weight: 700; font-size: 16px; padding: 2px 10px; border-radius: 999px; background: var(--moon); border: 2px solid var(--ink); }
+.first-run-shell p { margin: 4px 0 0; font-size: 16px; }
+.first-run-shell .hint { font-weight: 700; color: #7a2f26; }
+.first-run-shell .hint[hidden] { display: none; }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .pod-half { width: 26px; height: 29px; }
+.legend .pod-half.stone { background: var(--stone); }
+.chime-key { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--chime); border: 1.5px solid var(--ink); font-size: 13px; }
+@media (max-width: 650px) {
+  .first-run-shell { top: 6px; padding: 6px 10px; }
+  .first-run-shell h1 { font-size: 20px; }
+  .first-run-shell p { font-size: 14px; margin-top: 2px; }
+  .legend { gap: 2px 10px; margin-top: 4px; font-size: 12px; }
+  .legend .pod-half { width: 20px; height: 22px; }
+  .night-counter { font-size: 14px; }
+}
+/* Large desktops: enlarge the HTML shell so it keeps pace with the scaled island. */
+@media (min-width: 1800px) and (min-height: 960px) { .play-composition, .start-screen { zoom: 1.5; } }
+
+/* Tonight's pod is planted: cards are unavailable and Nightfall is the next step. */
+.pod-card:disabled { opacity: .45; cursor: default; }
+.pod-name { display: flex; flex-direction: column; align-items: flex-start; }
+.pod-name small { font-size: 12px; }
+.drift-tray .nightfall.primary { background: var(--ink); color: var(--cream); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 22px; font-weight: 700; }
+@media (max-width: 650px) {
+  .pod-name { align-items: center; text-align: center; }
+  .pod-name small { font-size: 11px; }
+  .drift-tray .nightfall.primary { color: var(--cream); }
+}
+
+/* Start screen: the plain URL's first view. */
+.start-screen {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(520px, calc(100% - 48px)); box-sizing: border-box; padding: 32px 28px;
+  text-align: center; background: var(--cream); border: 2px solid var(--ink); border-radius: 20px;
+  box-shadow: 0 7px 0 #2e2a4033;
+}
+.start-screen h1 { margin: 0; font: 600 40px var(--font-display); }
+.start-screen p { margin: 12px 0 22px; font-size: 18px; }
+.start-screen button {
+  min-height: 48px; padding: 10px 28px; font: 600 20px var(--font-display); color: var(--cream);
+  background: var(--ink); border: 2px solid var(--ink); border-radius: 12px; cursor: pointer;
+}
+.start-screen button:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
+
+/* One bounded composition: header, island slot and tray share the first column. */
+#overlay > .play-composition { pointer-events: none; }
+.play-composition {
+  position: absolute; inset: 16px 0; margin: 0 auto;
+  width: min(1020px, calc(100% - 32px));
+  display: grid; grid-template-columns: minmax(0, 700px) 300px;
+  grid-template-rows: 144px minmax(0, 1fr) 224px; gap: 12px 20px;
+}
+.play-composition > .first-run-shell, .play-composition > .drift-tray {
+  position: static; transform: none; width: 100%; min-width: 0;
+  pointer-events: auto;
+}
+.play-composition > .first-run-shell { grid-area: 1 / 1; padding: 8px 12px; }
+.play-composition .first-run-shell p { font-size: 14px; }
+.play-composition .legend { margin-top: 6px; font-size: 13px; gap: 4px 10px; }
+.board-slot { grid-area: 2 / 1; min-height: 0; pointer-events: none; }
+.play-composition > .drift-tray { grid-area: 3 / 1; padding: 12px; }
+.play-composition .drift-heading { gap: 8px; }
+.play-composition .drift-heading > div { margin-right: auto; }
+.play-composition .drift-heading button { min-height: 44px; margin: 0; padding: 6px 10px; font-size: 14px; }
+.play-composition .drift-heading .skip-motion { white-space: nowrap; border: 2px solid var(--ink); border-radius: 10px; background: var(--moon); }
+.play-composition .drift-status { min-height: 3em; }
+.play-panels {
+  grid-area: 1 / 2 / 4 / 3; min-height: 0;
+  display: flex; flex-direction: column; gap: 12px; font-size: 14px;
+  pointer-events: none;
+}
+.play-panels > section { pointer-events: auto; min-height: 0; overflow: auto; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 14px; background: var(--cream); padding: 10px 12px; }
+.play-panels .visitor-panel { flex: 0 1 auto; }
+.play-panels .game-hud { flex: 0 1 auto; }
+.play-panels h2 { margin: 0 0 4px; font: 600 18px var(--font-display); }
+.play-panels h3 { margin: 6px 0 2px; font-size: 14px; }
+.play-panels p { margin: 3px 0; }
+.play-panels ol { margin: 0; padding: 0; list-style: none; }
+.play-panels .game-hud button { min-height: 44px; margin-top: 6px; font: 600 16px var(--font-display); color: var(--cream); background: var(--ink); border: 2px solid var(--ink); border-radius: 10px; }
+.play-panels [hidden] { display: none; }
+.how-to-play { margin-top: 10px; border-top: 1px solid #aaa1a0; padding-top: 8px; }
+.how-to-play summary { cursor: pointer; font-weight: 700; }
+.how-to-play summary:focus-visible, .help-reference:focus-visible, .game-hud button:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
+.help-reference { margin-top: 6px; max-height: 210px; overflow: auto; scrollbar-gutter: stable; padding-right: 6px; }
+
+/* Critter icons: the same paper-cut drawings as the board tokens. */
+.critter-icon { display: inline-grid; flex: 0 0 auto; width: 34px; height: 34px; }
+.critter-icon svg { width: 100%; height: 100%; display: block; }
+.critter-key { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.3; }
+.critter-key li { display: flex; align-items: flex-start; gap: 7px; }
+.critter-key .critter-icon { width: 30px; height: 30px; }
+.visitor-entry { display: flex; align-items: flex-start; gap: 8px; }
+.visitor-entry .critter-icon { width: 40px; height: 40px; margin-top: 4px; }
+.play-panels .dawn-tip { font-weight: 700; color: #7a2f26; }
+.play-panels .score-explanation { font-size: 12.5px; }
+.drift-tray [hidden] { display: none !important; }
+
+#stage canvas:focus-visible { outline: 3px solid #3c6092; outline-offset: -4px; }
+
+/* Island choices and the authored plan stay inside the existing desktop slots. */
+.start-screen small { display: block; margin: 12px 0; }
+.start-screen button { display: block; margin: 10px auto 0; }
+.quiet-hollow .plan-clue { margin-bottom: 8px; }
+.quiet-hollow .visitor-panel { flex-shrink: 0; }
+/* A long home list scrolls inside the panel, so the picker's Nightfall stays reachable. */
+.quiet-hollow .visitor-panel:has(> .home-picker:not([hidden])) { flex-shrink: 1; }
+.quiet-hollow .upcoming-visitor { font-size: 13px; line-height: 1.3; }
+@media (max-height: 800px) { .quiet-hollow .help-reference { max-height: 120px; } }
+
+/* Dawn results: a native modal dialog; the overlay's pointer pass-through must not reach it. */
+.dawn-dialog {
+  pointer-events: auto; width: min(440px, calc(100% - 48px)); box-sizing: border-box; padding: 20px 24px;
+  color: var(--ink); background: var(--cream); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 0 7px 0 #2e2a4033;
+}
+.dawn-dialog::backdrop { background: #2e2a4066; }
+.dawn-dialog h2 { margin: 0; font: 600 24px var(--font-display); }
+.dawn-dialog p { margin: 6px 0; font-size: 15px; }
+.dawn-dialog .dawn-stars { font-weight: 700; font-size: 18px; }
+.dawn-meter { color: #b8860b; letter-spacing: 2px; }
+.dawn-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.dawn-actions button { min-height: 44px; padding: 8px 16px; font: 600 16px var(--font-display); color: var(--ink); background: var(--moon); border: 2px solid var(--ink); border-radius: 10px; cursor: pointer; }
+.dawn-actions button[autofocus] { color: var(--cream); background: var(--ink); }
+.dawn-actions button:focus { outline: 4px solid #3c6092; outline-offset: 3px; }
+
+/* Visitor cards: compact icon-and-text preference lines. */
+.visitor-pref { display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 1.25; }
+.visitor-pref .pod-half { flex: 0 0 auto; width: 15px; height: 17px; }
+.visitor-pref .pod-half + .pod-half { margin-left: -3px; }
+.visitor-pref .chime-key { flex: 0 0 auto; width: 15px; height: 15px; font-size: 9px; box-sizing: border-box; }
+
+.start-screen .quiet-hollow-choice { margin-top: 20px; }
+.start-screen .quiet-hollow-choice label { display: block; font-size: 16px; }
+.start-screen .quiet-hollow-choice select { margin-left: 8px; padding: 5px 8px; font: inherit; color: var(--ink); }
+.start-screen .quiet-hollow-choice select:focus-visible { outline: 3px solid #3c6092; outline-offset: 3px; }
+
+/* Short windows and magnified desktops. Keep the canvas slot stationary while
+   text panels scroll independently, including when help or a preview grows. */
+@media (max-height: 640px), (max-width: 1024px) {
+  .start-screen { max-height: calc(100% - 16px); overflow: auto; padding: 12px; }
+  .start-screen h1 { font-size: 26px; }
+  .start-screen p, .start-screen small, .start-screen .quiet-hollow-choice { margin: 6px 0; font-size: 14px; }
+  .start-screen button { min-height: 36px; margin-top: 6px; padding: 6px 16px; font-size: 16px; }
+  .play-composition {
+    inset: 6px 0; width: min(1120px, 100% - 12px); gap: 8px;
+    grid-template-columns: clamp(212px, 27vw, 252px) minmax(0, 1fr) clamp(200px, 32vw, 300px);
+    grid-template-rows: minmax(0, 1fr) 158px;
+  }
+  .play-composition > .first-run-shell { padding: 6px; overflow: auto; }
+  .play-composition .shell-top { gap: 3px; }
+  .play-composition .first-run-shell:focus-visible,
+  .play-composition .visitor-panel:focus-visible { outline: 3px solid #3c6092; outline-offset: 1px; }
+  .play-composition h1 { font-size: 15px; }
+  .play-composition .night-counter { font-size: 12px; padding: 1px 5px; }
+  .play-composition .goal { display: none; }
+  .play-composition .hint { font-size: 13px; line-height: 1.14; }
+  .board-slot { grid-area: 1 / 2; }
+  .play-panels { grid-area: 1 / 3 / 3; gap: 8px; font-size: 13px; background: var(--sky); }
+  .quiet-hollow .play-panels { background: transparent; }
+  .play-panels > section { padding: 6px; }
+  .play-panels .visitor-panel { display: flex; flex-direction: column; flex-shrink: 1; }
+  .visitor-panel > * { flex-shrink: 0; }
+  /* Keep the changing preview above the reference while the pointer is on the board. */
+  .visitor-panel > [aria-live] { order: -1; }
+  .play-panels .game-hud { flex-shrink: 0; max-height: 42%; }
+  .play-panels h2 { font-size: 16px; }
+  .play-composition .how-to-play { margin-top: 4px; padding-top: 4px; }
+  .play-composition > .drift-tray { grid-area: 2 / 1 / 3 / 3; padding: 6px; overflow: auto; }
+  .play-composition .drift-heading { justify-content: center; gap: 6px; }
+  .play-composition .drift-heading > div { display: none; }
+  .play-composition .drift-heading button, .play-composition .drift-heading .nightfall.primary { min-height: 32px; padding: 4px 6px; font-size: 13px; }
+  .play-composition .drift-offers { margin-top: 6px; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .play-composition .pod-card {
+    min-height: 64px; flex-direction: row; gap: 4px; padding: 3px; font-size: 13px;
+  }
+  .play-composition .pod-card > .chime-key { width: 14px; height: 14px; top: 2px; right: 3px; font-size: 11px; }
+  .play-composition .pod-name { align-items: flex-start; text-align: left; }
+  .play-composition .pod-name small { font-size: 12px; line-height: 1.12; }
+  .play-composition .pod-pair { margin: 0; }
+  .play-composition .pod-pair .pod-half { width: 20px; height: 23px; }
+  .play-composition .drift-status { margin-top: 6px; font-size: 13px; line-height: 1.15; min-height: 0; }
+  .dawn-dialog { padding: 12px; overflow: auto; }
+  .dawn-dialog h2 { font-size: 20px; }
+  .dawn-dialog p { font-size: 14px; }
+}
+
+/* At narrower widths move the side column below the board and controls. */
+@media (max-width: 559px) {
+  .play-composition {
+    grid-template-columns: 38% 1fr;
+    grid-template-rows: minmax(0, 1fr) min(178px, 36vh) min(260px, 28vh);
+  }
+  .play-panels { grid-area: 3 / 1 / 4 / 3; flex-direction: row; }
+  .play-panels .game-hud { max-height: none; width: 40%; }
+  .play-composition .drift-heading { flex-wrap: wrap; }
+  .play-composition .pod-card { flex-wrap: wrap; }
 }
