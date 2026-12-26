@@ -58,4 +58,4 @@ PixiJS 8, TypeScript and Vite, the same toolchain as Starfin Salvage. Menus are 
 
 Moonmoss Garden is an original design.
 
-The Playwright projects cover desktop Chromium and WebKit. Screenshots in `test-results/` provide visual evidence for review. Physical-phone performance acceptance for issue #8 is deferred and requires measurements on a phone.
+Issue #8 retains a [deferred phone performance check](docs/decisions.md#deferred-phone-performance-check). The current support and test matrix cover desktop browsers.

@@ -31,7 +31,7 @@ function replay(deal: (typeof QUIET_HOLLOW_V7_DEALS)[number], route: V7Route) {
 }
 
 describe('Quiet Hollow v7 content', () => {
-  it('keeps the legacy board, public id and unchanged legacy module', () => {
+  it('shares geometry and visitors with the historical fixture', () => {
     expect(QUIET_HOLLOW_V7_SEED).toBe(3);
     expect(validateIsland(QUIET_HOLLOW_V7_SHAPE)).toEqual([]);
     expect(QUIET_HOLLOW_V7_SHAPE.id).toBe('quiet-hollow');
