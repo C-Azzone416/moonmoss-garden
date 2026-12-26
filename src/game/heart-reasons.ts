@@ -101,15 +101,14 @@ function searchOfferedHearts(evening: GameState, stopAt: number): number {
   const { board, drift, residents } = evening;
   const visitor = evening.island.visitors[evening.night - 1];
   let best = -1;
+  let first = true;
   for (const [slot, pod] of drift.pods.entries()) {
-    const placements = legalPlacements(board, pod);
-    if (!placements.length) continue;
-    // Preview only reached the rules' turn and draw checks when a placement existed.
-    if (evening.phase !== 'evening' || evening.history.length || !drift.bag.length) {
-      plant(evening, slot, placements[0]);
-    }
-    for (const placement of placements) {
-      const spot = bestSpot(placePod(board, placement), residents, visitor.kind);
+    for (const placement of legalPlacements(board, pod)) {
+      // Let the rules validate the turn and draw on the first playable move.
+      // All other alternatives start from the same board and need only its new cells.
+      const placed = first ? plant(evening, slot, placement).board : placePod(board, placement);
+      first = false;
+      const spot = bestSpot(placed, residents, visitor.kind);
       if (!spot) continue;
       if (spot.hearts >= stopAt) return spot.hearts;
       best = Math.max(best, spot.hearts);
