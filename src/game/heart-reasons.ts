@@ -2,9 +2,9 @@ import { cellAt, patchAt, terrainAt, type Board } from '../rules/board';
 import { allHearts, CRITTERS, type Critter, type CritterKind } from '../rules/critters';
 import { areNeighbours, neighbours, withinRange, type Hex } from '../rules/hex';
 import { TERRAINS, type Terrain } from '../rules/island';
-import { undo, type GameState } from '../rules/game';
-import { legalPlacements } from '../rules/pods';
-import { preview } from '../rules/preview';
+import { plant, undo, type GameState } from '../rules/game';
+import { legalPlacements, placePod } from '../rules/pods';
+import { bestSpot } from '../rules/settling';
 
 /**
  * Plain-language heart explanations. Each kind's `hearts(inputs)` restates its rule from
@@ -96,16 +96,30 @@ export function livesText(kind: CritterKind): string {
   return habitat === 'anywhere planted' ? `lives ${habitat}` : `lives on ${habitat}`;
 }
 
-/** The most hearts tonight's visitor could have arrived with, over every offered pod and legal placement. */
-export function bestOfferedHearts(evening: GameState): number {
+/** Both settlement modes preview the best open home. A tip only needs one result at or above stopAt. */
+function searchOfferedHearts(evening: GameState, stopAt: number): number {
+  const { board, drift, residents } = evening;
+  const visitor = evening.island.visitors[evening.night - 1];
   let best = -1;
-  evening.drift.pods.forEach((pod, slot) => {
-    for (const placement of legalPlacements(evening.board, pod)) {
-      const outcome = preview(evening, slot, placement).visitor;
-      best = Math.max(best, outcome.status === 'settled' ? outcome.hearts : -1);
+  let first = true;
+  for (const [slot, pod] of drift.pods.entries()) {
+    for (const placement of legalPlacements(board, pod)) {
+      // Let the rules validate the turn and draw on the first playable move.
+      // All other alternatives start from the same board and need only its new cells.
+      const placed = first ? plant(evening, slot, placement).board : placePod(board, placement);
+      first = false;
+      const spot = bestSpot(placed, residents, visitor.kind);
+      if (!spot) continue;
+      if (spot.hearts >= stopAt) return spot.hearts;
+      best = Math.max(best, spot.hearts);
     }
-  });
+  }
   return best;
+}
+
+/** Most hearts across all legal offers, or -1 if none gives the visitor a home. */
+export function bestOfferedHearts(evening: GameState): number {
+  return searchOfferedHearts(evening, MAX);
 }
 
 /**
@@ -118,12 +132,13 @@ export function arrivalReason(planted: GameState, after: GameState) {
   const name = (visitor.name ?? CRITTERS[visitor.kind].nickname);
   const habitat = habitatText(visitor.kind) === 'anywhere planted' ? 'planted' : habitatText(visitor.kind);
   const resident = after.residents.find(c => c.id === visitor.id);
-  const offered = planted.history.length ? bestOfferedHearts(undo(planted)) : -1;
+  const evening = planted.history.length ? undo(planted) : null;
+  const couldImprove = (actual: number) => evening !== null && searchOfferedHearts(evening, actual + 1) > actual;
   if (!resident) {
     return {
       hearts: 0,
       reason: `${name} floated away: there was no open ${habitat} hex to live on.`,
-      tip: offered >= 0 ? `Would have helped: an open ${habitat} hex for ${name} to live on.` : `No pod on offer that night could give ${name} a place to live.`,
+      tip: couldImprove(-1) ? `Would have helped: an open ${habitat} hex for ${name} to live on.` : `No pod on offer that night could give ${name} a place to live.`,
     };
   }
   const hearts = allHearts(after.board, after.residents).get(resident.id)!;
@@ -134,7 +149,7 @@ export function arrivalReason(planted: GameState, after: GameState) {
     hearts,
     reason: `${name} settled with ${heartsText(hearts)} because ${rule.because(inputs)}.`,
     tip: !better ? `${name} has the most hearts a critter can have.`
-      : offered > hearts ? `Would have helped: ${better}`
+      : couldImprove(hearts) ? `Would have helped: ${better}`
         : `No pod on offer that night could give ${name} more hearts.`,
   };
 }
