@@ -2,6 +2,8 @@
 
 A cozy solo tile-laying puzzle with pastel paper-cut art. Plant garden pods, choose homes for visiting critters, and count their hearts at dawn.
 
+**Version 0.1.0** is the first release, for desktop browsers. Progress is not saved between page loads. See the [release notes](CHANGELOG.md).
+
 Start with the Tutorial to learn the garden, then explore five-night Quiet Hollow and its choice of deals. Quiet Hollow's sky travels from dusk through moonlight to a warm dawn.
 
 - **Design:** [docs/design.md](docs/design.md) preserves the historical 0.1 design. Current rules are below. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
