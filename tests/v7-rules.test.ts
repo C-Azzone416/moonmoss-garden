@@ -133,7 +133,7 @@ describe('choose-home settlement', () => {
     expect(z.residents).toHaveLength(1);
     expect(z.floated).toBe(1);
   });
-  it('occupied hexes are not eligible; auto mode rejects a home and keeps legacy bestSpot', () => {
+  it('excludes an occupied home even when the next visitor likes its terrain', () => {
     const s0 = newGame(choose(['goat-kid', 'goat-kid', 'goat-kid']), 5);
     const a = plantEvening(s0, 0, legalPlacements(s0.board, s0.drift.pods[0])[0]);
     const home = eveningHomes(a)[0].at;
@@ -141,10 +141,16 @@ describe('choose-home settlement', () => {
     const b = plantEvening(n2, 0, legalPlacements(n2.board, n2.drift.pods[0])[0]);
     expect(eveningHomes(b).some(h => hexKey(h.at) === hexKey(home))).toBe(false);
     expect(() => endEvening(b, home)).toThrow(/eligible/i);
+  });
+  it('rejects an explicit home even when the auto visitor would float away', () => {
     const auto = newGame(garden(), 5);
-    const pa = plantEvening(auto, 0, legalPlacements(auto.board, auto.drift.pods[0])[0]);
-    expect(() => endEvening(pa, hex(0, 0))).toThrow();
-    expect(preview(auto, 0, legalPlacements(auto.board, auto.drift.pods[0])[0]).homes).toBeUndefined();
+    const move = legalPlacements(auto.board, auto.drift.pods[0])[0];
+    const prediction = preview(auto, 0, move);
+    expect(prediction.visitor).toEqual({ status: 'floated', hearts: 0 });
+    expect(prediction.homes).toBeUndefined();
+    const planted = plantEvening(auto, 0, move);
+    expect(() => preview(auto, 0, move, hex(0, 0))).toThrow(/choice of home/);
+    expect(() => endEvening(planted, hex(0, 0))).toThrow(/choice of home/);
   });
   it('undo restores board/drift and homes are not stored; replanting gives same homes', () => {
     const s0 = newGame(choose(['axolotl', 'goat-kid', 'roly-poly']), 3);

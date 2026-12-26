@@ -84,7 +84,9 @@ describe('pods', () => {
       ['7', '1', '6'], ['7', '6', '5'], ['6', '5', '4'], ['6', '5', '2'],
     ]);
     const drift = createDrift(bag.slice(0, 3), makeRng(1));
-    expect(() => take(drift, 0, makeRng(1))).toThrow(/empty/);
-    expect(() => take(drift, -1, makeRng(1))).toThrow(/drift index/);
+    const emptyDraw = makeRng(1);
+    expect(() => take(drift, 0, emptyDraw)).toThrow(/empty/);
+    expect(() => take(drift, -1, emptyDraw)).toThrow(/drift index/);
+    expect(emptyDraw.next()).toBe(makeRng(1).next());
   });
 });
