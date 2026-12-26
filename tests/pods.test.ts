@@ -83,6 +83,6 @@ describe('pods', () => {
     ]);
     const drift = createDrift(bag.slice(0, 3), makeRng(1));
     expect(() => take(drift, 0, makeRng(1))).toThrow(/empty/);
-    expect(() => take(drift, -1, makeRng(1))).toThrow();
+    expect(() => take(drift, -1, makeRng(1))).toThrow(/drift index/);
   });
 });

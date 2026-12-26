@@ -84,6 +84,9 @@ describe('no-fit uses the actual offered pods', () => {
     expect(after.night).toBe(2);
     const fit = newGame(garden({ pods: [duo(0), duo(1), duo(2), duo(3), duo(4), duo(5)], shape: sh }), 1);
     expect(() => endEvening(fit)).toThrow(/plant/i);
+    const mixed = newGame(garden({ pods: [tri, straight, duo(0), tri, tri, tri], shape: sh }), 1);
+    expect(mixed.drift.pods.map(p => podFits(mixed.board, p))).toEqual([false, false, true]);
+    expect(() => endEvening(mixed)).toThrow(/must plant/i);
   });
 });
 

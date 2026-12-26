@@ -84,6 +84,10 @@ describe('dawn and headless play', () => {
     expect([...allHearts(board, residents).values()]).toEqual([2, 1, 1, 1]);
     expect(dawnScore(state)).toEqual({ hearts: 5, quilt: 4, fullMoon: 4, total: 13, stars: 1 });
     expect(JSON.stringify({ cells: [...board.cells], residents, visitors })).toBe(before);
+    // Keep every happy resident and ID, but change the kind scheduled for Pip.
+    const mismatched = visitors.map(v => v.id === 'p' ? { ...v, kind: 'axolotl' as const } : v);
+    expect(dawnScore({ ...state, island: { ...state.island, visitors: mismatched } }))
+      .toMatchObject({ hearts: 5, fullMoon: 0, total: 9 });
     // Removing the connecting moss shrinks Pip's patch, so final scoring must recompute.
     const cells = new Map(board.cells); cells.delete('2,0');
     expect(dawnScore({ ...state, board: { ...board, cells } })).toEqual({ hearts: 3, quilt: 2, fullMoon: 0, total: 5, stars: 0 });
@@ -143,9 +147,13 @@ describe('dawn and headless play', () => {
     expect(() => ((result.score as {total: number}).total = 0)).toThrow();
   });
   it('rejects malformed chooser results and propagates chooser errors', () => {
-    for (const move of [undefined, null, false, {}, { driftIndex: 0 }, { driftIndex: -1 }, { driftIndex: 0.5 }]) {
-      expect(() => playGarden(island(), 1, () => move as never)).toThrow();
+    for (const move of [undefined, null, false]) {
+      expect(() => playGarden(island(), 1, () => move as never)).toThrow(/invalid chooser result/i);
     }
+    for (const move of [{}, { driftIndex: -1 }, { driftIndex: 0.5 }]) {
+      expect(() => playGarden(island(), 1, () => move as never)).toThrow(/invalid drift index/i);
+    }
+    expect(() => playGarden(island(), 1, () => ({ driftIndex: 0 } as never))).toThrow(/selected offer/);
     const error = new Error('chooser failure'); let count = 0;
     expect(() => playGarden(island(), 1, () => { count++; throw error; })).toThrow(error);
     expect(count).toBe(1);
