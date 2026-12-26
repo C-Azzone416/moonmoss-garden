@@ -4,17 +4,17 @@ A cozy solo tile-laying puzzle with pastel paper-cut art. Plant garden pods, cho
 
 Start with the Tutorial to learn the garden, then explore five-night Quiet Hollow and its choice of deals. Quiet Hollow's sky travels from dusk through moonlight to a warm dawn.
 
-- **Design:** [docs/design.md](docs/design.md) preserves the historical 0.1 design; current rules are below. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
+- **Design:** [docs/design.md](docs/design.md) preserves the historical 0.1 design. Current rules are below. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
 - **Process:** [docs/process.md](docs/process.md) describes the project workflow.
 - **Plan:** milestone **0.1 One island** is laid out as issues. Start from the tracking issue, #16.
 
 ## How to play
 
-Choose a pod from the drift and place it on empty hexes touching the planted garden. Rotate with the Rotate button, R, or right-click. Hover to preview; click to plant. On the board, arrow keys move the aim and Enter or Space plants. Undo lets you try again before Nightfall. Skip animations is available in the drift controls.
+Choose a pod from the drift and place it on empty hexes touching the planted garden. Rotate with the Rotate button, R, or right-click. Hover to preview and click to plant. On the board, arrow keys move the aim and Enter or Space plants. Undo lets you try again before Nightfall. Skip animations is available in the drift controls.
 
-The three-night Tutorial settles each visitor automatically in its best eligible home. In five-night Quiet Hollow, pods can cover two or three hexes; after planting, choose an eligible home for the visitor before Nightfall. A visitor with no eligible home floats away. If no offered pod fits, the night still proceeds. Residents stay put, and their hearts change with the garden.
+The three-night Tutorial settles each visitor automatically in its best eligible home. In five-night Quiet Hollow, pods can cover two or three hexes. After planting, choose an eligible home for the visitor before Nightfall. A visitor with no eligible home floats away. If no offered pod fits, the night still proceeds. Residents stay put, and their hearts change with the garden.
 
-At dawn, hearts and the largest moss patch contribute points, with a full-moon bonus when every visitor has a heart. Each deal has its own star targets; Quiet Hollow also requires 13 of 14 hexes planted for the third star.
+At dawn, hearts and the largest moss patch contribute points, with a full-moon bonus when every visitor has a heart. Each deal has its own star targets. Quiet Hollow also requires 13 of 14 hexes planted for the third star.
 
 ## Run it
 
@@ -27,8 +27,14 @@ npm run dev
 
 Then open http://localhost:5175.
 
+Install browser binaries before running visual tests or verify:
+
 ```
-npm run verify     # tests, build, and dependency audit
+npx playwright install chromium webkit
+```
+
+```
+npm run verify     # unit and visual tests, build, and dependency audit
 npm test           # Vitest unit and game tests
 npm run typecheck  # app, plus src/rules on its own with no DOM
 npm run build      # typecheck + production build into dist/
@@ -52,4 +58,4 @@ PixiJS 8, TypeScript and Vite, the same toolchain as Starfin Salvage. Menus are 
 
 Moonmoss Garden is an original design.
 
-Physical-phone performance acceptance for issue #8 is deferred; browser test artifacts are not a substitute for measurements on a phone.
+The Playwright projects cover desktop Chromium and WebKit. Screenshots in `test-results/` provide visual evidence for review. Physical-phone performance acceptance for issue #8 is deferred and requires measurements on a phone.

@@ -1,6 +1,6 @@
 # Moonmoss Garden: rules for 0.1
 
-**Historical design:** This document records the 0.1 proposal and does not describe all current behavior. See the [README](../README.md#how-to-play) for current controls and rules, and the [live content](../src/content/quiet-hollow-v7.ts) and [rules](../src/rules/) for current behavior.
+**Historical design:** This document records the historical 0.1 proposal. See the [README](../README.md#how-to-play) for current controls and rules, and the [live content](../src/content/quiet-hollow-v7.ts) and [rules](../src/rules/) for current behavior.
 
 The spec the milestone 0.1 issues build against. It covers only what 0.1 needs. Lines marked **default** are calls the proposal left open; change them freely, and update this file when you do.
 
