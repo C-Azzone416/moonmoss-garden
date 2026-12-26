@@ -107,6 +107,9 @@ it('preserves preview errors only when there is a placement to try', () => {
   expect(() => bestOfferedHearts(planted)).toThrow(/already planted/i);
   expect(() => bestOfferedHearts(endEvening(planted))).toThrow(/not evening/i);
   expect(() => bestOfferedHearts({ ...game, drift: { ...game.drift, bag: [] } })).toThrow(/bag is empty/i);
+  const later = deal(['roly-poly'], [bend, grass, water]);
+  checkOffers(later, [[], [1, 1], [-1, -1]]);
+  expect(() => bestOfferedHearts({ ...later, drift: { ...later.drift, bag: [] } })).toThrow(/bag is empty/i);
   const blocked = plantFirst(deal(['goat-kid'], [trio, grass, water]), 0);
   expect(bestOfferedHearts(blocked)).toBe(-1);
   expect(bestOfferedHearts(endEvening(blocked))).toBe(-1);
