@@ -46,7 +46,9 @@ describe('pods', () => {
   });
   it('rejects short deals and invalid slots without spending a draw', () => {
     const pods = ['a', 'b', 'c', 'd'].map(id => ({ ...pod, id }));
-    expect(() => createDrift(pods.slice(0, 2), makeRng(1))).toThrow(/three pods/);
+    const dealer = makeRng(1);
+    expect(() => createDrift(pods.slice(0, 2), dealer)).toThrow(/three pods/);
+    expect(dealer.next()).toBe(makeRng(1).next());
     const drift = createDrift(pods, makeRng(1));
     expect(drift.bag).toHaveLength(1);
     const rng = makeRng(42);

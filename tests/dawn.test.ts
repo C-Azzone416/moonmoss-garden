@@ -147,7 +147,7 @@ describe('dawn and headless play', () => {
     expect(() => ((result.score as {total: number}).total = 0)).toThrow();
   });
   it('rejects malformed chooser results and propagates chooser errors', () => {
-    for (const move of [undefined, null, false]) {
+    for (const move of [undefined, null, false, true, 'bogus']) {
       expect(() => playGarden(island(), 1, () => move as never)).toThrow(/invalid chooser result/i);
     }
     for (const move of [{}, { driftIndex: -1 }, { driftIndex: 0.5 }]) {

@@ -196,8 +196,8 @@ it('scoring parity: preview dawn equals actual dawn with trihexes in a choose ga
   }
 });
 
-it('auto settlement rejects an explicit home even when it would choose that home', () => {
-  const s = newGame(garden({ settlement: 'auto' }, ['goat-kid', 'axolotl', 'roly-poly']), 5);
+it.each([{}, { settlement: 'auto' }] as const)('rejects a home that would be chosen automatically (%j)', options => {
+  const s = newGame(garden(options, ['goat-kid', 'axolotl', 'roly-poly']), 5);
   const m = legalPlacements(s.board, s.drift.pods[0])[0];
   const planted = plantEvening(s, 0, m);
   const home = hex(0, 0);
@@ -216,9 +216,8 @@ describe('playGarden choose mode', () => {
     expect(a.state.residents).toEqual(b.state.residents);
     expect(a.score).toEqual(dawnScore(a.state));
     const best = playGarden(g, 4, mover, s => eveningHomes(s)[0]?.at);
-    expect(a.state.residents).toHaveLength(3);
-    expect(best.state.residents).toHaveLength(3);
-    expect(best.state.residents).not.toEqual(a.state.residents);
+    expect(a.state.residents.map(c => c.hex)).toEqual([hex(1, 0), hex(4, 0), hex(6, 0)]);
+    expect(best.state.residents.map(c => c.hex)).toEqual([hex(1, 0), hex(0, 0), hex(2, 0)]);
   });
   it('legacy three-argument callers still work in auto mode', () => {
     expect(playGarden(garden(), 4, mover).state.phase).toBe('dawn');
