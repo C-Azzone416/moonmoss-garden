@@ -75,6 +75,26 @@ describe('evening controller', () => {
     expect(ghost(illegal)?.legal).toBe(false); expect(place(illegal)).toBe(illegal);
     expect(ghost(snap(illegal, null, size))).toBeNull();
   });
+  it('keeps an existing aim for invalid samples and movement inside the same hex', () => {
+    const selected = select(start(), 0);
+    const center = hexCenter({ q: 1, r: -1 }, size);
+    const aimed = snap(selected, center, size);
+    expect(aimed.selection?.anchor).toEqual({ q: 1, r: -1 });
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expect(snap(aimed, { x: bad, y: 0 }, size)).toBe(aimed);
+      expect(snap(aimed, { x: 0, y: bad }, size)).toBe(aimed);
+    }
+    for (const bad of [0, -1, NaN, Infinity, -Infinity]) {
+      expect(snap(aimed, { x: 0, y: 0 }, bad)).toBe(aimed);
+    }
+    expect(snap(aimed, { x: center.x + 2, y: center.y - 1 }, size)).toBe(aimed);
+    for (const next of [{ q: 0, r: -1 }, { q: 1, r: 0 }]) {
+      expect(snap(aimed, hexCenter(next, size), size).selection?.anchor).toEqual(next);
+    }
+    const cleared = snap(aimed, null, size);
+    expect(cleared.selection).toEqual(selected.selection);
+    expect(snap(cleared, null, size)).toBe(cleared);
+  });
   it('snaps and places every rotation using the rules, preserving preview compatibility', () => {
     for (let direction = 0; direction < 6; direction++) {
       const initial = start(); let s = select(initial, 2);
