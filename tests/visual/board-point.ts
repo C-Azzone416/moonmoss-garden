@@ -3,9 +3,9 @@ import type { Page } from '@playwright/test';
 /** Screen point of a real island hex, mapped through the same desktop layout as the board slot. */
 export async function pointAt(page: Page, hollow: boolean, q: number, r: number) {
   return page.evaluate(async ({ hollow, q, r }) => {
-    const content = hollow ? '/src/content/quiet-hollow.ts' : '/src/content/first-playable.ts';
+    const content = hollow ? '/src/content/quiet-hollow-v7.ts' : '/src/content/first-playable.ts';
     const module = await import(/* @vite-ignore */ content);
-    const shape = (module.QUIET_HOLLOW_ISLAND ?? module.FIRST_PLAYABLE_ISLAND).shape;
+    const shape = (hollow ? module.QUIET_HOLLOW_V7_DEALS[0].island : module.FIRST_PLAYABLE_ISLAND).shape;
     const geometry = '/src/game/geometry.ts', presentation = '/src/game/critter-presentation.ts';
     const { hexCenter } = await import(/* @vite-ignore */ geometry);
     const { BOARD_HEX_SIZE: size } = await import(/* @vite-ignore */ presentation);

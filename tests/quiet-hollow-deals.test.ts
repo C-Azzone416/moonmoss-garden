@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { QUIET_HOLLOW_DEALS } from '../src/content/quiet-hollow-deals';
-import { QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED } from '../src/content/quiet-hollow';
+import { HISTORICAL_QUIET_HOLLOW_DEALS } from './data/historical-quiet-hollow-deals';
+import { HISTORICAL_QUIET_HOLLOW_ISLAND, HISTORICAL_QUIET_HOLLOW_SEED } from './data/historical-quiet-hollow';
 import { FIRST_PLAYABLE_ISLAND } from '../src/content/first-playable';
 import {
   allHearts, canPlaceAnywhere, dawnScore, endEvening, isLegalPlacement, largestPatchSize,
@@ -57,28 +57,28 @@ function inventoryBound(island: GardenIsland) {
 
 describe('curated Quiet Hollow deal certificates', () => {
   it('keeps the exact original first and reuses its certified no-softlock board and targets', () => {
-    expect(QUIET_HOLLOW_DEALS[0]).toEqual({
-      id: 'original', label: 'Original', seed: QUIET_HOLLOW_SEED, island: QUIET_HOLLOW_ISLAND,
+    expect(HISTORICAL_QUIET_HOLLOW_DEALS[0]).toEqual({
+      id: 'original', label: 'Original', seed: HISTORICAL_QUIET_HOLLOW_SEED, island: HISTORICAL_QUIET_HOLLOW_ISLAND,
     });
-    expect(QUIET_HOLLOW_DEALS[0].island).toBe(QUIET_HOLLOW_ISLAND);
-    expect(QUIET_HOLLOW_DEALS.map(({ id, label, seed }) => ({ id, label, seed })))
+    expect(HISTORICAL_QUIET_HOLLOW_DEALS[0].island).toBe(HISTORICAL_QUIET_HOLLOW_ISLAND);
+    expect(HISTORICAL_QUIET_HOLLOW_DEALS.map(({ id, label, seed }) => ({ id, label, seed })))
       .toEqual(CERTIFICATES.map(({ id, label, seed }) => ({ id, label, seed })));
-    expect(new Set(QUIET_HOLLOW_DEALS.map(d => d.id)).size).toBe(QUIET_HOLLOW_DEALS.length);
-    for (const deal of QUIET_HOLLOW_DEALS) {
+    expect(new Set(HISTORICAL_QUIET_HOLLOW_DEALS.map(d => d.id)).size).toBe(HISTORICAL_QUIET_HOLLOW_DEALS.length);
+    for (const deal of HISTORICAL_QUIET_HOLLOW_DEALS) {
       // The exhaustive occupancy proof in quiet-hollow.test.ts depends only on this
       // exact board, mooring, five nights, and the unchanged two-hex placement rule.
-      expect(deal.island.shape).toBe(QUIET_HOLLOW_ISLAND.shape);
+      expect(deal.island.shape).toBe(HISTORICAL_QUIET_HOLLOW_ISLAND.shape);
       expect(deal.island.shape.stars).toEqual([10, 15, 19]);
       expect(deal.island.shape.hexes).toHaveLength(14);
       expect(deal.island.visitors).toEqual(CERTIFICATES.find(c => c.id === deal.id)!.visitors
-        .map(id => QUIET_HOLLOW_ISLAND.visitors.find(v => v.id === id)!));
+        .map(id => HISTORICAL_QUIET_HOLLOW_ISLAND.visitors.find(v => v.id === id)!));
       expect(new Set(deal.island.visitors.map(v => v.id)).size).toBe(5);
     }
   });
 
   for (const certificate of CERTIFICATES) {
     it(`pins ${certificate.id}: exact bag, offers, pending placements and maximum-score Dawn`, () => {
-      const deal = QUIET_HOLLOW_DEALS.find(d => d.id === certificate.id)!;
+      const deal = HISTORICAL_QUIET_HOLLOW_DEALS.find(d => d.id === certificate.id)!;
       expect(deal.island.pods.map(p => p.id)).toEqual(certificate.bag);
       expect(new Set(deal.island.pods.map(p => p.id)).size).toBe(8);
       const repeated: Readonly<Record<string, string>> = {
@@ -110,7 +110,7 @@ describe('curated Quiet Hollow deal certificates', () => {
   }
 
   it('makes pure water compete with extra moss for early Nib in the Pip-first deal', () => {
-    const deal = QUIET_HOLLOW_DEALS.find(d => d.id === 'moss-first')!;
+    const deal = HISTORICAL_QUIET_HOLLOW_DEALS.find(d => d.id === 'moss-first')!;
     const certificate = CERTIFICATES.find(c => c.id === deal.id)!;
     const { state } = replay(deal.island, deal.seed, certificate.route.slice(0, 1));
     const choices = ['still-water', 'pond-bank'].map(id => {
@@ -128,7 +128,7 @@ describe('curated Quiet Hollow deal certificates', () => {
   });
 
   it('offers an opening chime/water tradeoff while the first visitor is still pending', () => {
-    const deal = QUIET_HOLLOW_DEALS.find(d => d.id === 'chime-first')!;
+    const deal = HISTORICAL_QUIET_HOLLOW_DEALS.find(d => d.id === 'chime-first')!;
     const state = newGame(deal.island, deal.seed);
     const opening = CERTIFICATES.find(c => c.id === deal.id)!.route[0];
     const choices = ['chiming-flowers', 'still-water'].map(id => {

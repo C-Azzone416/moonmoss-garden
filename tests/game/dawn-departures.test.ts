@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../../src/content/first-playable';
-import { QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED } from '../../src/content/quiet-hollow';
+import { HISTORICAL_QUIET_HOLLOW_ISLAND, HISTORICAL_QUIET_HOLLOW_SEED } from '../data/historical-quiet-hollow';
 import { dawnSummary } from '../../src/game/dawn-dialog';
 import { departedNotes } from '../../src/game/heart-reasons';
 import { visitorPanelContent } from '../../src/game/visitor-panel';
@@ -21,7 +21,7 @@ function night(state: GameState, id: string, at?: { q: number; r: number; d: num
 const start = (island: GardenIsland, seed: number) => newGame(island, seed);
 
 it('keeps a lasting reason only after the night a visitor floats, through to a zero-star Dawn', () => {
-  let state = night(start(QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED), 'stone-bank', { q: 0, r: -2, d: 5 });
+  let state = night(start(HISTORICAL_QUIET_HOLLOW_ISLAND, HISTORICAL_QUIET_HOLLOW_SEED), 'stone-bank', { q: 0, r: -2, d: 5 });
   expect(departedNotes(state)).toEqual([]); // planted, but Nightfall has not run
   state = endEvening(state);
   expect(departedNotes(state)).toEqual([NIB_LEFT]);
@@ -45,7 +45,7 @@ it('keeps a lasting reason only after the night a visitor floats, through to a z
   expect(summary.lines).toContain(NIB_LEFT);
   expect(summary.lines).toContain('Full Moon: not earned. For +4, every visitor must be here at Dawn with at least one heart.');
   expect(summary.lines[0]).toBe('Score 2 = 1 heart + 1 for your biggest moss patch.');
-  expect(departedNotes(start(QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED))).toEqual([]);
+  expect(departedNotes(start(HISTORICAL_QUIET_HOLLOW_ISLAND, HISTORICAL_QUIET_HOLLOW_SEED))).toEqual([]);
 });
 
 it('a Nib settled with zero hearts is a resident, not a loss', () => {

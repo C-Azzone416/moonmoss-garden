@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_PLAYABLE_ISLAND } from '../../src/content/first-playable';
-import { QUIET_HOLLOW_DEALS } from '../../src/content/quiet-hollow-deals';
+import { HISTORICAL_QUIET_HOLLOW_DEALS } from '../data/historical-quiet-hollow-deals';
 import { hex, legalPlacements, newGame, plantEvening, type GameState } from '../../src/rules';
 import { eveningFixture } from '../../src/game/evening-fixture';
 import { rotate, select } from '../../src/game/evening-controller';
@@ -99,7 +99,7 @@ describe('pod card text on authored offers', () => {
   const names = /Helps|likes|needs quiet|Pip|Nib|Ripple|Pebble|Ringo/;
 
   it('never names visitors, on any deal, night or phase', () => {
-    for (const island of [FIRST_PLAYABLE_ISLAND, ...QUIET_HOLLOW_DEALS.map(d => d.island)]) {
+    for (const island of [FIRST_PLAYABLE_ISLAND, ...HISTORICAL_QUIET_HOLLOW_DEALS.map(d => d.island)]) {
       let game = newGame(island, 3);
       for (const offer of offers(game)) {
         expect(offer.label).not.toMatch(names);

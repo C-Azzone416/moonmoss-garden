@@ -1,19 +1,19 @@
 import { expect, it } from 'vitest';
-import { QUIET_HOLLOW_ISLAND, QUIET_HOLLOW_SEED } from '../../src/content/quiet-hollow';
+import { HISTORICAL_QUIET_HOLLOW_ISLAND, HISTORICAL_QUIET_HOLLOW_SEED } from '../data/historical-quiet-hollow';
 import { replacementForecast, visitorPanelContent } from '../../src/game/visitor-panel';
 import { dawnTip } from '../../src/game/game-hud';
 import { endEvening, newGame, plant, undo } from '../../src/rules/game';
 import { legalPlacements } from '../../src/rules/pods';
 
 const island = {
-  ...QUIET_HOLLOW_ISLAND,
-  shape: { ...QUIET_HOLLOW_ISLAND.shape, nights: 5 },
-  visitors: [...QUIET_HOLLOW_ISLAND.visitors.slice(0, 3), { id: 'pip', kind: 'roly-poly' as const }, { id: 'ripple', kind: 'axolotl' as const, name: 'Ripple' }],
-  pods: [...QUIET_HOLLOW_ISLAND.pods, ...QUIET_HOLLOW_ISLAND.pods.slice(0, 2).map(p => ({ ...p, id: `${p.id}-extra` }))],
+  ...HISTORICAL_QUIET_HOLLOW_ISLAND,
+  shape: { ...HISTORICAL_QUIET_HOLLOW_ISLAND.shape, nights: 5 },
+  visitors: [...HISTORICAL_QUIET_HOLLOW_ISLAND.visitors.slice(0, 3), { id: 'pip', kind: 'roly-poly' as const }, { id: 'ripple', kind: 'axolotl' as const, name: 'Ripple' }],
+  pods: [...HISTORICAL_QUIET_HOLLOW_ISLAND.pods, ...HISTORICAL_QUIET_HOLLOW_ISLAND.pods.slice(0, 2).map(p => ({ ...p, id: `${p.id}-extra` }))],
 };
 
 it('forecasts the night each draw is usable through planting, undo, and the final night', () => {
-  const state = newGame(island, QUIET_HOLLOW_SEED);
+  const state = newGame(island, HISTORICAL_QUIET_HOLLOW_SEED);
   const forecast = replacementForecast(state);
   expect(forecast.map(f => f.night)).toEqual([2, 3]);
   for (let slot = 0; slot < 3; slot++) {
@@ -30,7 +30,7 @@ it('forecasts the night each draw is usable through planting, undo, and the fina
 });
 
 it('uses individual names in the lineup and both parts of the dawn tip', () => {
-  const state = newGame(island, QUIET_HOLLOW_SEED);
+  const state = newGame(island, HISTORICAL_QUIET_HOLLOW_SEED);
   expect(visitorPanelContent(state, null, undefined, true).entries.map(v => v.name)).toEqual(['Nib', 'Pebble', 'Ringo', 'Pip', 'Ripple']);
   expect(visitorPanelContent({ ...state, night: 5 }, null, undefined, true).entries[0].title).toBe('Ripple · Night 5 · Tonight');
   const tipState = { ...state, island: { ...state.island, visitors: [island.visitors[4]] } };

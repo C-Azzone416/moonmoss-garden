@@ -7,7 +7,7 @@ import { FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED } from '../../src/content/fi
 import { endEvening, newGame } from '../../src/rules/game';
 import { neighbour } from '../../src/rules/hex';
 import { legalPlacements, type Pod } from '../../src/rules/pods';
-import { QUIET_HOLLOW_ISLAND } from '../../src/content/quiet-hollow';
+import { HISTORICAL_QUIET_HOLLOW_ISLAND } from '../data/historical-quiet-hollow';
 import { footprintDescription } from '../../src/game/placement-fit';
 
 const idle = eveningController(newGame(FIRST_PLAYABLE_ISLAND, FIRST_PLAYABLE_SEED));
@@ -66,8 +66,8 @@ it('tracks either chime through six rotations, planting, Undo and a resident on 
   const pond = { terrain: 'pond', chime: true } as const;
   const flower = { terrain: 'moonflower', chime: false } as const;
   for (const side of [0, 1]) {
-    const pods = QUIET_HOLLOW_ISLAND.pods.map(({ id }): Pod => ({ id, halves: side ? [flower, pond] : [pond, flower] }));
-    const game = newGame({ ...QUIET_HOLLOW_ISLAND, pods }, 3);
+    const pods = HISTORICAL_QUIET_HOLLOW_ISLAND.pods.map(({ id }): Pod => ({ id, halves: side ? [flower, pond] : [pond, flower] }));
+    const game = newGame({ ...HISTORICAL_QUIET_HOLLOW_ISLAND, pods }, 3);
     const board = createBoardView(game.board);
     const chimes = () => board.view.getChildrenByLabel('chime-key', true);
     let selected = select(eveningController(game), 0);

@@ -142,10 +142,10 @@ it('leaves the planted prompt to the home picker on choose islands only', () => 
 });
 
 it('on choose islands names upcoming visitors by name and night only, shows one generic plan note and the whole trio in the forecast', async () => {
-  const { QUIET_HOLLOW_ISLAND } = await import('../../src/content/quiet-hollow');
+  const { HISTORICAL_QUIET_HOLLOW_ISLAND } = await import('../data/historical-quiet-hollow');
   const { newGame } = await import('../../src/rules/game');
-  const trio = (p: typeof QUIET_HOLLOW_ISLAND.pods[number]) => ({ ...p, extension: { cell: { terrain: 'stone', chime: true }, turn: 0 } }) as typeof p;
-  const choose = newGame({ ...QUIET_HOLLOW_ISLAND, settlement: 'choose', pods: QUIET_HOLLOW_ISLAND.pods.map(trio) }, 3);
+  const trio = (p: typeof HISTORICAL_QUIET_HOLLOW_ISLAND.pods[number]) => ({ ...p, extension: { cell: { terrain: 'stone', chime: true }, turn: 0 } }) as typeof p;
+  const choose = newGame({ ...HISTORICAL_QUIET_HOLLOW_ISLAND, settlement: 'choose', pods: HISTORICAL_QUIET_HOLLOW_ISLAND.pods.map(trio) }, 3);
   class Element {
     children: Element[] = []; textContent = ''; attributes: Record<string, string> = {}; className = ''; title = ''; innerHTML = ''; dataset: Record<string, string> = {};
     classList = { add: (c: string) => { this.className = `${this.className} ${c}`.trim(); } };
