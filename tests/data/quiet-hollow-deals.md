@@ -1,4 +1,4 @@
-# Quiet Hollow static deal certificates
+# Pre-v7 Quiet Hollow static deal certificates
 
 All deals use the exact baseline 14-hex `quiet-hollow` shape, mooring, five nights,
 visitor identities, pod halves and star targets `[10, 15, 19]`. Original is first

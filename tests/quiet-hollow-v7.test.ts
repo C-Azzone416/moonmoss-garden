@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  QUIET_HOLLOW_V7_DEALS, QUIET_HOLLOW_V7_ISLAND, QUIET_HOLLOW_V7_SEED, QUIET_HOLLOW_V7_SHAPE,
+  QUIET_HOLLOW_V7_DEALS, QUIET_HOLLOW_V7_SEED,
 } from '../src/content/quiet-hollow-v7';
-import { QUIET_HOLLOW_ISLAND } from '../src/content/quiet-hollow';
+import { HISTORICAL_QUIET_HOLLOW_ISLAND } from './data/historical-quiet-hollow';
 import { allHearts, type Hex, dawnScore, endEvening, eveningHomes, newGame, noPodFits, plantEvening, preview, validateIsland } from '../src/rules';
 import { V7_CERTIFICATES, type V7Route } from './data/quiet-hollow-v7-certificates';
+
+const QUIET_HOLLOW_V7_SHAPE = QUIET_HOLLOW_V7_DEALS[0].island.shape;
 
 function replay(deal: (typeof QUIET_HOLLOW_V7_DEALS)[number], route: V7Route) {
   let state = newGame(deal.island, deal.seed);
@@ -33,10 +35,11 @@ describe('Quiet Hollow v7 content', () => {
     expect(QUIET_HOLLOW_V7_SEED).toBe(3);
     expect(validateIsland(QUIET_HOLLOW_V7_SHAPE)).toEqual([]);
     expect(QUIET_HOLLOW_V7_SHAPE.id).toBe('quiet-hollow');
-    expect(QUIET_HOLLOW_V7_SHAPE.hexes).toBe(QUIET_HOLLOW_ISLAND.shape.hexes);
-    expect(QUIET_HOLLOW_V7_ISLAND).toBe(QUIET_HOLLOW_V7_DEALS[0].island);
-    expect(QUIET_HOLLOW_ISLAND.shape.minimumFilled).toBeUndefined();
-    expect(QUIET_HOLLOW_ISLAND.settlement).toBeUndefined();
+    expect(QUIET_HOLLOW_V7_SHAPE.hexes).toBe(HISTORICAL_QUIET_HOLLOW_ISLAND.shape.hexes);
+    expect(QUIET_HOLLOW_V7_SHAPE.mooring).toBe(HISTORICAL_QUIET_HOLLOW_ISLAND.shape.mooring);
+    expect(QUIET_HOLLOW_V7_DEALS[0].island.visitors).toEqual(HISTORICAL_QUIET_HOLLOW_ISLAND.visitors);
+    expect(HISTORICAL_QUIET_HOLLOW_ISLAND.shape.minimumFilled).toBeUndefined();
+    expect(HISTORICAL_QUIET_HOLLOW_ISLAND.settlement).toBeUndefined();
     expect(QUIET_HOLLOW_V7_DEALS.map(d => [d.id, d.label, d.seed])).toEqual([
       ['original', 'Original', 3], ['chime-first', 'Chime & Quiet', 11], ['moss-first', 'Moss & Moonwater', 23]]);
   });

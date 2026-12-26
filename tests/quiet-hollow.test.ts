@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUIET_HOLLOW_CLUE, QUIET_HOLLOW_ISLAND as island, QUIET_HOLLOW_SEED as seed } from '../src/content/quiet-hollow';
+import { HISTORICAL_QUIET_HOLLOW_CLUE, HISTORICAL_QUIET_HOLLOW_ISLAND as island, HISTORICAL_QUIET_HOLLOW_SEED as seed } from './data/historical-quiet-hollow';
 import { FIRST_PLAYABLE_ISLAND } from '../src/content/first-playable';
 import {
   allHearts, canPlaceAnywhere, createBoard, dawnScore, endEvening, hexKey, legalPlacements,
@@ -52,8 +52,8 @@ describe('certified five-night Quiet Hollow', () => {
       { id: 'nib', kind: 'axolotl' }, { id: 'pebble', kind: 'tortoise' }, { id: 'ringo', kind: 'goat-kid' },
       { id: 'pip', kind: 'roly-poly' }, { id: 'ripple', kind: 'axolotl', name: 'Ripple' },
     ]);
-    expect(QUIET_HOLLOW_CLUE).toContain('Nib and Ripple');
-    expect(QUIET_HOLLOW_CLUE).toContain('quiet pocket');
+    expect(HISTORICAL_QUIET_HOLLOW_CLUE).toContain('Nib and Ripple');
+    expect(HISTORICAL_QUIET_HOLLOW_CLUE).toContain('quiet pocket');
     expect(seed).toBe(3);
     expect(island.pods.map(p => p.id)).toEqual([
       'still-water-ripple', 'still-water', 'pond-bank', 'moss-bank-pocket', 'chiming-flowers', 'moss-bank', 'stone-bank', 'flower-bank',

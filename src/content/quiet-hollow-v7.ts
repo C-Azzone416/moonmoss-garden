@@ -1,11 +1,10 @@
-import { hex, type Cell, type GardenIsland, type IslandShape, type Pod } from '../rules';
-import { QUIET_HOLLOW_ISLAND } from './quiet-hollow';
+import { type Cell, type GardenIsland, type IslandShape, type Pod } from '../rules';
+import { QUIET_HOLLOW_LAYOUT, QUIET_HOLLOW_VISITORS } from './quiet-hollow-layout';
 import { FIRST_PLAYABLE_ISLAND } from './first-playable';
 
 /**
  * Quiet Hollow v7: the authored alternate garden for trihex pods, chosen homes and a fill
- * requirement. It is a separate module: the legacy Quiet Hollow, its deals and the Tutorial
- * are untouched and stay available as data fixtures.
+ * requirement. Historical Quiet Hollow deals remain available as test fixtures.
  *
  * Inventories and per-deal star targets are certified by replaying the static routes in
  * tests/data/quiet-hollow-v7-certificates.ts (tests/quiet-hollow-v7.test.ts).
@@ -22,7 +21,7 @@ const stone: Cell = { terrain: 'stone', chime: false };
 
 /** Legacy duo pods keep their ids and meanings; the trihexes below are new ids. */
 const legacy = (id: string): Pod => FIRST_PLAYABLE_ISLAND.pods.find(p => p.id === id)!;
-export const V7_PODS = {
+const V7_PODS = {
   'moss-bank': legacy('moss-bank'), 'pond-bank': legacy('pond-bank'), 'flower-bank': legacy('flower-bank'),
   'chiming-flowers': legacy('chiming-flowers'), 'still-water': legacy('still-water'), 'stone-bank': legacy('stone-bank'),
   // straight trihexes (turn 0)
@@ -35,12 +34,11 @@ export const V7_PODS = {
   'stone-ridge': { id: 'stone-ridge', halves: [stone, moss], extension: { cell: moss, turn: 1 } },
 } as const satisfies Record<string, Pod>;
 const pods = (...ids: (keyof typeof V7_PODS)[]): Pod[] => ids.map(id => V7_PODS[id]);
-const visitor = (id: string) => QUIET_HOLLOW_ISLAND.visitors.find(v => v.id === id)!;
+const visitor = (id: string) => QUIET_HOLLOW_VISITORS.find(v => v.id === id)!;
 
 /** Same 14 hexes and mooring as legacy; id stays 'quiet-hollow' (layout lookups use it). */
-export const QUIET_HOLLOW_V7_SHAPE: IslandShape = {
-  id: 'quiet-hollow', name: 'Quiet Hollow', mooring: hex(0, 0), nights: 5,
-  hexes: QUIET_HOLLOW_ISLAND.shape.hexes,
+const QUIET_HOLLOW_V7_SHAPE: IslandShape = {
+  ...QUIET_HOLLOW_LAYOUT,
   stars: [10, 15, 20],
   minimumFilled: 13,
 };
@@ -56,7 +54,7 @@ export interface QuietHollowV7Deal {
 /** Bags of 8 pods; trihex counts differ per deal (original 4, chime-first 3, moss-first 2). Order only matters through the seeded shuffle. */
 export const QUIET_HOLLOW_V7_DEALS = [
   {
-    id: 'original', label: 'Original', seed: 3,
+    id: 'original', label: 'Original', seed: QUIET_HOLLOW_V7_SEED,
     island: { shape: QUIET_HOLLOW_V7_SHAPE, settlement: 'choose', visitors: ['nib', 'pebble', 'ringo', 'pip', 'ripple'].map(visitor),
       pods: pods('still-water', 'moss-run', 'pond-bank', 'chime-bend', 'moss-bank', 'pond-reach', 'stone-bank', 'moss-bend') },
   },
@@ -71,5 +69,3 @@ export const QUIET_HOLLOW_V7_DEALS = [
       pods: pods('moss-bank', 'moss-bend', 'pond-bank', 'still-water', 'chiming-flowers', 'flower-bank', 'stone-bank', 'chime-bend') },
   },
 ] as const satisfies readonly QuietHollowV7Deal[];
-
-export const QUIET_HOLLOW_V7_ISLAND: GardenIsland = QUIET_HOLLOW_V7_DEALS[0].island;
