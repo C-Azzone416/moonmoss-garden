@@ -1,8 +1,8 @@
 # Moonmoss Garden
 
-A cozy solo tile-laying puzzle. Each night you add a piece of garden to a tiny floating paper island, then watch the critters drift in and pick the spot they like best. At dawn you count their hearts.
+A cozy solo tile-laying puzzle with pastel paper-cut art. Plant garden pods, choose homes for visiting critters, and count their hearts at dawn.
 
-Solo, 10 to 15 minutes, 9 nights a garden. Pastel paper-cut art, web first.
+Start with the Tutorial to learn the garden, then explore five-night Quiet Hollow and its choice of deals. Quiet Hollow's sky travels from dusk through moonlight to a warm dawn.
 
 - **Design:** [docs/design.md](docs/design.md) has the rules as built for milestone 0.1. The full proposal (cast, campaign, art, stack and platform choices) is the Moonmoss Garden proposal page in Claude.
 - **Process:** [docs/process.md](docs/process.md) describes the project workflow.

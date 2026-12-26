@@ -23,7 +23,7 @@ function arrival(before: GameState, after: GameState): string {
  * HUD, visitor panel, observers, listeners) is released by destroy(), so Restart, Next Level or Garden picker can remount.
  */
 export function mountPlayRun(app: Application, stage: Container, overlay: HTMLElement, onRestart: () => void,
-  options: { island?: GardenIsland; seed?: number; dealLabel?: string; onNext?: () => void; onPicker?: () => void } = {}) {
+  options: { setDawnAtmosphere?: (dawn: boolean) => void; island?: GardenIsland; seed?: number; dealLabel?: string; onNext?: () => void; onPicker?: () => void } = {}) {
   const content = options.island ?? FIRST_PLAYABLE_ISLAND;
   const hollow = content.shape.id === 'quiet-hollow';
   const initial = eveningController(newGame(content, options.seed ?? (hollow ? QUIET_HOLLOW_V7_SEED : FIRST_PLAYABLE_SEED)));
@@ -41,6 +41,14 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   const visitors = createVisitorPanel(initial.game, null, hollow ? QUIET_HOLLOW_V7_CLUE : undefined);
   visitors.element.classList.add('visitor-panel');
   panels.append(visitors.element, hud.element);
+  function updateSky(game: GameState) {
+    if (!hollow) return;
+    const sky = game.phase === 'dawn' ? 'dawn' : game.night === 1 ? 'dusk' : game.night === game.island.shape.nights ? 'late-night' : 'moonlight';
+    if (document.body.dataset.hollowSky === sky) return;
+    document.body.dataset.hollowSky = sky;
+    options.setDawnAtmosphere?.(sky === 'dawn');
+  }
+  updateSky(initial.game);
   let lastGame = initial.game, report: string | undefined, dawnShown = false;
   const session = createEveningSession(initial, app.canvas, app.screen, island, {
     onChange(state) {
@@ -51,6 +59,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
         else report = game.history.length ? plantedMessage(game) : undefined;
         hud.update(game);
       }
+      updateSky(game);
       lastGame = game;
       const prediction = livePreview(state);
       if (prediction?.visitor.status === 'settled') {
@@ -105,6 +114,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       session.destroy();
       hud.destroy();
       visitors.destroy();
+      if (hollow) { delete document.body.dataset.hollowSky; options.setDawnAtmosphere?.(false); }
       composition.remove();
       stage.removeChild(island.view);
       island.view.destroy({ children: true });

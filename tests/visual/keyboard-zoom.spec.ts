@@ -95,6 +95,12 @@ for (const hollow of [false, true]) {
     const button = (label: string) => page.getByRole('button', { name: label, exact: true });
     await expect(button(start)).toBeInViewport({ ratio: 1 });
     await button(start).click();
+    const body = page.locator('body');
+    if (hollow) {
+      await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
+      await expect(body).toHaveCSS('background-image', /rgb\(156, 155, 200\)/);
+      await expect(page.locator('.play-panels')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    } else await expect(body).not.toHaveAttribute('data-hollow-sky');
     const slot = page.locator('.board-slot'), status = page.locator('.drift-status');
     const board = (await slot.boundingBox())!;
     expect(board.width).toBeGreaterThan(175);
@@ -138,12 +144,18 @@ for (const hollow of [false, true]) {
       }
       await nightfall(move);
     }
+    if (hollow) {
+      await expect(body).toHaveAttribute('data-hollow-sky', 'dawn');
+      await expect(body).toHaveCSS('background-image', /radial-gradient/);
+    } else await expect(body).not.toHaveAttribute('data-hollow-sky');
     await expect(page.getByRole('dialog')).toContainText(`Total ${route ? route.score.total : 9}`);
     for (const action of await page.getByRole('dialog').getByRole('button').all()) {
       await expect(action).toBeInViewport({ ratio: 1 });
     }
     await page.screenshot({ path: info.outputPath('dawn.png') });
     await button('Restart').click();
+    if (hollow) await expect(body).toHaveAttribute('data-hollow-sky', 'dusk');
+    else await expect(body).not.toHaveAttribute('data-hollow-sky');
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect.poll(async () => (await slot.boundingBox())!.height).toBe(296);
     await expect(page.locator('.first-run-shell')).not.toHaveAttribute('tabindex');

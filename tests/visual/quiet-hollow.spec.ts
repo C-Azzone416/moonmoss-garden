@@ -26,6 +26,8 @@ async function fresh(page: Page, hollow: boolean, id: DealId = 'original') {
   await expect(page.locator('.visitor-panel')).not.toContainText(/settled with|would settle|Pod planted/);
   await expect(page.locator('canvas')).not.toHaveAttribute('tabindex');
   if (hollow) {
+    await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', 'dusk');
+    await evidence(page, 'sky-dusk');
     const g = start(id), visitors = deal(id).island.visitors;
     await expect(page.locator('.drift-tray')).toHaveAttribute('data-offers', JSON.stringify(g.drift.pods.map(p => p.id)));
     await expect(page.locator('.visitor-entry h3')).toHaveText([`${nameOf(visitors[0])} · Night 1 · Tonight`]);
@@ -37,6 +39,7 @@ async function fresh(page: Page, hollow: boolean, id: DealId = 'original') {
     await expect(page.locator('.home-picker')).toBeHidden(); // nothing to choose before the first plant
     await evidence(page, 'night1-lineup');
   }
+  if (!hollow) await expect(page.locator('body')).not.toHaveAttribute('data-hollow-sky');
   for (const box of await page.locator('.first-run-shell, .board-slot, .drift-tray').all()) await expect(box).toBeInViewport({ ratio: 1 });
   expect(await page.locator('.first-run-shell, .drift-tray').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight))).toBe(true);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -67,6 +70,7 @@ async function undoDetour(page: Page, id: DealId, night: number) {
   const forecast = panel.locator('.offer-forecast');
   const offers = await tray.getAttribute('data-offers'), previous = await forecast.innerText();
   const heading = nameOf(deal(id).island.visitors[night]);
+  const sky = await page.locator('body').getAttribute('data-hollow-sky');
   // Any offered pod other than the route's, at its first legal placement (derived, never copied).
   const pod = before.drift.pods.find(p => p.id !== route.steps[night].take && legalPlacements(before.board, p).length)!;
   const placement = legalPlacements(before.board, pod)[0];
@@ -80,6 +84,7 @@ async function undoDetour(page: Page, id: DealId, night: number) {
   await expect(forecast).toHaveText(previous);
   await expect(panel.locator('h3')).toContainText(heading);
   await expect(page.locator('.home-picker')).toBeHidden();
+  await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', sky!);
 }
 
 async function playClassic(page: Page) {
@@ -153,6 +158,9 @@ async function playV7(page: Page, id: DealId) {
     await expect(page.locator('.drift-tray .nightfall')).toBeHidden();
     if (step.home) await expect(page.locator('.home-picker-nightfall')).toBeDisabled();
     await finishNight(page, step);
+    const sky = i === 4 ? 'dawn' : i === 3 ? 'late-night' : 'moonlight';
+    await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', sky);
+    if (i === 0 || i === 3 || i === 4) await evidence(page, `sky-${sky}`);
   }
   await expect(page.locator('.night-counter')).toHaveText('Night 5 of 5 · Dawn');
   const sentence = scoreSentence(route.score);

@@ -9,6 +9,7 @@ test('board fixtures and hover evidence', async ({ page }, testInfo) => {
   page.on('pageerror', error => errors.push(error.message));
   for (const fixture of ['default', 'empty', 'full', 'critters', 'critters-three']) {
     await page.goto(`/?debug=1&board=${fixture}`);
+    await expect(page.locator('body')).not.toHaveAttribute('data-hollow-sky');
     const canvas = page.locator('canvas');
     await expect(canvas).toBeVisible();
     await page.waitForTimeout(500);
