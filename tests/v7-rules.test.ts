@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allHearts, createBoard, dawnScore, endEvening, eveningHomes, hex, hexKey, homeChoices, isLegalPlacement, legalPlacements,
-  neighbour, newGame, playGarden, noPodFits, placePod, plantEvening, podFits, podFootprint, preview, undo, validateIsland,
+  newGame, playGarden, noPodFits, placePod, plantEvening, podFits, podFootprint, preview, undo, validateIsland,
   type Cell, type CritterKind, type GardenIsland, type Placement, type Pod,
 } from '../src/rules';
 
@@ -21,11 +21,26 @@ describe('trihex pods', () => {
     const s = podFootprint({ pod: straight, anchor: a, direction: 0 })!;
     expect(s.map(f => hexKey(f.hex))).toEqual(['1,0', '2,0', '3,0']);
     const b = podFootprint({ pod: tri, anchor: a, direction: 0 })!;
-    expect(b.map(f => hexKey(f.hex))).toEqual(['1,0', '2,0', hexKey(neighbour(hex(2, 0), 1))]);
+    expect(b.map(f => hexKey(f.hex))).toEqual(['1,0', '2,0', '3,-1']);
     expect(b.map(f => f.cell.terrain)).toEqual(['moss', 'pond', 'moss']);
-    expect(podFootprint({ pod: tri, anchor: a, direction: 7 as never })).toBeUndefined();
-    expect(podFootprint({ pod: { ...tri, extension: { cell: moss, turn: 2 as never } }, anchor: a, direction: 0 })).toBeUndefined();
     expect(podFootprint({ pod: duo(0), anchor: a, direction: 0 })).toHaveLength(2);
+  });
+  it('wraps the bend from direction 5 to east and keeps the extension cell last', () => {
+    const cell: Cell = { terrain: 'moonflower', chime: true };
+    const pod: Pod = { ...tri, extension: { cell, turn: 1 } };
+    expect(podFootprint({ pod, anchor: hex(1, 0), direction: 5 })).toEqual([
+      { hex: hex(1, 0), cell: moss }, { hex: hex(1, 1), cell: pond }, { hex: hex(2, 1), cell },
+    ]);
+  });
+  it('rejects malformed directions and turns before applying rotation', () => {
+    const anchor = hex(1, 0);
+    for (const direction of [-1, 0.5, 6, 7, NaN]) {
+      expect(podFootprint({ pod: tri, anchor, direction: direction as never })).toBeUndefined();
+    }
+    for (const turn of [-1, 0.5, 2, NaN]) {
+      const pod = { ...tri, extension: { cell: moss, turn: turn as never } };
+      expect(podFootprint({ pod, anchor, direction: 0 })).toBeUndefined();
+    }
   });
   it('legality requires every cell wild and on island; plants three', () => {
     const board = createBoard(shape(4));
@@ -37,14 +52,18 @@ describe('trihex pods', () => {
     expect(next.cells.get('3,0')).toEqual(moss);
     // touching planted only through the third hex still counts
     expect(isLegalPlacement(board, { pod: straight, anchor: hex(3, 0), direction: 3 })).toBe(true); // only the third hex (1,0) touches the mooring
-    expect(legalPlacements(board, tri).every(p => isLegalPlacement(board, p))).toBe(true);
+    expect(legalPlacements(board, tri)).toEqual([]);
   });
   it('bent shape on a hex field fits and is adjacent via third hex only', () => {
     const hexes = [hex(0, 0), hex(1, 0), hex(0, 1), hex(1, 1), hex(2, 0), hex(2, 1), hex(-1, 2), hex(0, 2), hex(1, 2)];
     const board = createBoard({ ...shape(1), hexes });
     const placements = legalPlacements(board, tri);
-    expect(placements.length).toBeGreaterThan(0);
-    for (const p of placements) expect(podFootprint(p)!.length).toBe(3);
+    // (1,2) -> (1,1) -> (0,1) touches the mooring only at the bend's end.
+    expect(placements).toContainEqual({ pod: tri, anchor: hex(1, 2), direction: 2 });
+    for (const p of placements) {
+      expect(isLegalPlacement(board, p)).toBe(true);
+      expect(podFootprint(p)).toHaveLength(3);
+    }
   });
 });
 
@@ -59,11 +78,15 @@ describe('no-fit uses the actual offered pods', () => {
     const pods = [tri, straight, tri, tri, tri, tri];
     const island = garden({ pods, shape: sh });
     const s = newGame(island, 1);
+    expect(s.drift.pods).toHaveLength(3);
     expect(s.drift.pods.every(p => p.extension)).toBe(true);
     const after = endEvening(s); // no pod fits: allowed without planting
     expect(after.night).toBe(2);
     const fit = newGame(garden({ pods: [duo(0), duo(1), duo(2), duo(3), duo(4), duo(5)], shape: sh }), 1);
     expect(() => endEvening(fit)).toThrow(/plant/i);
+    const mixed = newGame(garden({ pods: [tri, straight, duo(0), tri, tri, tri], shape: sh }), 1);
+    expect(mixed.drift.pods.map(p => podFits(mixed.board, p))).toEqual([false, false, true]);
+    expect(() => endEvening(mixed)).toThrow(/must plant/i);
   });
 });
 
@@ -110,7 +133,7 @@ describe('choose-home settlement', () => {
     expect(z.residents).toHaveLength(1);
     expect(z.floated).toBe(1);
   });
-  it('occupied hexes are not eligible; auto mode rejects a home and keeps legacy bestSpot', () => {
+  it('excludes an occupied home even when the next visitor likes its terrain', () => {
     const s0 = newGame(choose(['goat-kid', 'goat-kid', 'goat-kid']), 5);
     const a = plantEvening(s0, 0, legalPlacements(s0.board, s0.drift.pods[0])[0]);
     const home = eveningHomes(a)[0].at;
@@ -118,10 +141,16 @@ describe('choose-home settlement', () => {
     const b = plantEvening(n2, 0, legalPlacements(n2.board, n2.drift.pods[0])[0]);
     expect(eveningHomes(b).some(h => hexKey(h.at) === hexKey(home))).toBe(false);
     expect(() => endEvening(b, home)).toThrow(/eligible/i);
+  });
+  it('rejects an explicit home even when the auto visitor would float away', () => {
     const auto = newGame(garden(), 5);
-    const pa = plantEvening(auto, 0, legalPlacements(auto.board, auto.drift.pods[0])[0]);
-    expect(() => endEvening(pa, hex(0, 0))).toThrow();
-    expect(preview(auto, 0, legalPlacements(auto.board, auto.drift.pods[0])[0]).homes).toBeUndefined();
+    const move = legalPlacements(auto.board, auto.drift.pods[0])[0];
+    const prediction = preview(auto, 0, move);
+    expect(prediction.visitor).toEqual({ status: 'floated', hearts: 0 });
+    expect(prediction.homes).toBeUndefined();
+    const planted = plantEvening(auto, 0, move);
+    expect(() => preview(auto, 0, move, hex(0, 0))).toThrow(/choice of home/);
+    expect(() => endEvening(planted, hex(0, 0))).toThrow(/choice of home/);
   });
   it('undo restores board/drift and homes are not stored; replanting gives same homes', () => {
     const s0 = newGame(choose(['axolotl', 'goat-kid', 'roly-poly']), 3);
@@ -173,10 +202,14 @@ it('scoring parity: preview dawn equals actual dawn with trihexes in a choose ga
   }
 });
 
-it('preview in auto mode rejects a home exactly like the real path', () => {
-  const s = newGame(garden(), 5); const m = legalPlacements(s.board, s.drift.pods[0])[0];
-  expect(() => preview(s, 0, m, hex(0, 0))).toThrow();
-  expect(() => endEvening(plantEvening(s, 0, m), hex(0, 0))).toThrow();
+it.each([{}, { settlement: 'auto' }] as const)('rejects a home that would be chosen automatically (%j)', options => {
+  const s = newGame(garden(options, ['goat-kid', 'axolotl', 'roly-poly']), 5);
+  const m = legalPlacements(s.board, s.drift.pods[0])[0];
+  const planted = plantEvening(s, 0, m);
+  const home = hex(0, 0);
+  expect(endEvening(planted).residents[0].hex).toEqual(home);
+  expect(() => preview(s, 0, m, home)).toThrow(/choice of home/);
+  expect(() => endEvening(planted, home)).toThrow(/choice of home/);
 });
 
 describe('playGarden choose mode', () => {
@@ -189,7 +222,8 @@ describe('playGarden choose mode', () => {
     expect(a.state.residents).toEqual(b.state.residents);
     expect(a.score).toEqual(dawnScore(a.state));
     const best = playGarden(g, 4, mover, s => eveningHomes(s)[0]?.at);
-    expect(best.state.residents.length).toBeGreaterThanOrEqual(a.state.residents.length);
+    expect(a.state.residents.map(c => c.hex)).toEqual([hex(1, 0), hex(4, 0), hex(6, 0)]);
+    expect(best.state.residents.map(c => c.hex)).toEqual([hex(1, 0), hex(0, 0), hex(2, 0)]);
   });
   it('legacy three-argument callers still work in auto mode', () => {
     expect(playGarden(garden(), 4, mover).state.phase).toBe('dawn');

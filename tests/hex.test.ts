@@ -5,13 +5,16 @@ describe('hex maths', () => {
   it('round-trips keys', () => {
     expect(hexKey(hex(3, -2))).toBe('3,-2');
     expect(parseHexKey('3,-2')).toEqual(hex(3, -2));
-    expect(() => parseHexKey('nope')).toThrow();
+    for (const key of ['nope', '3', '1.5,2', '2,-1.5', '1,NaN', 'Infinity,2']) {
+      expect(() => parseHexKey(key)).toThrow(/hex key/i);
+    }
   });
 
   it('gives six distinct neighbours, each one step away', () => {
     const h = hex(2, -1);
     const ns = neighbours(h);
     expect(ns).toHaveLength(6);
+    expect(ns.map(hexKey)).toEqual(['3,-1', '3,-2', '2,-2', '1,-1', '1,0', '2,0']);
     expect(new Set(ns.map(hexKey)).size).toBe(6);
     for (const n of ns) {
       expect(distance(h, n)).toBe(1);
@@ -41,7 +44,7 @@ describe('hex maths', () => {
     expect(withinRange(hex(5, 5), 0)).toEqual([hex(5, 5)]);
     const one = withinRange(hex(1, -1), 1);
     expect(one).toHaveLength(7);
-    expect(one.map(hexKey).sort()).toEqual([hex(1, -1), ...neighbours(hex(1, -1))].map(hexKey).sort());
+    expect(one.map(hexKey)).toEqual(['1,-2', '2,-2', '0,-1', '1,-1', '2,-1', '0,0', '1,0']);
     const two = withinRange(hex(0, 0), 2);
     expect(two).toHaveLength(19);
     expect(two.every((h) => distance(h, hex(0, 0)) <= 2)).toBe(true);

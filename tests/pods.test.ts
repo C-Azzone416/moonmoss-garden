@@ -38,9 +38,25 @@ describe('pods', () => {
       expect(() => placePod(board, placement)).toThrow();
       expect(board.cells.size).toBe(1);
     }
-    expect(legalPlacements(board, pod).every((p) => isLegalPlacement(board, p))).toBe(true);
+    const placements = legalPlacements(board, pod);
+    expect(placements).toContainEqual({ pod, anchor: { q: 1, r: 0 }, direction: 5 });
+    for (const p of placements) expect(isLegalPlacement(board, p)).toBe(true);
     expect(canPlaceAnywhere(board)).toBe(true);
     expect(canPlaceAnywhere(createBoard({ ...island, hexes: [{ q: 0, r: 0 }] }))).toBe(false);
+  });
+  it('rejects short deals and invalid slots without spending a draw', () => {
+    const pods = ['a', 'b', 'c', 'd'].map(id => ({ ...pod, id }));
+    const dealer = makeRng(1);
+    expect(() => createDrift(pods.slice(0, 2), dealer)).toThrow(/three pods/);
+    expect(dealer.next()).toBe(makeRng(1).next());
+    const drift = createDrift(pods, makeRng(1));
+    expect(drift.bag).toHaveLength(1);
+    const rng = makeRng(42);
+    for (const slot of [-1, 0.5, 3, NaN]) {
+      expect(() => take(drift, slot, rng)).toThrow(/drift index/);
+    }
+    expect(rng.next()).toBe(makeRng(42).next());
+    expect(take(drift, 2, rng)).toEqual({ pods: [drift.pods[0], drift.pods[1], drift.bag[0]], bag: [] });
   });
   it('draws reproducibly, removes one and slides survivors without mutation', () => {
     const bag = Array.from({ length: 9 }, (_, i) => ({ ...pod, id: String(i) }));
@@ -55,14 +71,22 @@ describe('pods', () => {
         expect(old).toEqual(snapshot);
         expect(drift.pods.slice(0, 2)).toEqual(old.pods.filter((_, j) => j !== i));
         expect(old.bag).toContain(drift.pods[2]);
+        expect(drift.bag).not.toContain(drift.pods[2]);
         expect(drift.bag.length).toBe(old.bag.length - 1);
         states.push(drift);
       }
       return states;
     };
-    expect(run()).toEqual(run());
+    const states = run();
+    expect(states).toEqual(run());
+    // Seed 42 draws from slots 5 of 6, 2 of 5 and 0 of 4 after the shuffle.
+    expect(states.map(s => s.pods.map(p => p.id))).toEqual([
+      ['7', '1', '6'], ['7', '6', '5'], ['6', '5', '4'], ['6', '5', '2'],
+    ]);
     const drift = createDrift(bag.slice(0, 3), makeRng(1));
-    expect(() => take(drift, 0, makeRng(1))).toThrow();
-    expect(() => take(drift, -1, makeRng(1))).toThrow();
+    const emptyDraw = makeRng(1);
+    expect(() => take(drift, 0, emptyDraw)).toThrow(/empty/);
+    expect(() => take(drift, -1, emptyDraw)).toThrow(/drift index/);
+    expect(emptyDraw.next()).toBe(makeRng(1).next());
   });
 });

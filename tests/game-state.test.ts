@@ -16,6 +16,9 @@ describe('new game', () => {
   it('requires complete and sufficient content and a valid shape', () => {
     const island = content();
     expect(() => newGame({ ...island, pods: undefined } as unknown as GardenIsland, 1)).toThrow(/requires a shape/);
+    expect(() => newGame({ ...island, shape: undefined as never }, 1)).toThrow(/requires a shape/);
+    expect(() => newGame({ ...island, visitors: undefined as never }, 1)).toThrow(/requires a shape/);
+    expect(() => newGame({ ...island, settlement: 'manual' as never }, 1)).toThrow(/settlement/i);
     expect(() => newGame({ ...island, visitors: [] }, 1)).toThrow(/exactly one visitor per night/);
     expect(() => newGame({ ...island, visitors: [...island.visitors, { id: 'd', kind: 'goat-kid' }] }, 1)).toThrow(/exactly one visitor per night/);
     expect(() => newGame({ ...island, visitors: [island.visitors[0], island.visitors[0], island.visitors[2]] }, 1)).toThrow(/unique/);
@@ -36,6 +39,20 @@ describe('new game', () => {
     expect([state.night, state.phase, state.floated, state.residents.length, state.history.length]).toEqual([1, 'evening', 0, 0, 0]);
     expect(visibleVisitors(state).map(v => v.id)).toEqual(['a', 'b', 'c']);
     expect(visibleVisitors({ ...state, night: 3 }).map(v => v.id)).toEqual(['c']);
+  });
+
+  it('owns the trihex turn and cell in the island, offers and reserve', () => {
+    const island = content();
+    const extension = { turn: 1 as 0 | 1, cell: { terrain: 'moonflower' as const, chime: true } };
+    const pods = island.pods.map(p => ({ ...p, extension }));
+    const state = newGame({ ...island, pods }, 7);
+    extension.turn = 0;
+    extension.cell.chime = false;
+    for (const pod of [state.island.pods[0], state.drift.pods[0], state.drift.bag[0]]) {
+      expect(pod.extension).toEqual({ turn: 1, cell: { terrain: 'moonflower', chime: true } });
+      expect(Object.isFrozen(pod.extension)).toBe(true);
+      expect(Object.isFrozen(pod.extension!.cell)).toBe(true);
+    }
   });
 
   it('owns a frozen snapshot independent of caller-owned nested objects', () => {
