@@ -2,22 +2,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { hexKey, type Direction, type Hex } from '../../src/rules';
 import { pointAt } from './board-point';
 
-/**
- * Test-only driver for one live v7 Quiet Hollow night. Every value comes from an authored, certified
- * route (exact offered pod ID, anchor, turn, and for 'choose' islands the exact home); nothing is
- * searched, defaulted or invented here. It ships nothing and touches no source.
- */
-/**
- * One certified night, in the certificate's own Step shape. `take: null` is a no-fit night (nothing is planted,
- * the picker is already open). `home` omitted means the certificate says no home was eligible: the visitor floats.
- */
-export interface V7Step {
-  readonly take: string | null;
+/** A real-rules night: null slot means no offered pod fits; absent home means a float. */
+export interface GardenMove {
+  readonly slot: number | null;
   readonly anchor?: Hex;
   readonly direction?: Direction;
   readonly home?: Hex;
 }
-type HomeChoice = Pick<V7Step, 'home'>;
+type HomeChoice = Pick<GardenMove, 'home'>;
 
 /** Button/radio traversal key per engine: Safari's default navigation uses Option+Tab (as in empty-ground and dawn-visitor-chime). */
 export const traversalKey = (browserName: string) => browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -27,7 +19,7 @@ export interface DriveOptions {
   readonly tab?: string;
   /** Progress from the planted pod to Nightfall with real Tab/Arrow/Enter key presses and focus assertions only. */
   readonly keyboard?: boolean;
-  /** Which board geometry pointAt maps through (Quiet Hollow is the only v7 island here). */
+  /** Which board geometry pointAt maps through (generated garden). */
   readonly hollow?: boolean;
 }
 
@@ -36,10 +28,10 @@ export const homeRadio = (page: Page, at: Hex): Locator => homePicker(page).loca
 export const pickerNightfall = (page: Page) => homePicker(page).locator('.home-picker-nightfall');
 
 /** Select a pod, press R `direction` times, aim at the anchor, and click to plant. Returns the aim point. */
-export async function plantOffered(page: Page, step: Pick<V7Step, 'take' | 'anchor' | 'direction'>, opts: DriveOptions = {}) {
-  const { take, anchor, direction = 0 } = step;
-  if (take === null || !anchor) throw new Error('plantOffered needs an exact pod ID and anchor');
-  await page.locator(`[data-pod-id="${take}"]`).click();
+export async function plantOffered(page: Page, step: Pick<GardenMove, 'slot' | 'anchor' | 'direction'>, opts: DriveOptions = {}) {
+  const { slot, anchor, direction = 0 } = step;
+  if (slot === null || !anchor) throw new Error('plantOffered needs a slot and anchor');
+  await page.locator('.pod-card').nth(slot).click();
   for (let i = 0; i < direction; i++) await page.keyboard.press('r');
   const point = await pointAt(page, opts.hollow ?? true, anchor.q, anchor.r);
   await page.mouse.move(point.x, point.y);
@@ -71,8 +63,8 @@ export async function pickerNightfallPress(page: Page) {
   await pickerNightfall(page).click();
 }
 
-/** After planting (or at a no-fit night): choose the certified home (or assert none is offered), then Nightfall. */
-export async function finishNight(page: Page, step: V7Step, opts: DriveOptions = {}) {
+/** After planting (or at a no-fit night): choose the generated home (or assert none is offered), then Nightfall. */
+export async function finishNight(page: Page, step: GardenMove, opts: DriveOptions = {}) {
   await expect(homePicker(page)).toBeVisible();
   // The picker owns the prompt right after a plant and on a real no-fit night: the old preview prompt must be gone.
   await expect(page.locator('.visitor-panel')).not.toContainText('Place a pod to preview tonight.');
@@ -82,15 +74,15 @@ export async function finishNight(page: Page, step: V7Step, opts: DriveOptions =
   await pickerNightfallPress(page);
 }
 
-/** One whole certified night: plant (unless no-fit), then finishNight. */
-export async function driveNight(page: Page, step: V7Step, opts: DriveOptions = {}) {
-  if (step.take !== null) await plantOffered(page, step, opts);
+/** One whole generated night: plant (unless no-fit), then finishNight. */
+export async function driveNight(page: Page, step: GardenMove, opts: DriveOptions = {}) {
+  if (step.slot !== null) await plantOffered(page, step, opts);
   await finishNight(page, step, opts);
 }
 
-/** Replay a whole certified route, optionally observing each night after it lands. */
-export async function replayRoute(page: Page, steps: readonly V7Step[], opts: DriveOptions = {},
-  after?: (index: number, step: V7Step) => Promise<void>, nights = steps.length) {
+/** Replay a whole generated route, optionally observing each night after it lands. */
+export async function replayRoute(page: Page, steps: readonly GardenMove[], opts: DriveOptions = {},
+  after?: (index: number, step: GardenMove) => Promise<void>, nights = steps.length) {
   for (const [i, step] of steps.entries()) {
     await expect(page.locator('.night-counter')).toContainText(`Night ${i + 1} of ${nights}`);
     await driveNight(page, step, opts);

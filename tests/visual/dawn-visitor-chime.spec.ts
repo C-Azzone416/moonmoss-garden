@@ -1,13 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { legalPlacements } from '../../src/rules';
 import { pointAt } from './board-point';
-import { CHOOSE_PLAN_NOTE_COPY } from './v7-copy';
-import { previewHeading, routeFor, scoreSentence } from './v7-oracle';
-import { finishNight, plantOffered } from './v7-route';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
-const NIB_LEFT = 'Nib left because there was no open Pond tile when he arrived.';
-// Quiet Hollow's Nib floats on Night 1 in a derived v7 route; the tutorial Nib settles with 0 hearts (classic, unchanged).
 const ZERO = [{ id: 'pond-bank', q: 0, r: -2, d: 5 }, { id: 'moss-bank', q: 1, r: -2, d: 0 }, { id: 'chiming-flowers', q: 1, r: -1, d: 0 }];
 
 async function evidence(page: Page, label: string) {
@@ -26,7 +20,7 @@ async function plant(page: Page, hollow: boolean, step: { id: string; q: number;
 
 async function fresh(page: Page, garden: string) {
   await expect(page.locator('.first-run-shell h1')).toHaveText(garden);
-  await expect(page.locator('.night-counter')).toHaveText(`Night 1 of ${garden === 'Quiet Hollow' ? 5 : 3}`);
+  await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
   for (const selector of ['canvas', '.play-composition', 'dialog']) await expect(page.locator(selector)).toHaveCount(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.pod-card').first()).toBeFocused();
@@ -49,91 +43,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
 
-test('Quiet Hollow: early Nib clue, lasting float reason, Dawn dialog with the float reason, keyboard close/reopen and Garden picker', async ({ page, browserName }) => {
-  test.setTimeout(120_000);
-  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
-  await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
-  await fresh(page, 'Quiet Hollow');
-  const panel = page.locator('.visitor-panel'), nib = page.locator('.visitor-entry[data-kind=axolotl]');
-  await expect(nib.locator('.visitor-pref')).toHaveText(['Needs a free Pond tile to settle.', '+1 heart per Pond hex next to it, up to 3.']);
-  expect((await page.locator('.visitor-entry').allTextContents()).join(' ')).not.toMatch(/Axolotl|Tortoise|Goat kid/i);
-  await expect(page.locator('.visitor-entry').getByRole('img')).toHaveCount(0);
-  for (const row of await panel.locator('h3, p').filter({ visible: true }).all()) await expect(row).toBeInViewport({ ratio: 1 });
-  await evidence(page, 'hollow-night1-cards');
-  await page.getByRole('button', { name: 'Skip animations: off' }).click();
-
-  const route = routeFor('original', { firstNight: 'float' });
-  expect(route.steps[0].home).toBeUndefined(); // Night 1 plants where no Pond is free: Nib has no eligible home
-  await plantOffered(page, route.steps[0]);
-  await expect(panel).not.toContainText('left because'); // planted, not yet Nightfall
-  await expect(page.locator('.home-picker input[type=radio]')).toHaveCount(0);
-  await expect(page.locator('.home-picker-nightfall')).toBeEnabled(); // floats: nothing to choose
-  await finishNight(page, route.steps[0]);
-  await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
-  await expect(panel.locator('.plan-clue')).toHaveText(CHOOSE_PLAN_NOTE_COPY);
-  await expect(panel.locator('.plan-clue')).not.toContainText('Nib');
-  // Aiming a legal pod on Night 2 keeps the lasting reason visible, with the rules disclosure open too.
-  const second = route.nights[1].before, aimPod = second.drift.pods.find(p => legalPlacements(second.board, p).length)!;
-  await page.locator(`[data-pod-id="${aimPod.id}"]`).click();
-  const legal = legalPlacements(second.board, aimPod)[0], aim = legal.anchor, aimPoint = await pointAt(page, true, aim.q, aim.r);
-  for (let i = 0; i < legal.direction; i++) await page.keyboard.press('r'); // face the legal placement, not just its anchor
-  await page.mouse.move(aimPoint.x, aimPoint.y);
-  await expect(page.locator('.drift-status')).toContainText('This pod fits');
-  await expect(panel).toContainText(previewHeading(second, { take: aimPod.id, anchor: aim, direction: legal.direction }));
-  await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
-  await page.locator('.how-to-play summary').click();
-  await expect(panel.getByText(NIB_LEFT)).toBeInViewport({ ratio: 1 });
-  await page.locator('.how-to-play summary').click();
-  for (const step of route.steps.slice(1)) {
-    if (step.take !== null) await plantOffered(page, step);
-    await expect(panel).toContainText(NIB_LEFT);
-    await finishNight(page, step);
-    await expect(panel).toContainText(NIB_LEFT);
-  }
-  const dialog = page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveAccessibleDescription(`${route.score.stars} of 3 stars · Total ${route.score.total}`);
-  await expect(dialog).toContainText(scoreSentence(route.score));
-  await expect(dialog).toContainText('Full Moon: not earned');
-  await expect(dialog).toContainText(NIB_LEFT);
-  await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Garden picker', 'Close']);
-  await expect(dialog.getByRole('button', { name: 'Garden picker' })).toBeFocused();
-  for (const button of await dialog.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
-  await evidence(page, 'hollow-dawn-float');
-  // Keyboard stays in the modal: Tab and Shift+Tab move between its buttons, with a solid focus ring.
-  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'; // Safari's default button navigation uses Option+Tab.
-  await page.keyboard.press(tab);
-  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
-  await page.keyboard.press(`Shift+${tab}`); await page.keyboard.press(`Shift+${tab}`);
-  await expect(dialog.getByRole('button', { name: 'Restart' })).toBeFocused();
-  expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
-  // Escape closes; focus lands on the persistent Dawn results control, which reopens the same results.
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  const results = page.locator('.game-hud').getByRole('button', { name: 'Dawn results' });
-  await expect(results).toBeFocused();
-  await expect(page.locator('.game-hud')).toContainText(`Stars: ${route.score.stars} of 3`);
-  await expect(panel).toContainText(NIB_LEFT);
-  await page.keyboard.press('Enter');
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close' }).click();
-  await expect(results).toBeFocused();
-  await page.locator('.how-to-play summary').click();
-  await expect(page.getByRole('dialog')).toHaveCount(0); // shown automatically once per run
-  await results.click();
-  await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', 'dawn');
-  await dialog.getByRole('button', { name: 'Garden picker' }).click();
-  await expect(page.locator('body')).not.toHaveAttribute('data-hollow-sky');
-  await expect(page.locator('.start-screen')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Tutorial' })).toBeFocused();
-  for (const [selector, count] of [['.play-composition', 0], ['dialog', 0], ['canvas', 1], ['.start-screen', 1]] as const) await expect(page.locator(selector)).toHaveCount(count);
-  await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
-  await fresh(page, 'Quiet Hollow');
-  await expect(page.locator('.plan-clue')).toHaveText(CHOOSE_PLAN_NOTE_COPY);
-  expect(errors).toEqual([]);
-});
-
-test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation and locking, Next Level', async ({ page, browserName }) => {
+test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation and locking, Garden picker', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.getByRole('button', { name: 'Tutorial' }).click();
@@ -189,17 +99,17 @@ test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation an
   const dialog = page.getByRole('dialog', { name: 'Dawn in Tutorial' });
   await expect(dialog).toHaveAccessibleDescription('2 of 3 stars · Total 5');
   await expect(dialog).not.toContainText('left because');
-  await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Next Level', 'Close']);
-  await expect(dialog.getByRole('button', { name: 'Next Level' })).toBeFocused();
+  await expect(dialog.getByRole('button')).toHaveText(['Restart', 'Garden picker', 'Close']);
+  await expect(dialog.getByRole('button', { name: 'Garden picker' })).toBeFocused();
   await evidence(page, 'tutorial-dawn');
-  // Every Tab step cycles Restart, Next Level, Close; plain Tab in both engines, Option+Tab too in WebKit.
+  // Every Tab step cycles Restart, Garden picker, Close; plain Tab in both engines, Option+Tab too in WebKit.
   for (const key of browserName === 'webkit' ? ['Tab', 'Alt+Tab'] : ['Tab']) {
-    for (const [press, expected] of [[key, 'Close'], [key, 'Restart'], [key, 'Next Level'], [key, 'Close'], [`Shift+${key}`, 'Next Level'], [`Shift+${key}`, 'Restart'], [`Shift+${key}`, 'Close'], [`Shift+${key}`, 'Next Level']]) {
+    for (const [press, expected] of [[key, 'Close'], [key, 'Restart'], [key, 'Garden picker'], [key, 'Close'], [`Shift+${key}`, 'Garden picker'], [`Shift+${key}`, 'Restart'], [`Shift+${key}`, 'Close'], [`Shift+${key}`, 'Garden picker']]) {
       await page.keyboard.press(press);
       await expect(dialog.getByRole('button', { name: expected, exact: true })).toBeFocused();
     }
   }
   await page.keyboard.press('Enter');
-  await fresh(page, 'Quiet Hollow');
+  await expect(page.locator('.start-screen')).toBeVisible();
   expect(errors).toEqual([]);
 });

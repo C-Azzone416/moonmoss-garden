@@ -1,50 +1,46 @@
 import { expect, test } from '@playwright/test';
-import { routeFor } from './v7-oracle';
-import { homePicker, pickerNightfall, plantOffered, replayRoute, type V7Step } from './v7-route';
+import { routeFor } from './garden-oracle';
+import { openGarden } from './garden-open';
+import { homePicker, pickerNightfall, plantOffered, replayRoute } from './garden-route';
 
-// A long home list must never push the picker's only Nightfall button out of reach. Everything from the last plant
-// on uses the real mouse: locator clicks and check() scroll programmatically, even where a player cannot.
-const tenHomes: readonly V7Step[] = [
-  { take: 'chiming-flowers', anchor: { q: 1, r: -1 }, direction: 3 },
-  { take: 'flower-bank', anchor: { q: 2, r: -1 }, direction: 4 },
-  { take: 'chime-bend', anchor: { q: -2, r: 0 }, direction: 5, home: { q: 0, r: 0 } },
-  { take: 'moss-bend', anchor: { q: 0, r: -2 }, direction: 4, home: { q: -1, r: -1 } },
-  { take: 'pond-bank', anchor: { q: 1, r: -2 }, direction: 0 },
-];
-const cases = [
-  { name: 'nine homes', id: 'chime-first', steps: routeFor('chime-first').steps, homes: 9 },
-  { name: 'ten homes', id: 'moss-first', steps: tenHomes, homes: 10 },
-];
-
-for (const { width, height } of [{ width: 1366, height: 657 }, { width: 1920, height: 960 }, { width: 1280, height: 720 }]) {
-  for (const { name, id, steps, homes } of cases) {
-    test(`Nightfall is reachable by mouse with ${name} at ${width}x${height}`, async ({ page }) => {
-      test.slow(); // Five full nights on a software renderer can take over 30s on CI.
-      await page.setViewportSize({ width, height });
-      await page.goto('/');
-      await page.locator('.quiet-hollow-choice select').selectOption(id);
-      await page.getByRole('button', { name: 'Start Quiet Hollow', exact: true }).click();
-      await page.getByRole('button', { name: 'Skip animations: off' }).click();
-      await replayRoute(page, steps.slice(0, 4), {}, undefined, 5);
-      await plantOffered(page, steps[4]);
-      const radios = homePicker(page).locator('input[type=radio]');
-      await expect(radios).toHaveCount(homes);
-      const click = async (target: typeof radios) => {
-        const box = (await target.boundingBox())!;
-        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      };
-      await click(radios.first());
-      await expect(radios.first()).toBeChecked();
-      const panel = (await page.locator('.visitor-panel').boundingBox())!;
-      await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
-      await page.mouse.wheel(0, 4000);
-      // wheel() returns before WebKit finishes scrolling. Only aim once the list has stopped.
-      await expect.poll(() => page.locator('.visitor-panel').evaluate(panel =>
-        panel.scrollHeight - panel.clientHeight - panel.scrollTop)).toBeLessThanOrEqual(1);
-      await expect(pickerNightfall(page)).toBeInViewport({ ratio: 1 });
-      await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport();
-      await click(pickerNightfall(page));
-      await expect(page.getByRole('dialog', { name: 'Dawn in Quiet Hollow' })).toBeVisible();
-    });
-  }
+// #91: raw mouse events must reach Nightfall even with long home lists and scaled desktop controls.
+for (const viewport of [{ width: 1366, height: 657 }, { width: 1280, height: 720 }, { width: 1920, height: 960 }, { width: 2722, height: 1534 }]) {
+  test(`long home list retains real Nightfall hit target at ${viewport.width}x${viewport.height}`, async ({ page }, info) => {
+    test.slow();
+    const route = routeFor('large', 17);
+    const index = route.nights.reduce((best, night, i, nights) => night.homes.length > nights[best].homes.length ? i : best, 0);
+    expect(route.nights[index].homes.length).toBeGreaterThanOrEqual(9);
+    await page.setViewportSize(viewport);
+    await openGarden(page, 'large');
+    await replayRoute(page, route.steps.slice(0, index), {}, undefined, 8);
+    await plantOffered(page, route.steps[index]);
+    const radios = homePicker(page).locator('input[type=radio]');
+    await expect(radios).toHaveCount(route.nights[index].homes.length);
+    const click = async (target: typeof radios) => {
+      const box = (await target.boundingBox())!;
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      expect(await target.evaluate((el, p) => { const hit = document.elementFromPoint(p.x, p.y); return hit === el || el.contains(hit); }, point)).toBe(true);
+      await page.mouse.click(point.x, point.y);
+    };
+    await click(radios.first());
+    await expect(radios.first()).toBeChecked();
+    const options = homePicker(page).locator('.home-picker-options');
+    const list = (await options.boundingBox())!;
+    await page.mouse.move(list.x + list.width / 2, list.y + list.height / 2);
+    await page.mouse.wheel(0, 4000);
+    await expect.poll(() => options.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+    await click(radios.last());
+    await expect(radios.last()).toBeChecked();
+    const panel = (await page.locator('.visitor-panel').boundingBox())!;
+    await page.mouse.move(panel.x + panel.width - 4, panel.y + panel.height / 2);
+    await page.mouse.wheel(0, 4000);
+    // wheel() returns before WebKit completes scrolling: do not aim until the scroll settles.
+    await expect.poll(() => page.locator('.visitor-panel').evaluate(panel => panel.scrollHeight - panel.clientHeight - panel.scrollTop)).toBeLessThanOrEqual(1);
+    await expect(pickerNightfall(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('long-homes-desktop.png') });
+    await click(pickerNightfall(page));
+    if (index === 7) await expect(page.getByRole('dialog')).toBeVisible();
+    else await expect(page.locator('.night-counter')).toContainText(`Night ${index + 2} of 8`);
+  });
 }

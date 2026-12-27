@@ -64,7 +64,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   await page.goto('/');
   // Start screen only: title, one-line goal, Tutorial button.
   await expect(page.getByRole('heading', { name: 'Moonmoss Garden' })).toBeVisible();
-  await expect(page.locator('.start-screen p')).toHaveText(/Tutorial.*three nights/);
+  await expect(page.locator('.start-screen p')).toHaveText('Choose a size for a fresh garden.');
   await expect(page.locator('.drift-tray')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/Development|fixture/i);
   if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-start-${browserName}-${viewport.width}.png` });
@@ -76,16 +76,16 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
     await expect(page.locator('.night-counter')).toHaveCount(1);
     await expect(hud).toContainText('Hearts: 0');
-    // Critter key: icons with accessible names, names beside them, and no letter initials.
+    // Species key: decorative icons beside readable species labels.
     const help = hud.locator('details');
     await expect(help).not.toHaveAttribute('open', '');
     await help.locator('summary').focus();
     await page.keyboard.press('Enter');
     await expect(help).toHaveAttribute('open', '');
     const key = hud.getByRole('list', { name: 'Critter key' });
-    await expect(key.getByRole('img')).toHaveCount(4);
-    for (const label of ['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']) await expect(key.getByRole('img', { name: label })).toBeVisible();
-    await expect(key).toContainText('Pip (Roly-poly)');
+    await expect(key.getByRole('img')).toHaveCount(0);
+    await expect(key.locator('.critter-icon[aria-hidden=true]')).toHaveCount(4);
+    for (const label of ['Roly-poly', 'Axolotl', 'Goat kid', 'Tortoise']) await expect(key).toContainText(label);
     await expect(key).not.toContainText('+1 heart per 2 hexes'); // wishes live in Visitors only
     await expect(visitors).toContainText('+1 heart per 2 hexes in its moss patch, up to 3.');
     await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
