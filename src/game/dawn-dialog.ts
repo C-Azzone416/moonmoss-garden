@@ -32,7 +32,7 @@ export function dawnSummary(state: GameState) {
 export function createDawnDialog(actions: { onRestart: () => void; onNew?: () => void; onPicker?: () => void; onClose: () => void }) {
   const id = `dawn-results-${++dialogId}`;
   const dialog = document.createElement('dialog');
-  dialog.className = 'dawn-dialog';
+  dialog.className = `dawn-dialog${actions.onNew ? ' random-dawn' : ''}`;
   dialog.setAttribute('aria-labelledby', `${id}-title`);
   dialog.setAttribute('aria-describedby', `${id}-stars`);
   const title = document.createElement('h2');
@@ -52,8 +52,9 @@ export function createDawnDialog(actions: { onRestart: () => void; onNew?: () =>
     return element;
   };
   button(actions.onNew ? 'Same garden' : 'Restart', actions.onRestart);
-  if (actions.onNew) button('New garden', actions.onNew);
-  const forward = actions.onPicker ? button('Garden picker', actions.onPicker) : null;
+  const fresh = actions.onNew ? button('New garden', actions.onNew) : null;
+  const picker = actions.onPicker ? button('Garden picker', actions.onPicker) : null;
+  const forward = fresh ?? picker;
   button('Close', () => dialog.close());
   if (forward) forward.autofocus = true;
   dialog.append(title, stars, body, buttons);
