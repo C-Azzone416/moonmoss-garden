@@ -191,7 +191,9 @@ test('long pod names can wrap under the art in compact windows', async ({ page }
 
 for (const viewport of [{ width: 640, height: 360 }, { width: 1025, height: 641 }, { width: 1280, height: 720 }, { width: 1366, height: 657 }, { width: 1440, height: 900 }, { width: 1920, height: 960 }, { width: 2722, height: 1534 }]) {
   test(`generated bends, rotations and Dawn stay usable at ${viewport.width}x${viewport.height}`, async ({ page, browserName }, info) => {
-    test.slow();
+    // CI Chromium needed the full 90s to capture the last frame at 2722×1534.
+    if (browserName === 'chromium' && viewport.width === 2722) test.setTimeout(180_000);
+    else test.slow();
     await page.setViewportSize(viewport);
     await openGarden(page, 'medium');
     const board = await page.locator('.board-slot').boundingBox();
