@@ -1,5 +1,6 @@
+import { QUIET_HOLLOW_VISITORS } from './quiet-hollow-visitors';
 import { type GardenIsland } from '../../src/rules';
-import { QUIET_HOLLOW_LAYOUT, QUIET_HOLLOW_VISITORS } from '../../src/content/quiet-hollow-layout';
+import { QUIET_HOLLOW_LAYOUT } from '../../src/content/quiet-hollow-layout';
 import { FIRST_PLAYABLE_ISLAND } from '../../src/content/first-playable';
 
 export const HISTORICAL_QUIET_HOLLOW_SEED = 3;
