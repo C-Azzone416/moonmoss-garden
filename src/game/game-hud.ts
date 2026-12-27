@@ -85,6 +85,11 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
   reference.setAttribute('role', 'region');
   reference.setAttribute('aria-label', 'Scoring and creature reference');
   reference.append(explanation, key);
+  if (initial.island.shape.id.startsWith('random-')) {
+    const controls = document.createElement('p');
+    controls.textContent = 'Choose a pod, then cover empty spots touching your garden. Arrows move, R or right-click rotates, Enter, Space or click plants. Choose a home before Nightfall. Undo lets you try again.';
+    reference.prepend(controls);
+  }
   if (seed !== undefined) {
     const readout = document.createElement('small');
     readout.className = 'garden-seed';

@@ -28,6 +28,10 @@ export function firstRunHint(state: EveningController): string | null {
  */
 function chooseHint({ game, selection }: EveningController): string | null {
   if (game.history.length) return 'Undo to try again.';
+  if (game.island.shape.id.startsWith('random-')) {
+    return selection ? `Cover ${game.drift.pods[selection.slot].extension ? 3 : 2} empty spots touching your garden. R rotates.`
+      : 'Plant a touching pair or trio, then choose a home.';
+  }
   if (!selection) return game.night === 1 && !game.residents.length ? `${chooseIntro(game)} First: choose a pod below.` : 'Choose a pod below for tonight.';
   const cells = game.drift.pods[selection.slot].extension ? 3 : 2;
   return `Cover ${cells} empty dashed spots; at least one must touch your planted garden. Rotate with R or right-click, click to plant.`;
