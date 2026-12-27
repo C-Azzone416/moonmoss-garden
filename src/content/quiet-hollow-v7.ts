@@ -1,6 +1,6 @@
-import { type Cell, type GardenIsland, type IslandShape, type Pod } from '../rules';
+import { type GardenIsland, type IslandShape, type Pod } from '../rules';
 import { QUIET_HOLLOW_LAYOUT, QUIET_HOLLOW_VISITORS } from './quiet-hollow-layout';
-import { FIRST_PLAYABLE_ISLAND } from './first-playable';
+import { GARDEN_PODS } from './pod-catalogue';
 
 /**
  * Quiet Hollow v7: the authored alternate garden for trihex pods, chosen homes and a fill
@@ -13,27 +13,7 @@ export const QUIET_HOLLOW_V7_SEED = 3;
 export const QUIET_HOLLOW_V7_CLUE =
   'Fit pairs and trios, then choose where visitors settle. Aim for 13 of 14 planted hexes.';
 
-const moss: Cell = { terrain: 'moss', chime: false };
-const pond: Cell = { terrain: 'pond', chime: false };
-const flower: Cell = { terrain: 'moonflower', chime: false };
-const chimeFlower: Cell = { terrain: 'moonflower', chime: true };
-const stone: Cell = { terrain: 'stone', chime: false };
-
-/** Legacy duo pods keep their ids and meanings; the trihexes below are new ids. */
-const legacy = (id: string): Pod => FIRST_PLAYABLE_ISLAND.pods.find(p => p.id === id)!;
-const V7_PODS = {
-  'moss-bank': legacy('moss-bank'), 'pond-bank': legacy('pond-bank'), 'flower-bank': legacy('flower-bank'),
-  'chiming-flowers': legacy('chiming-flowers'), 'still-water': legacy('still-water'), 'stone-bank': legacy('stone-bank'),
-  // straight trihexes (turn 0)
-  'moss-run': { id: 'moss-run', halves: [moss, moss], extension: { cell: moss, turn: 0 } },
-  'pond-reach': { id: 'pond-reach', halves: [pond, pond], extension: { cell: moss, turn: 0 } },
-  'meadow-run': { id: 'meadow-run', halves: [flower, moss], extension: { cell: pond, turn: 0 } },
-  // bent trihexes (turn 1)
-  'moss-bend': { id: 'moss-bend', halves: [moss, pond], extension: { cell: moss, turn: 1 } },
-  'chime-bend': { id: 'chime-bend', halves: [chimeFlower, flower], extension: { cell: moss, turn: 1 } },
-  'stone-ridge': { id: 'stone-ridge', halves: [stone, moss], extension: { cell: moss, turn: 1 } },
-} as const satisfies Record<string, Pod>;
-const pods = (...ids: (keyof typeof V7_PODS)[]): Pod[] => ids.map(id => V7_PODS[id]);
+const pods = (...ids: (keyof typeof GARDEN_PODS)[]): Pod[] => ids.map(id => GARDEN_PODS[id]);
 const visitor = (id: string) => QUIET_HOLLOW_VISITORS.find(v => v.id === id)!;
 
 /** Same 14 hexes and mooring as legacy; id stays 'quiet-hollow' (layout lookups use it). */
