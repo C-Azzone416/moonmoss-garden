@@ -18,6 +18,23 @@ The three-night Tutorial settles each visitor automatically in its best eligible
 
 At dawn, hearts and the largest moss patch contribute points, with a full-moon bonus when every visitor has a heart. Each deal has its own star targets. Quiet Hollow also requires 13 of 14 hexes planted for the third star.
 
+## Fresh garden rules (in development)
+
+The pure `generateGardenCandidate(size, seed, attempt = 0)` API in `src/content/random-garden.ts`
+provides Small (11 hexes / 4 nights), Medium (16 / 6), and Large (21 / 8) candidates,
+including the mooring stone. Their fill requirement is all but one hex. These are candidates
+only: solvability and score targets are not certified yet, and there is no size picker or
+random-garden UI. Tutorial and all three authored Quiet Hollow v7 deals remain available unchanged.
+
+Candidates reuse the shared twelve-pod catalogue, with replacement and bounded repeats.
+The `pods` array is the opening three followed by chronological replacement draws. Pass the
+candidate to `newGame`, then reuse `plantEvening`, `undo`, `endEvening`, and `dawnScore`.
+`drawMode: 'ordered'` prevents a second shuffle; `visitorPreview: 'tonight'` reveals only the
+current visitor. Defaults retain the existing seeded bag and three-visitor preview. Replaying
+or undoing keeps the same draw stream even when choosing a different offer. Attempt salts let
+a future solver retry deterministically; provisional star targets must be replaced by verified
+route scores before offering these gardens to players.
+
 ## Run it
 
 Needs Node 22.12 or newer.

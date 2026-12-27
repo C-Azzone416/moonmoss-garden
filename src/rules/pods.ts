@@ -90,8 +90,9 @@ export function placePod(board: Board, placement: Placement): Board {
   return podFootprint(placement)!.reduce((b, f) => plant(b, f.hex, f.cell), board);
 }
 
-/** A finite bag sampled without replacement; callers provide island-specific content. */
+/** Three offers and reserve. Ordered reserves are consumed from the front, including repeated IDs. */
 export interface Drift {
+  readonly drawMode?: 'ordered';
   readonly pods: readonly [Pod, Pod, Pod];
   readonly bag: readonly Pod[];
 }
@@ -103,11 +104,17 @@ export function createDrift(pods: readonly Pod[], rng: Rng): Drift {
   return { pods: [shuffled[0], shuffled[1], shuffled[2]], bag: shuffled.slice(3) };
 }
 
-/** Remove one offer and draw exactly one random pod from the remaining bag. */
+/** Deal a precomputed stream without shuffling it. Caller content is never mutated. */
+export function createOrderedDrift(pods: readonly Pod[]): Drift {
+  if (pods.length < 3) throw new Error('At least three pods are required');
+  return { drawMode: 'ordered', pods: [pods[0], pods[1], pods[2]], bag: pods.slice(3) };
+}
+
+/** Remove one offer; draw from the ordered front or randomly from the legacy bag. */
 export function take(drift: Drift, index: number, rng: Rng): Drift {
   if (!Number.isInteger(index) || index < 0 || index >= 3) throw new Error('Invalid drift index');
   if (!drift.bag.length) throw new Error('Pod bag is empty');
-  const draw = rng.int(0, drift.bag.length - 1);
+  const draw = drift.drawMode === 'ordered' ? 0 : rng.int(0, drift.bag.length - 1);
   const survivors = drift.pods.filter((_, i) => i !== index);
-  return { pods: [survivors[0], survivors[1], drift.bag[draw]], bag: drift.bag.filter((_, i) => i !== draw) };
+  return { ...(drift.drawMode ? { drawMode: drift.drawMode } : {}), pods: [survivors[0], survivors[1], drift.bag[draw]], bag: drift.bag.filter((_, i) => i !== draw) };
 }

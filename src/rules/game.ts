@@ -2,7 +2,7 @@ import { createBoard, type Board } from './board';
 import { type Critter } from './critters';
 import { type Hex } from './hex';
 import { type IslandShape, validateIsland } from './island';
-import { noPodFits, createDrift, isLegalPlacement, placePod, take, type Drift, type Placement, type Pod } from './pods';
+import { noPodFits, createDrift, createOrderedDrift, isLegalPlacement, placePod, take, type Drift, type Placement, type Pod } from './pods';
 import { hashSeed, makeRng } from './rng';
 import { homeChoices, settle, type Spot, type Visitor } from './settling';
 
@@ -11,10 +11,11 @@ export interface GardenIsland {
   readonly shape: IslandShape;
   readonly visitors: readonly Visitor[];
   readonly pods: readonly Pod[];
-  /**
-   * 'auto' (default): the visitor takes the best home. 'choose': Nightfall needs an explicit
-   * eligible home whenever any exists; it floats automatically only when none does.
-   */
+  /** Default is the legacy shuffled bag; ordered consumes pods in supplied order. */
+  readonly drawMode?: 'bag' | 'ordered';
+  /** Default reveals tonight and two upcoming visitors. */
+  readonly visitorPreview?: 'three' | 'tonight';
+  /** Auto picks the best home; choose requires an explicit eligible home when one exists. */
   readonly settlement?: 'auto' | 'choose';
 }
 
@@ -39,7 +40,7 @@ export interface GameState {
 
 /** Tonight and up to the next two visitors, in arrival order. */
 export function visibleVisitors(state: GameState): readonly Visitor[] {
-  return Object.freeze(state.island.visitors.slice(state.night - 1, state.night + 2));
+  return Object.freeze(state.island.visitors.slice(state.night - 1, state.night + (state.island.visitorPreview === 'tonight' ? 0 : 2)));
 }
 
 /** Snapshot caller-owned content before any of it is retained in the game. */
@@ -52,6 +53,8 @@ function snapshotIsland(island: GardenIsland): GardenIsland {
     pods: Object.freeze(island.pods.map(p => Object.freeze({ ...p,
       halves: Object.freeze(p.halves.map(h => Object.freeze({ ...h }))) as unknown as Pod['halves'],
       ...(p.extension ? { extension: Object.freeze({ ...p.extension, cell: Object.freeze({ ...p.extension.cell }) }) } : {}) }))),
+    ...(island.drawMode ? { drawMode: island.drawMode } : {}),
+    ...(island.visitorPreview ? { visitorPreview: island.visitorPreview } : {}),
     ...(island.settlement ? { settlement: island.settlement } : {}),
   });
 }
@@ -69,6 +72,12 @@ export function newGame(island: GardenIsland, seed: number | string): GameState 
   if (island.settlement !== undefined && island.settlement !== 'auto' && island.settlement !== 'choose') {
     throw new Error('Settlement must be auto or choose');
   }
+  if (island.drawMode !== undefined && island.drawMode !== 'bag' && island.drawMode !== 'ordered') {
+    throw new Error('Draw mode must be bag or ordered');
+  }
+  if (island.visitorPreview !== undefined && island.visitorPreview !== 'three' && island.visitorPreview !== 'tonight') {
+    throw new Error('Visitor preview must be three or tonight');
+  }
   if (island.pods.length < island.shape.nights + 3) {
     throw new Error(`Pod bag requires at least ${island.shape.nights + 3} pods (three offers plus one replacement per night)`);
   }
@@ -76,8 +85,8 @@ export function newGame(island: GardenIsland, seed: number | string): GameState 
   const seedValue = hashSeed(seed);
   const initial = createBoard(owned.shape);
   const board = freezeBoard(initial);
-  const dealt = createDrift(owned.pods, makeRng(seedValue));
-  const drift: Drift = Object.freeze({ pods: Object.freeze(dealt.pods), bag: Object.freeze(dealt.bag) });
+  const dealt = owned.drawMode === 'ordered' ? createOrderedDrift(owned.pods) : createDrift(owned.pods, makeRng(seedValue));
+  const drift: Drift = Object.freeze({ ...dealt, pods: Object.freeze(dealt.pods), bag: Object.freeze(dealt.bag) });
   return Object.freeze({ island: owned, board, residents: Object.freeze([]), night: 1, drift,
     phase: 'evening', floated: 0, history: Object.freeze([]), seed: seedValue });
 }
@@ -105,7 +114,7 @@ export function plant(state: GameState, driftIndex: number, placement: Placement
   if (!isLegalPlacement(state.board, placement)) throw new Error('Illegal pod placement');
   const board = freezeBoard(placePod(state.board, placement));
   const drawn = take(state.drift, driftIndex, makeRng(hashSeed(state.seed, state.night)));
-  const drift: Drift = Object.freeze({ pods: Object.freeze(drawn.pods), bag: Object.freeze(drawn.bag) });
+  const drift: Drift = Object.freeze({ ...drawn, pods: Object.freeze(drawn.pods), bag: Object.freeze(drawn.bag) });
   const snapshot = Object.freeze({ board: state.board, drift: state.drift });
   return Object.freeze({ ...state, board, drift, history: Object.freeze([snapshot]) });
 }
