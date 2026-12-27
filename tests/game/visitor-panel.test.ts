@@ -141,11 +141,11 @@ it('leaves the planted prompt to the home picker on choose islands only', () => 
   expect(plantedMessage(state(2))).toBe('Press Nightfall to see if Nib settles.');
 });
 
-it('on choose islands names upcoming visitors by name and night only, shows one generic plan note and the whole trio in the forecast', async () => {
+it('on choose islands shows only tonight, with no forecast or authored clues', async () => {
   const { HISTORICAL_QUIET_HOLLOW_ISLAND } = await import('../data/historical-quiet-hollow');
   const { newGame } = await import('../../src/rules/game');
   const trio = (p: typeof HISTORICAL_QUIET_HOLLOW_ISLAND.pods[number]) => ({ ...p, extension: { cell: { terrain: 'stone', chime: true }, turn: 0 } }) as typeof p;
-  const choose = newGame({ ...HISTORICAL_QUIET_HOLLOW_ISLAND, settlement: 'choose', pods: HISTORICAL_QUIET_HOLLOW_ISLAND.pods.map(trio) }, 3);
+  const choose = newGame({ ...HISTORICAL_QUIET_HOLLOW_ISLAND, settlement: 'choose', visitorPreview: 'tonight', pods: HISTORICAL_QUIET_HOLLOW_ISLAND.pods.map(trio) }, 3);
   class Element {
     children: Element[] = []; textContent = ''; attributes: Record<string, string> = {}; className = ''; title = ''; innerHTML = ''; dataset: Record<string, string> = {};
     classList = { add: (c: string) => { this.className = `${this.className} ${c}`.trim(); } };
@@ -158,16 +158,12 @@ it('on choose islands names upcoming visitors by name and night only, shows one 
   const old = globalThis.document;
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: (tag: string) => new Element(tag) } });
   try {
-    const panel = createVisitorPanel(choose, null, 'species clue');
+    const panel = createVisitorPanel(choose);
     const [lineup] = (panel.element as unknown as Element).children;
     const texts = lineup.children.flatMap(c => [c.textContent, ...c.children.map(i => i.textContent)]);
-    expect(lineup.children.find(c => c.className === 'plan-clue')!.textContent).toBe('Visitors stay in the homes you choose, so those tiles stay occupied.');
     expect(texts).not.toContain('species clue');
-    const upcoming = lineup.children[2].children.find(c => c.className.includes('upcoming-visitor'))!;
-    expect(upcoming.textContent).toBe('Pebble · Night 2');
-    const forecast = lineup.children.find(c => c.className === 'offer-forecast')!.textContent;
-    expect(forecast.split(' · ')[0].match(/ \+ /g)).toHaveLength(2);
-    expect(forecast).toContain('stone with wind chime');
+    expect(lineup.children.some(c => c.className === 'plan-clue' || c.className === 'offer-forecast')).toBe(false);
+    expect(lineup.children[1].children).toHaveLength(1);
   } finally { Object.defineProperty(globalThis, 'document', { configurable: true, value: old }); }
 });
 

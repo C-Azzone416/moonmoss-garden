@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   QUIET_HOLLOW_V7_DEALS, QUIET_HOLLOW_V7_SEED,
-} from '../src/content/quiet-hollow-v7';
+} from './data/quiet-hollow-v7';
 import { HISTORICAL_QUIET_HOLLOW_ISLAND } from './data/historical-quiet-hollow';
 import { allHearts, type Hex, dawnScore, endEvening, eveningHomes, newGame, noPodFits, plantEvening, preview, validateIsland } from '../src/rules';
 import { V7_CERTIFICATES, type V7Route } from './data/quiet-hollow-v7-certificates';

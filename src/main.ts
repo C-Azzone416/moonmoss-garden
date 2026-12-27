@@ -10,7 +10,8 @@ import { resolveRoute } from './game/route';
 import { mountPlayRun } from './game/play-run';
 import { FIRST_PLAYABLE_ISLAND } from './content/first-playable';
 import type { GardenIsland } from './rules';
-import { QUIET_HOLLOW_V7_DEALS, type QuietHollowV7Deal } from './content/quiet-hollow-v7';
+import { generateGarden, type GardenSize } from './content/certified-garden';
+import { freshGardenSeed, nameGardenVisitors } from './game/garden-choice';
 import { createStartScreen } from './game/start-screen';
 import { BOARD_HEX_SIZE } from './game/critter-presentation';
 import { createBoard, plant } from './rules/board';
@@ -49,23 +50,29 @@ async function start() {
   let run: ReturnType<typeof mountPlayRun> | null = null;
   let picker: ReturnType<typeof createStartScreen> | null = null;
   // Each mount replaces the previous run or picker; player-started runs move focus to the first pod.
-  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false, deal?: QuietHollowV7Deal) => {
+  const startRun = (content: GardenIsland = FIRST_PLAYABLE_ISLAND, focus = false, seed?: number, size?: GardenSize) => {
     run?.destroy();
-    run = mountPlayRun(app, app.stage, overlay, () => startRun(content, true, deal), {
+    run = mountPlayRun(app, app.stage, overlay, () => startRun(content, true, seed, size), {
       setDawnAtmosphere: dawn => atmosphere.setDawn(dawn),
-      island: content, seed: deal?.seed, dealLabel: deal?.id === 'original' ? undefined : deal?.label,
-      onNext: content === FIRST_PLAYABLE_ISLAND ? () => {
-        const original = QUIET_HOLLOW_V7_DEALS[0];
-        startRun(original.island, true, original);
-      } : undefined,
+      island: content, seed,
+      onNew: size ? () => startGarden(size) : undefined,
       onPicker: showPicker,
     });
     island = run.island;
     if (focus) overlay.querySelector<HTMLElement>('.pod-card')?.focus();
   };
+  function startGarden(size: GardenSize) {
+    const seed = freshGardenSeed();
+    const garden = generateGarden(size, seed);
+    startRun(nameGardenVisitors(garden.island), true, seed, size);
+  }
   function showPicker() {
     run?.destroy(); run = null; island = null;
-    picker = createStartScreen((content, deal) => { picker = null; startRun(content, true, deal); });
+    picker = createStartScreen(choice => {
+      picker = null;
+      if (typeof choice === 'string') startGarden(choice);
+      else startRun(choice, true);
+    });
     overlay.append(picker.element);
     picker.button.focus();
   }

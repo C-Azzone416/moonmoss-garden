@@ -42,7 +42,7 @@ describe('game HUD', () => {
     const state = eveningFixture('initial', 40).game;
     const { key } = parts(createGameHud(state, () => {}));
     expect(key.attributes['aria-label']).toBe('Critter key');
-    expect(key.children.map(item => item.text())).toEqual(['Pip (Roly-poly)', 'Nib (Axolotl)', 'Ringo (Goat kid)', 'Pebble (Tortoise)']);
+    expect(key.children.map(item => item.text())).toEqual(['Roly-poly', 'Axolotl', 'Goat kid', 'Tortoise']);
     const icons = key.children.map(item => item.children[0]);
     expect(icons.map(icon => icon.attributes['aria-label'])).toEqual(['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']);
     expect(icons.every(icon => icon.attributes.role === 'img' && icon.title === icon.attributes['aria-label'] && icon.innerHTML.startsWith('<svg'))).toBe(true);
@@ -83,7 +83,7 @@ describe('game HUD', () => {
       const targets = [0, 1, 2].map(i => points + (i < count ? 0 : 1)) as [number, number, number];
       hud.update({ ...base, island: { ...base.island, shape: { ...base.island.shape, stars: targets } } });
       expect(stars.textContent).toBe(`Stars: ${count} of 3`);
-      expect(tip.textContent).toEqual(count === 3 ? 'All 3 stars! Restart to play this garden again.' : expect.stringMatching(/^Tip: 1 more point for the next star\. /));
+      expect(tip.textContent).toEqual(count === 3 ? 'All 3 stars!' : expect.stringMatching(/^Tip: 1 more point for the next star\. /));
     }
     expect(heading.textContent).toBe('Dawn');
     expect(hearts.textContent).toBe(`Hearts: ${dawnScore(base).hearts}`);

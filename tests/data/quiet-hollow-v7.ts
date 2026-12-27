@@ -1,6 +1,6 @@
-import { type GardenIsland, type IslandShape, type Pod } from '../rules';
-import { QUIET_HOLLOW_LAYOUT, QUIET_HOLLOW_VISITORS } from './quiet-hollow-layout';
-import { GARDEN_PODS } from './pod-catalogue';
+import { type GardenIsland, type IslandShape, type Pod } from '../../src/rules';
+import { QUIET_HOLLOW_LAYOUT, QUIET_HOLLOW_VISITORS } from '../../src/content/quiet-hollow-layout';
+import { GARDEN_PODS } from '../../src/content/pod-catalogue';
 
 /**
  * Quiet Hollow v7: the authored alternate garden for trihex pods, chosen homes and a fill

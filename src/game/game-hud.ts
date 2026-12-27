@@ -21,7 +21,7 @@ export function scoreSentence(score: DawnScore): string {
 /** One actionable line toward the next star, using the run's actual score and residents. */
 export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): string {
   const stars = state.island.shape.stars;
-  if (score.stars >= stars.length) return 'All 3 stars! Restart to play this garden again.';
+  if (score.stars >= stars.length) return 'All 3 stars!';
   const need = stars[score.stars] - score.total;
   // Points can meet the next star while the planted-hex requirement is still short: say so, never "0 more points".
   const fill = fillProgress(state);
@@ -36,12 +36,11 @@ export function dawnTip(state: GameState, score: DawnScore = dawnScore(state)): 
       return `${lead} Give ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} a heart for the +${FULL_MOON_BONUS} Full Moon bonus. ${names[0]} ${livesText(first)}; ${HEART_RULES[first].gives}`;
     }
   }
-  if (state.island.shape.id === 'quiet-hollow') return `${lead} Each hex in your biggest moss patch is +1 point. Keep Pebble away from neighbours and chimes to protect its hearts.`;
-  return `${lead} Plant Moss pods touching one big moss patch: each hex is +1 point, and Pip gets +1 heart per 2 hexes.`;
+  return `${lead} Each hex in your biggest moss patch is +1 point.`;
 }
 
 /** Standalone game status, critter key and final score. The caller owns placement in the page. */
-export function createGameHud(initial: GameState, onResults: () => void = () => {}) {
+export function createGameHud(initial: GameState, onResults: () => void = () => {}, seed?: number) {
   const element = document.createElement('section');
   element.className = 'game-hud';
   element.setAttribute('aria-label', 'Garden status');
@@ -65,7 +64,7 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
     item.dataset.kind = kind;
     const text = document.createElement('span');
     const name = document.createElement('strong');
-    name.textContent = `${CRITTERS[kind].nickname} (${CRITTERS[kind].name})`;
+    name.textContent = CRITTERS[kind].name;
     text.append(name);
     item.append(createCritterIcon(kind), text);
     key.append(item);
@@ -86,6 +85,12 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
   reference.setAttribute('role', 'region');
   reference.setAttribute('aria-label', 'Scoring and creature reference');
   reference.append(explanation, key);
+  if (seed !== undefined) {
+    const readout = document.createElement('small');
+    readout.className = 'garden-seed';
+    readout.textContent = `Seed ${seed}`;
+    reference.append(readout);
+  }
   help.append(summary, reference);
   // The fill line exists only on islands with a planted-hex target; classic HUD structure is unchanged.
   element.append(heading, hearts, ...(fillProgress(initial) ? [fill] : []), total, stars, message, tip, help, results);
