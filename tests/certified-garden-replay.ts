@@ -21,4 +21,3 @@ export function replay(garden: CertifiedGarden) {
   expect(dawnScore(state).stars).toBe(3);
   return state;
 }
-

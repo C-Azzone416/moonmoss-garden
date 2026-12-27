@@ -30,7 +30,7 @@ function geometry(island: GardenIsland): ShapeCache {
       if (cells.some(c => !bit(c.hex))) return [];
       const mask = cells.reduce((m, c) => m | bit(c.hex), 0);
       const touching = cells.flatMap(c => neighbours(c.hex)).reduce((m, h) => m | bit(h), 0) & ~mask;
-      return [{ mask, touching, anchor, direction }];
+      return [{ mask, touching, anchor: { ...anchor }, direction }];
     }));
   });
   const result = { forms, viable: new Map<string, boolean>(), full: (1 << hexes.length) - 1 };
@@ -80,7 +80,7 @@ export function solveGarden(island: GardenIsland, seed: number): SolvedGarden | 
       return;
     }
     const nights = island.shape.nights - state.night;
-    const available = [...state.drift.pods, ...state.drift.bag];
+    const available = [...state.drift.pods, ...state.drift.bag.slice(0, -1)];
     const counts = [0, 0, 0]; available.forEach(p => counts[kind(p)]++);
     const options = rng.shuffle(state.drift.pods.flatMap((pod, slot) => cache.forms[kind(pod)]
       .filter(f => !(f.mask & mask) && (f.touching & mask))

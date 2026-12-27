@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { generateGarden, type GardenSize } from '../src/content/certified-garden';
 import { fallbackGarden } from '../src/content/garden-fallback';
 import { replay } from './certified-garden-replay';
@@ -25,12 +25,15 @@ describe('certified random gardens', () => {
       }
     });
   }
-  it('keeps cached geometry independent of caller-owned output', () => {
-    const expected = generateGarden('medium', 42);
-    const changed = generateGarden('medium', 42);
+  it('keeps a cold cache independent of the first caller-owned output', async () => {
+    vi.resetModules();
+    const { generateGarden: fresh } = await import('../src/content/certified-garden');
+    const changed = fresh('medium', 0);
+    expect(changed.attempts).toBe(1); // This first candidate populated the cache.
+    const expected = structuredClone(changed);
     (changed.route[0].anchor as { q: number }).q = 999;
     (changed.island.shape.hexes[0] as { q: number }).q = 999;
-    expect(generateGarden('medium', 42)).toEqual(expected);
+    expect(fresh('medium', 0)).toEqual(expected);
   });
   it('rejects nonfinite seeds and unknown sizes', () => {
     for (const seed of [NaN, Infinity, -Infinity]) expect(() => generateGarden('small', seed)).toThrow();
