@@ -3,7 +3,7 @@ import type { GardenIsland } from '../rules';
 import type { GardenSize } from '../content/certified-garden';
 import { createCritterIcon } from './critter-art';
 
-export const START_GOAL = 'A little garden, a few new friends.';
+export const START_GOAL = 'Choose a size for a fresh garden.';
 
 export function createStartScreen(onStart: (choice: GardenIsland | GardenSize) => void) {
   const element = document.createElement('section');

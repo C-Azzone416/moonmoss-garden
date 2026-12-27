@@ -38,14 +38,13 @@ describe('game HUD', () => {
     expect(summary.textContent).toBe('How to play');
     expect(help.text()).not.toContain(hearts.textContent);
   });
-  it('shows a critter key with icons and accessible names but no per-species rule lines, and no letter initials', () => {
+  it('shows species names with decorative art and no conflicting visitor nicknames', () => {
     const state = eveningFixture('initial', 40).game;
     const { key } = parts(createGameHud(state, () => {}));
     expect(key.attributes['aria-label']).toBe('Critter key');
     expect(key.children.map(item => item.text())).toEqual(['Roly-poly', 'Axolotl', 'Goat kid', 'Tortoise']);
     const icons = key.children.map(item => item.children[0]);
-    expect(icons.map(icon => icon.attributes['aria-label'])).toEqual(['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']);
-    expect(icons.every(icon => icon.attributes.role === 'img' && icon.title === icon.attributes['aria-label'] && icon.innerHTML.startsWith('<svg'))).toBe(true);
+    expect(icons.every(icon => icon.attributes['aria-hidden'] === 'true' && icon.innerHTML.startsWith('<svg'))).toBe(true);
     expect(icons.every(icon => !/<text/.test(icon.innerHTML))).toBe(true);
     for (const item of key.children) expect(item.text()).not.toMatch(/\b[RAGT] =/);
   });

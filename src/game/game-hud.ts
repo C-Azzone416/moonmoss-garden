@@ -66,7 +66,7 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
     const name = document.createElement('strong');
     name.textContent = CRITTERS[kind].name;
     text.append(name);
-    item.append(createCritterIcon(kind), text);
+    item.append(createCritterIcon(kind, true), text);
     key.append(item);
   }
   // At dawn this reopens the results dialog, which owns Restart and the next step.
