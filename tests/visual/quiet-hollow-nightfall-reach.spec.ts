@@ -19,6 +19,7 @@ const cases = [
 for (const { width, height } of [{ width: 1366, height: 657 }, { width: 1920, height: 960 }, { width: 1280, height: 720 }]) {
   for (const { name, id, steps, homes } of cases) {
     test(`Nightfall is reachable by mouse with ${name} at ${width}x${height}`, async ({ page }) => {
+      test.slow(); // Five full nights on a software renderer can take over 30s on CI.
       await page.setViewportSize({ width, height });
       await page.goto('/');
       await page.locator('.quiet-hollow-choice select').selectOption(id);
@@ -37,6 +38,9 @@ for (const { width, height } of [{ width: 1366, height: 657 }, { width: 1920, he
       const panel = (await page.locator('.visitor-panel').boundingBox())!;
       await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
       await page.mouse.wheel(0, 4000);
+      // wheel() returns before WebKit finishes scrolling. Only aim once the list has stopped.
+      await expect.poll(() => page.locator('.visitor-panel').evaluate(panel =>
+        panel.scrollHeight - panel.clientHeight - panel.scrollTop)).toBeLessThanOrEqual(1);
       await expect(pickerNightfall(page)).toBeInViewport({ ratio: 1 });
       await expect(page.locator('.game-hud').getByText(/^Hearts:/)).toBeInViewport();
       await click(pickerNightfall(page));

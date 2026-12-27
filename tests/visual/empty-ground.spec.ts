@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 
 for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal heart preview at ${width}`, async ({ page, browserName }) => {
+  test.slow(width === 2722, 'Full-size desktop screenshots are expensive on software renderers.');
   await page.setViewportSize({ width, height: width === 1280 ? 720 : 1534 });
   await page.goto('/?debug=1&evening=play');
   const canvas = page.locator('canvas'), tray = page.locator('.drift-tray'), status = page.locator('.drift-status');
