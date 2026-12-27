@@ -44,11 +44,12 @@ pod at `state.drift.pods[slot]`, then pass `home` to `endEvening`. Survivors kee
 their order. The certificate places one pod each night, houses every visitor,
 leaves at most one empty hex, and reaches three stars through the real rules.
 Targets are derived from the demonstrated dawn score, with a modest allowance
-for alternate choices. Full Moon is pursued through home selection but is not
+for alternate choices. Large searches aim for at least 20 reachable points, with
+the third target one point below the witness. Full Moon is pursued through home selection but is not
 a requirement. The existing UI does not yet call this API.
 
-Generation uses seeded candidate retries, geometry tiling caches, and bounded
-real-rule search. Fixed replay-tested fallback content bounds unsuccessful
+Generation tries at most 24 seeded candidates, each with at most 28 real-rule
+placement evaluations, pruned by cached geometry tilings and eligible terrains. Fixed replay-tested fallback content bounds unsuccessful
 retries. `attempts` and `fallback` report which path produced the result.
 Small deterministic replay checks run with `npm test`. For a wider independent
 replay, determinism, timing, fill, target, draw, and visitor distribution report:

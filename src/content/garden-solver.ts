@@ -1,3 +1,4 @@
+import { CRITTERS } from '../rules/critters';
 import { dawnScore, type DawnScore } from '../rules/dawn';
 import { newGame, plant, eveningHomes, endEvening, type GardenIsland, type GameState } from '../rules/game';
 import { hexKey, neighbours, type Hex } from '../rules/hex';
@@ -11,7 +12,7 @@ export interface GardenStep {
   readonly home: Hex;
 }
 interface Geometry { readonly mask: number; readonly touching: number; readonly anchor: Hex; readonly direction: Direction }
-interface ShapeCache { readonly forms: readonly Geometry[][]; readonly viable: Map<string, boolean>; readonly full: number }
+interface ShapeCache { readonly forms: readonly Geometry[][]; readonly cover: readonly number[][][]; readonly viable: Map<string, boolean>; readonly full: number }
 const caches = new Map<string, ShapeCache>();
 const kind = (pod: Pod) => pod.extension ? pod.extension.turn + 1 : 0;
 const dummy: Pod = { id: '', halves: [{ terrain: 'moss', chime: false }, { terrain: 'moss', chime: false }] };
@@ -33,7 +34,10 @@ function geometry(island: GardenIsland): ShapeCache {
       return [{ mask, touching, anchor: { ...anchor }, direction }];
     }));
   });
-  const result = { forms, viable: new Map<string, boolean>(), full: (1 << hexes.length) - 1 };
+  // Exact cover does not care about orientation/terrain. Index unique masks by the cell
+  // they cover, rather than scanning every oriented footprint at every recursion.
+  const cover = forms.map(fs => hexes.map((_, i) => [...new Set(fs.filter(f => f.mask & (1 << i)).map(f => f.mask))]));
+  const result = { forms, cover, viable: new Map<string, boolean>(), full: (1 << hexes.length) - 1 };
   caches.set(key, result);
   return result;
 }
@@ -53,9 +57,9 @@ function canTile(cache: ShapeCache, empty: number, counts: readonly number[], ni
   for (let k = 0; k < 3; k++) {
     if (!counts[k]) continue;
     const next = counts.slice(); next[k]--;
-    for (const form of cache.forms[k]) {
-      if (!(form.mask & first) || (form.mask & empty) !== form.mask) continue;
-      if (canTile(cache, empty ^ form.mask, next, nights - 1, spare)) { cache.viable.set(key, true); return true; }
+    for (const mask of cache.cover[k][31 - Math.clz32(first)]) {
+      if ((mask & empty) !== mask) continue;
+      if (canTile(cache, empty ^ mask, next, nights - 1, spare)) { cache.viable.set(key, true); return true; }
     }
   }
   if (spare && canTile(cache, empty ^ first, counts, nights, 0)) { cache.viable.set(key, true); return true; }
@@ -68,28 +72,32 @@ export interface SolvedGarden { readonly route: readonly GardenStep[]; readonly 
 export function solveGarden(island: GardenIsland, seed: number): SolvedGarden | undefined {
   const cache = geometry(island);
   const rng = makeRng(hashSeed(seed, 'certify'));
-  let left = 120;
+  let left = 28;
   const initial = newGame(island, seed);
   const mooring = 1 << island.shape.hexes.findIndex(h => hexKey(h) === hexKey(island.shape.mooring));
   const search = (state: GameState, mask: number, route: readonly GardenStep[]): SolvedGarden | undefined => {
-    if (--left < 0) return;
     if (state.phase === 'dawn') {
       const score = dawnScore(state);
       if (!state.floated && island.shape.hexes.length - state.board.cells.size <= 1 &&
-        score.total >= island.shape.nights * 2) return { route, score };
+        score.total >= island.shape.nights * (island.shape.nights === 8 ? 2.5 : 2)) return { route, score };
       return;
     }
+    if (left <= 0) return;
+    const accepts = CRITTERS[state.island.visitors[state.night - 1].kind].terrains;
+    const occupied = new Set(state.residents.map(r => hexKey(r.hex)));
+    const existingHome = [...state.board.cells].some(([key, cell]) => !occupied.has(key) && accepts.includes(cell.terrain));
     const nights = island.shape.nights - state.night;
     const available = [...state.drift.pods, ...state.drift.bag.slice(0, -1)];
     const counts = [0, 0, 0]; available.forEach(p => counts[kind(p)]++);
-    const options = rng.shuffle(state.drift.pods.flatMap((pod, slot) => cache.forms[kind(pod)]
+    const options = rng.shuffle(state.drift.pods.flatMap((pod, slot) => (existingHome || [...pod.halves, ...(pod.extension ? [pod.extension.cell] : [])].some(c => accepts.includes(c.terrain)) ? cache.forms[kind(pod)] : [])
       .filter(f => !(f.mask & mask) && (f.touching & mask))
       .map(form => ({ pod, slot, form }))));
     for (const { pod, slot, form } of options) {
-      if (left < 0) return;
+      if (left <= 0) return;
       const remaining = counts.slice(); remaining[kind(pod)]--;
       const nextMask = mask | form.mask;
       if (!canTile(cache, cache.full ^ nextMask, remaining, nights)) continue;
+      left--;
       const planted = plant(state, slot, { pod, anchor: form.anchor, direction: form.direction });
       const homes = eveningHomes(planted);
       // Best-first homes; a second choice lets a later visitor keep a scarce terrain.

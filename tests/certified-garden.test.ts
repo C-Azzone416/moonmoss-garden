@@ -11,8 +11,9 @@ describe('certified random gardens', () => {
       for (const seed of [0, 1, 2, 3, 4, 5, 17, 42, 99, -1, 0xffffffff, 123456]) {
         const garden = generateGarden(size, seed);
         replay(garden);
+        if (size === 'large' && !garden.fallback) expect(garden.score.total).toBeGreaterThanOrEqual(20);
         expect(generateGarden(size, seed)).toEqual(garden);
-        expect(garden.attempts).toBeLessThanOrEqual(8);
+        expect(garden.attempts).toBeLessThanOrEqual(24);
         signatures.add(JSON.stringify([garden.island.pods, garden.island.visitors]));
       }
       expect(signatures.size).toBeGreaterThan(9);
