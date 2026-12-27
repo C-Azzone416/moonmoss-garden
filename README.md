@@ -23,7 +23,7 @@ At dawn, hearts and the largest moss patch contribute points, with a full-moon b
 The pure `generateGardenCandidate(size, seed, attempt = 0)` API in `src/content/random-garden.ts`
 provides Small (11 hexes / 4 nights), Medium (16 / 6), and Large (21 / 8) candidates,
 including the mooring stone. Their fill requirement is all but one hex. These are candidates
-only: solvability and score targets are not certified yet, and there is no size picker or
+only: use the certified API below for solvability and verified targets. There is no size picker or
 random-garden UI. Tutorial and all three authored Quiet Hollow v7 deals remain available unchanged.
 
 Candidates reuse the shared twelve-pod catalogue, with replacement and bounded repeats.
@@ -32,8 +32,31 @@ candidate to `newGame`, then reuse `plantEvening`, `undo`, `endEvening`, and `da
 `drawMode: 'ordered'` prevents a second shuffle; `visitorPreview: 'tonight'` reveals only the
 current visitor. Defaults retain the existing seeded bag and three-visitor preview. Replaying
 or undoing keeps the same draw stream even when choosing a different offer. Attempt salts let
-a future solver retry deterministically; provisional star targets must be replaced by verified
+the solver retry deterministically; provisional star targets must be replaced by verified
 route scores before offering these gardens to players.
+
+## Certified random gardens
+
+`generateGarden(size, seed: number)` in `src/content/certified-garden.ts` returns
+`{ island, seed, size, route, score, attempts, fallback }`. Each route step has
+`{ slot, anchor, direction, home }`: start `newGame(island, seed)`, plant the exact
+pod at `state.drift.pods[slot]`, then pass `home` to `endEvening`. Survivors keep
+their order. The certificate places one pod each night, houses every visitor,
+leaves at most one empty hex, and reaches three stars through the real rules.
+Targets are derived from the demonstrated dawn score, with a modest allowance
+for alternate choices. Large searches aim for at least 20 reachable points, with
+the third target one point below the witness. Full Moon is pursued through home selection but is not
+a requirement. The existing UI does not yet call this API.
+
+Generation tries at most 24 seeded candidates, each with at most 28 real-rule
+placement evaluations, pruned by cached geometry tilings and eligible terrains. Fixed replay-tested fallback content bounds unsuccessful
+retries. `attempts` and `fallback` report which path produced the result.
+Small deterministic replay checks run with `npm test`. For a wider independent
+replay, determinism, timing, fill, target, draw, and visitor distribution report:
+
+```
+GARDEN_SIM_SEEDS=3000 npx vitest run tests/certified-garden-simulation.test.ts
+```
 
 ## Run it
 
