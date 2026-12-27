@@ -8,10 +8,10 @@ async function evidence(page: Page, label: string) {
   if (env.DAWN_POLISH_EVIDENCE) await page.screenshot({ path: `${env.DAWN_POLISH_EVIDENCE}/${test.info().project.name}-${page.viewportSize()!.width}-${label}.png` });
 }
 
-async function plant(page: Page, hollow: boolean, step: { id: string; q: number; r: number; d: number }) {
+async function plant(page: Page, step: { id: string; q: number; r: number; d: number }) {
   await page.locator(`[data-pod-id="${step.id}"]`).click();
   for (let i = 0; i < step.d; i++) await page.keyboard.press('r');
-  const point = await pointAt(page, hollow, step.q, step.r);
+  const point = await pointAt(page, step.q, step.r);
   await page.mouse.move(point.x, point.y);
   await expect(page.locator('.drift-status')).toContainText('This pod fits');
   await page.mouse.click(point.x, point.y);
@@ -53,7 +53,7 @@ test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation an
   await expect(page.locator('.visitor-entry[data-kind=axolotl]')).not.toContainText('Pond tile');
   await expect(badges).toHaveCount(0); // no chime pod on offer yet
   await page.getByRole('button', { name: 'Skip animations: off' }).click();
-  await plant(page, false, ZERO[0]);
+  await plant(page, ZERO[0]);
   await page.getByRole('button', { name: 'Nightfall' }).click();
 
   // Night 2 deals Chiming Flowers: one gold chip on the card.
@@ -72,20 +72,20 @@ test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation an
     await page.keyboard.press('r');
     expect(await chipPinned(page, 'chiming-flowers')).toEqual(pinned); // same inset and no overlap at every rotation
   }
-  await page.mouse.move(...Object.values(await pointAt(page, false, 1, -1)) as [number, number]);
+  await page.mouse.move(...Object.values(await pointAt(page, 1, -1)) as [number, number]);
   await evidence(page, 'tutorial-tray-chime-selected-ghost');
   // Opt-in evidence: invalid chime ghost (the centre hex is planted) and a plain pod's ghost, each with its status.
   if (env.DAWN_POLISH_EVIDENCE) {
-    await page.mouse.move(...Object.values(await pointAt(page, false, 0, 0)) as [number, number]);
+    await page.mouse.move(...Object.values(await pointAt(page, 0, 0)) as [number, number]);
     await expect(page.locator('.drift-status')).not.toContainText('This pod fits');
     await evidence(page, 'tutorial-chime-ghost-invalid');
     await page.locator('[data-pod-id=moss-bank]').click();
-    await page.mouse.move(...Object.values(await pointAt(page, false, 1, -1)) as [number, number]);
+    await page.mouse.move(...Object.values(await pointAt(page, 1, -1)) as [number, number]);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     await evidence(page, 'tutorial-plain-ghost');
   }
 
-  await plant(page, false, ZERO[1]);
+  await plant(page, ZERO[1]);
   await expect(chime).toBeDisabled();
   await expect(badges).toHaveCount(1); // still offered while locked
   expect(await chipPinned(page, 'chiming-flowers')).toMatchObject({ nested: false, clear: true });
@@ -93,7 +93,7 @@ test('tutorial: Nib clue, real 0-heart settle, one card chip through rotation an
   await expect(panel).toContainText('Nib settled with 0 hearts because no other Pond hex is next to it.');
   await expect(page.getByText('left because')).toHaveCount(0);
 
-  await plant(page, false, ZERO[2]);
+  await plant(page, ZERO[2]);
   await expect(badges).toHaveCount(0); // the replacement offer has no chime: no stale badge
   await page.getByRole('button', { name: 'Nightfall' }).click();
   const dialog = page.getByRole('dialog', { name: 'Dawn in Tutorial' });

@@ -22,14 +22,14 @@ test('generated pod renders distinct chime and landing cues through rotation, Un
   expect(choices.length).toBeGreaterThan(0);
   const { index, slot, placement, home, kind } = choices[0];
   await openGarden(page, 'large');
-  await replayRoute(page, route.steps.slice(0, index), {}, undefined, 8);
+  await replayRoute(page, route.steps.slice(0, index), undefined, 8);
   const footprint = podFootprint(placement)!;
   const chime = footprint.find(f => f.cell.chime)!.hex, plain = footprint.find(f => !f.cell.chime)?.hex;
-  const probes = [{ ...(await pointAt(page, true, home.q, home.r)), color: CRITTER_ART[kind].backing },
-    { ...(await pointAt(page, true, chime.q, chime.r)), color: PALETTE.chime },
-    ...(plain ? [{ ...(await pointAt(page, true, plain.q, plain.r)), color: PALETTE.chime }] : [])];
+  const probes = [{ ...(await pointAt(page, home.q, home.r)), color: CRITTER_ART[kind].backing },
+    { ...(await pointAt(page, chime.q, chime.r)), color: PALETTE.chime },
+    ...(plain ? [{ ...(await pointAt(page, plain.q, plain.r)), color: PALETTE.chime }] : [])];
   const marks = async () => (await sampleDiscs(page, await shoot(page), probes.map(p => ({ ...p, r: 34 })), PALETTE.ink, PALETTE.cream)).map(s => s.match > 15);
-  const point = await pointAt(page, true, placement.anchor.q, placement.anchor.r);
+  const point = await pointAt(page, placement.anchor.q, placement.anchor.r);
   const card = page.locator('.pod-card').nth(slot);
   await card.click();
   await expect(card.locator('> .chime-key')).toHaveCount(1);

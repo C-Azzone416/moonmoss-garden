@@ -18,6 +18,7 @@ describe('seeded browser oracle', () => {
   }
   it('derives a native keyboard plant and deliberately sparse legal play', () => {
     expect(keyPlan('small', 17, 'homes')?.homes.length).toBeGreaterThan(0);
+    expect(keyPlan('medium', 17, 'float')?.homes).toEqual([]);
     const route = sparseRoute('large', 17);
     expect(route.final.phase).toBe('dawn');
     expect(route.steps.some(s => !s.home)).toBe(true);

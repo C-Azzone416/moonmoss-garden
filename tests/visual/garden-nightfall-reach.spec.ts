@@ -12,7 +12,7 @@ for (const viewport of [{ width: 1366, height: 657 }, { width: 1280, height: 720
     expect(route.nights[index].homes.length).toBeGreaterThanOrEqual(9);
     await page.setViewportSize(viewport);
     await openGarden(page, 'large');
-    await replayRoute(page, route.steps.slice(0, index), {}, undefined, 8);
+    await replayRoute(page, route.steps.slice(0, index), undefined, 8);
     await plantOffered(page, route.steps[index]);
     const radios = homePicker(page).locator('input[type=radio]');
     await expect(radios).toHaveCount(route.nights[index].homes.length);

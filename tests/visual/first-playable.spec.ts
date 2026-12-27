@@ -18,7 +18,7 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
   const help = page.locator('.how-to-play');
   const tallPreview = (await page.locator('.night-counter').textContent()) === 'Night 3 of 3';
   if (tallPreview) await help.locator('summary').click();
-  const point = await pointAt(page, false, step.anchor.q, step.anchor.r);
+  const point = await pointAt(page, step.anchor.q, step.anchor.r);
   await page.mouse.move(point.x, point.y);
   const visitors = page.locator('.visitor-panel');
   await expect(visitors).toContainText('would');
@@ -175,11 +175,11 @@ test('shared axis, stable copy, local help scroll and resized/scaled canvas hitb
     expect(panel.x).toBeGreaterThan(b.x + b.width);
     expect(panel.x + panel.width).toBeLessThan(viewport.width);
     await page.locator('.pod-card').nth(2).click();
-    const blocked = await pointAt(page, false, -1, 0);
+    const blocked = await pointAt(page, -1, 0);
     await page.mouse.move(blocked.x, blocked.y);
     await expect(page.locator('.drift-status')).toContainText('one half overlaps planted or blocked ground');
     expect(await slot.boundingBox()).toEqual(b);
-    const fits = await pointAt(page, false, -2, 0);
+    const fits = await pointAt(page, -2, 0);
     await page.mouse.move(fits.x, fits.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     expect(await slot.boundingBox()).toEqual(b);

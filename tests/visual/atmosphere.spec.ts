@@ -12,7 +12,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 900, height: 540 }]) 
       await page.getByRole('button', { name: 'Small · 4 visitors' }).click();
       const box = await page.locator('canvas').boundingBox();
       expect(box).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
-      const p = await pointAt(page, true, 0, 0);
+      const p = await pointAt(page, 0, 0);
       await page.mouse.move(p.x, p.y);
       const a = await page.screenshot({ path: test.info().outputPath(`still-${size.width}x${size.height}.png`) });
       await page.waitForTimeout(700);

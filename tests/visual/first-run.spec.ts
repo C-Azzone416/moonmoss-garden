@@ -78,8 +78,8 @@ for (const viewport of VIEWPORTS) test(`shell, tray and board stay on screen at 
     await expect(visitors.getByText(wish)).toBeVisible();
     await expect(visitors.getByText(wish)).toBeInViewport({ ratio: 1 });
   }
-  const center = await pointAt(page, false, 0, 0);
-  const outer = await pointAt(page, false, 0, -2);
+  const center = await pointAt(page, 0, 0);
+  const outer = await pointAt(page, 0, -2);
   const radius = (center.y - outer.y) / 6;
   const [stone, paper] = await sampleDiscs(page, await shoot(page), [
     { ...center, r: radius, color: PALETTE.stone },

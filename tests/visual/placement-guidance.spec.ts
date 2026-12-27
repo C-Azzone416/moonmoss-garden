@@ -1,14 +1,15 @@
 import { test, expect, type Page } from '@playwright/test';
 import { pointAt } from './board-point';
 
-// #70: before the first move the shell teaches adjacency and the existing rotation, in both desktop gardens at 1280x720.
+// #70: before the first move the shell teaches adjacency and rotation in the Tutorial at 1280x720.
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 });
-  { await page.goto('/'); await page.getByRole('button', { name: 'Tutorial', exact: true }).click(); }
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tutorial', exact: true }).click();
   await expect(page.locator('.pod-card')).toHaveCount(3);
 }
 
-for (const hollow of [false]) test(`placement guidance teaches adjacency and rotation: Tutorial`, async ({ page }, testInfo) => {
+test('Tutorial teaches adjacency and rotation', async ({ page }, testInfo) => {
   await open(page);
   const hint = page.locator('.hint'), status = page.locator('.drift-status'), tray = page.locator('.drift-tray');
   await page.locator('.pod-card').nth(1).click();
@@ -41,10 +42,10 @@ for (const hollow of [false]) test(`placement guidance teaches adjacency and rot
   // After three rotations (west): (1,-2)->(0,-2) is empty but disconnected; (2,-1)->(1,-1) is adjacent and valid.
   expect(await dir()).toBe('3');
   const loneAt = { q: 1, r: -2 }, goodAt = { q: 2, r: -1 };
-  const lone = await pointAt(page, hollow, loneAt.q, loneAt.r);
+  const lone = await pointAt(page, loneAt.q, loneAt.r);
   await page.mouse.move(lone.x, lone.y);
   await expect(status).toContainText('must touch the planted garden');
-  const good = await pointAt(page, hollow, goodAt.q, goodAt.r);
+  const good = await pointAt(page, goodAt.q, goodAt.r);
   await page.mouse.move(good.x, good.y);
   await expect(status).toContainText('This pod fits');
   await page.mouse.click(good.x, good.y);

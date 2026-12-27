@@ -20,20 +20,20 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
   await expect(page.locator('.hint')).toContainText('must touch your planted garden');
   await shot('selected');
   // Straddle the shared edge. The same east-facing pair fits only on the left.
-  const left = await pointAt(page, false, -2, 0), right = await pointAt(page, false, -1, 0);
+  const left = await pointAt(page, -2, 0), right = await pointAt(page, -1, 0);
   const edge = (left.x + right.x) / 2;
   await page.mouse.move(edge - 2, left.y);
   await expect(status).toContainText('This pod fits');
   await page.mouse.move(edge + 2, right.y);
   await expect(status).toContainText('planted or blocked ground');
-  let p = await pointAt(page, false, -1, 0);
+  let p = await pointAt(page, -1, 0);
   await page.mouse.move(p.x, p.y);
   await expect(status).toContainText('planted or blocked ground');
   await expect(page.locator('.visitor-panel')).not.toContainText('would');
   await shot('invalid-centre');
   if (width === 1280) {
     // The invalid verdict is confirmed above (pointer stays on the empty first half); the occupied second half's X must show opaque-dark strokes and a pale halo over its planted tile.
-    const occupied = await pointAt(page, false, 0, 0);
+    const occupied = await pointAt(page, 0, 0);
     const ink = await page.screenshot({ clip: { x: occupied.x - 16, y: occupied.y - 16, width: 32, height: 32 } });
     const { dark, pale } = await page.evaluate(async b64 => {
       const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
@@ -51,17 +51,17 @@ for (const width of [1280, 2722]) test(`empty ground, blocked centre and legal h
   await shot('rotated');
   for (let i = 0; i < 5; i++) await page.keyboard.press('r');
   await expect(status).toContainText('planted or blocked ground');
-  p = await pointAt(page, false, -1, 0);
+  p = await pointAt(page, -1, 0);
   await page.mouse.click(p.x, p.y);
   await expect(tray).toHaveAttribute('data-locked', 'false');
   await expect(status).toContainText('planted or blocked ground');
-  p = await pointAt(page, false, -2, 0);
+  p = await pointAt(page, -2, 0);
   await page.mouse.move(p.x, p.y);
   await expect(status).toContainText('This pod fits');
   await expect(page.locator('.visitor-panel')).toContainText('Garden hearts:');
   await expect(page.locator('.visitor-panel')).toContainText('Biggest moss patch:');
   await shot('legal-hearts');
-  p = await pointAt(page, false, -2, 0);
+  p = await pointAt(page, -2, 0);
   await page.mouse.click(p.x, p.y);
   await expect(tray).toHaveAttribute('data-locked', 'true');
   await expect(canvas).not.toHaveAttribute('tabindex', '0');
