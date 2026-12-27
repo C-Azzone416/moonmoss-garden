@@ -2,7 +2,7 @@
 
 A cozy solo tile-laying puzzle with pastel paper-cut art. Plant garden pods, choose homes for visiting critters, and count their hearts at dawn.
 
-**Version 0.1.0** is the first release, for desktop browsers. The randomized size picker described here is subsequent development on `develop`, not a new release. Progress is not saved between page loads. See the [release notes](CHANGELOG.md).
+**Version 0.1.0** is the first release, for desktop browsers. The size picker is available on `develop`. Progress is not saved between page loads. See the [release notes](CHANGELOG.md).
 
 Start with the fixed Tutorial, or choose Small (4 visitors), Medium (6), or Large (8). Each new garden has a fresh seed and a sky that travels from dusk through moonlight to dawn.
 
@@ -12,11 +12,11 @@ Start with the fixed Tutorial, or choose Small (4 visitors), Medium (6), or Larg
 
 ## How to play
 
-Choose a pod from the drift and place it on empty hexes touching the planted garden. Rotate with the Rotate button, R, or right-click. Hover to preview and click to plant. On the board, arrow keys move the aim and Enter or Space plants. Three pods are offered: planting draws one replacement immediately, then one visitor arrives at Nightfall. Undo restores the previous board and offers before Nightfall. Skip animations is available in the drift controls.
+Choose a pod from the drift and place it on empty hexes touching the planted garden. Rotate with the Rotate button, R, or right-click. Hover to preview and click to plant. On the board, arrow keys move the aim and Enter or Space plants. Three pods are offered. Planting draws one replacement immediately. One visitor arrives at Nightfall. Undo restores the previous board and offers before Nightfall. Skip animations is available in the drift controls.
 
 The three-night Tutorial settles each visitor automatically in its best eligible home. In Small, Medium, and Large gardens, pods can cover two or three hexes. After planting, choose an eligible home for the visitor before Nightfall. A visitor with no eligible home floats away. If no offered pod fits, the night still proceeds. Residents stay put, and their hearts change with the garden.
 
-At dawn, hearts and the largest moss patch contribute points, with a full-moon bonus when every visitor has a heart. Random gardens have certified star targets and require all but one hex planted for the third star; Tutorial has no fill requirement. At dawn, Same garden replays the original seed, draws, visitors and targets; New garden starts the same size with a fresh seed. Tutorial offers Restart. Garden picker returns to the choices. The seed is inside How to play; URLs never override it. No progress or seed is stored.
+At dawn, hearts and the largest moss patch contribute points, with a full-moon bonus when every visitor has a heart. Random gardens have certified star targets and require all but one hex planted for the third star. Tutorial has no fill requirement. At dawn, Same garden replays the original seed, draws, visitors and targets. New garden starts the same size with a fresh seed. Tutorial offers Restart. Garden picker returns to the choices. The seed is inside How to play. URLs never override it. No progress or seed is stored.
 
 ## Garden generation
 

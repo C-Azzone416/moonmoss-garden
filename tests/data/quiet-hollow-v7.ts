@@ -1,6 +1,6 @@
 import { QUIET_HOLLOW_VISITORS } from './quiet-hollow-visitors';
 import { type GardenIsland, type IslandShape, type Pod } from '../../src/rules';
-import { QUIET_HOLLOW_LAYOUT } from '../../src/content/quiet-hollow-layout';
+import { QUIET_HOLLOW_LAYOUT } from './quiet-hollow-layout';
 import { GARDEN_PODS } from '../../src/content/pod-catalogue';
 
 /**
