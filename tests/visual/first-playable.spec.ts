@@ -18,7 +18,7 @@ async function plantSelected(page: Page, step: typeof ROUTE[number]) {
   const help = page.locator('.how-to-play');
   const tallPreview = (await page.locator('.night-counter').textContent()) === 'Night 3 of 3';
   if (tallPreview) await help.locator('summary').click();
-  const point = await pointAt(page, false, step.anchor.q, step.anchor.r);
+  const point = await pointAt(page, step.anchor.q, step.anchor.r);
   await page.mouse.move(point.x, point.y);
   const visitors = page.locator('.visitor-panel');
   await expect(visitors).toContainText('would');
@@ -64,7 +64,7 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
   await page.goto('/');
   // Start screen only: title, one-line goal, Tutorial button.
   await expect(page.getByRole('heading', { name: 'Moonmoss Garden' })).toBeVisible();
-  await expect(page.locator('.start-screen p')).toHaveText(/Tutorial.*three nights/);
+  await expect(page.locator('.start-screen p')).toHaveText('Choose a size for a fresh garden.');
   await expect(page.locator('.drift-tray')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/Development|fixture/i);
   if (env.DESKTOP_EVIDENCE) await page.screenshot({ path: `test-results/first-playable-start-${browserName}-${viewport.width}.png` });
@@ -76,16 +76,16 @@ for (const viewport of VIEWPORTS) test(`plays Start → three nights → Dawn �
     await expect(page.locator('.night-counter')).toHaveText('Night 1 of 3');
     await expect(page.locator('.night-counter')).toHaveCount(1);
     await expect(hud).toContainText('Hearts: 0');
-    // Critter key: icons with accessible names, names beside them, and no letter initials.
+    // Species key: decorative icons beside readable species labels.
     const help = hud.locator('details');
     await expect(help).not.toHaveAttribute('open', '');
     await help.locator('summary').focus();
     await page.keyboard.press('Enter');
     await expect(help).toHaveAttribute('open', '');
     const key = hud.getByRole('list', { name: 'Critter key' });
-    await expect(key.getByRole('img')).toHaveCount(4);
-    for (const label of ['Pip the roly-poly', 'Nib the axolotl', 'Ringo the goat kid', 'Pebble the tortoise']) await expect(key.getByRole('img', { name: label })).toBeVisible();
-    await expect(key).toContainText('Pip (Roly-poly)');
+    await expect(key.getByRole('img')).toHaveCount(0);
+    await expect(key.locator('.critter-icon[aria-hidden=true]')).toHaveCount(4);
+    for (const label of ['Roly-poly', 'Axolotl', 'Goat kid', 'Tortoise']) await expect(key).toContainText(label);
     await expect(key).not.toContainText('+1 heart per 2 hexes'); // wishes live in Visitors only
     await expect(visitors).toContainText('+1 heart per 2 hexes in its moss patch, up to 3.');
     await expect(page.locator('#overlay')).not.toContainText(/\b[RAGT] = /);
@@ -175,11 +175,11 @@ test('shared axis, stable copy, local help scroll and resized/scaled canvas hitb
     expect(panel.x).toBeGreaterThan(b.x + b.width);
     expect(panel.x + panel.width).toBeLessThan(viewport.width);
     await page.locator('.pod-card').nth(2).click();
-    const blocked = await pointAt(page, false, -1, 0);
+    const blocked = await pointAt(page, -1, 0);
     await page.mouse.move(blocked.x, blocked.y);
     await expect(page.locator('.drift-status')).toContainText('one half overlaps planted or blocked ground');
     expect(await slot.boundingBox()).toEqual(b);
-    const fits = await pointAt(page, false, -2, 0);
+    const fits = await pointAt(page, -2, 0);
     await page.mouse.move(fits.x, fits.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     expect(await slot.boundingBox()).toEqual(b);

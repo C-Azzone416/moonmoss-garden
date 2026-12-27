@@ -1,6 +1,5 @@
 import { visibleVisitors, type GameState } from '../rules/game';
-import { noPodFits, take, type Pod } from '../rules/pods';
-import { hashSeed, makeRng } from '../rules/rng';
+import { noPodFits } from '../rules/pods';
 import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { type Preview } from '../rules/preview';
 import { type Terrain } from '../rules/island';
@@ -10,9 +9,6 @@ import { departedNotes, habitatText, HEART_RULES, heartsText } from './heart-rea
 import { cellName } from './placement-fit';
 
 type PrefIcon = Terrain | 'chime';
-const upcomingNeeds: Record<CritterKind, string> = {
-  'roly-poly': 'moss patch', axolotl: 'ponds', 'goat-kid': 'wind chimes', tortoise: 'space and quiet',
-};
 const earnIcons: Record<CritterKind, readonly PrefIcon[]> = { 'roly-poly': ['moss'], axolotl: ['pond'], 'goat-kid': ['chime'], tortoise: [] };
 
 /** Where a visitor can settle, then how it earns hearts, as short icon-and-text lines from the rules. */
@@ -53,28 +49,9 @@ export type PanelPreview = Preview & { readonly moss?: { readonly before: number
 const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const change = (before: number, after: number) => after === before ? `${before} (no change)` : `${before} → ${after} (${signed(after - before)})`;
 
-/** Choose islands: one generic note, no species-specific repetition (Visitors keep the homes they were given). */
-export const CHOOSE_PLAN_NOTE = 'Visitors stay in the homes you choose, so those tiles stay occupied.';
-
-/** Every cell of an offered pod, trio extension included, as "moss + pond with wind chime + stone". */
-export const forecastCells = (pod: Pod) => [...pod.halves, ...(pod.extension ? [pod.extension.cell] : [])]
-  .map(h => `${h.terrain}${h.chime ? ' with wind chime' : ''}`).join(' + ');
-
-export function replacementForecast(state: GameState): readonly { night: number; pod: Pod }[] {
-  if (state.phase === 'dawn') return [];
-  // Plant/Undo/Nightfall animation keep the pre-plant drift, so rows only change once the night advances.
-  let drift = state.history.length ? state.history[0].drift : state.drift;
-  const result: { night: number; pod: Pod }[] = [];
-  for (let night = state.night; night < state.island.shape.nights && result.length < 2 && drift.bag.length; night++) {
-    drift = take(drift, 0, makeRng(hashSeed(state.seed, night)));
-    result.push({ night: night + 1, pod: drift.pods[2] });
-  }
-  return result;
-}
-
 /** Text-only presentation data, also useful to non-DOM consumers. */
-export function visitorPanelContent(state: GameState, preview?: PanelPreview | null, message?: string, showLineup = false) {
-  const visitors = state.phase === 'dawn' ? [] : (showLineup ? state.island.visitors.slice(state.night - 1) : visibleVisitors(state).slice(0, 2));
+export function visitorPanelContent(state: GameState, preview?: PanelPreview | null, message?: string) {
+  const visitors = state.phase === 'dawn' ? [] : visibleVisitors(state).slice(0, 2);
   const entries = visitors.map((visitor, index) => ({
     critter: visitor.kind,
     name: visitor.name ?? CRITTERS[visitor.kind].nickname,
@@ -116,7 +93,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
   return { entries, details };
 }
 
-export function createVisitorPanel(initial: GameState, preview?: PanelPreview | null, planClue?: string): {
+export function createVisitorPanel(initial: GameState, preview?: PanelPreview | null): {
   element: HTMLElement;
   update(state: GameState, preview?: PanelPreview | null, message?: string): void;
   destroy(): void;
@@ -129,33 +106,17 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
   element.append(lineup, outcome);
   let lastDetails: string[] = [];
   const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
-    const choose = state.island.settlement === 'choose';
-    const { entries, details } = visitorPanelContent(state, nextPreview, message, !!planClue);
+    const { entries, details } = visitorPanelContent(state, nextPreview, message);
     lineup.replaceChildren();
     const heading = document.createElement('h2');
     heading.textContent = 'Visitors';
     lineup.append(heading);
-    if (planClue && state.phase !== 'dawn') {
-      const clue = document.createElement('p');
-      clue.className = 'plan-clue';
-      clue.textContent = choose ? CHOOSE_PLAN_NOTE : state.floated
-        ? 'Visitors keep their chosen spots. Check the preview to see how their hearts change.'
-        : planClue;
-      lineup.append(clue);
-    }
     if (entries.length) {
       const list = document.createElement('ol');
       entries.forEach((entry, index) => {
         const item = document.createElement('li');
         item.className = 'visitor-entry';
         item.dataset.kind = entry.critter;
-        if (planClue && index > 0) {
-          item.classList.add('upcoming-visitor');
-          // Choose islands name the visitor and night only; species needs are not repeated.
-          item.textContent = choose ? entry.title : `${entry.title} · ${upcomingNeeds[entry.critter]}`;
-          list.append(item);
-          return;
-        }
         const title = document.createElement('h3');
         title.textContent = entry.title;
         const text = document.createElement('div');
@@ -171,15 +132,6 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
         list.append(item);
       });
       lineup.append(list);
-    }
-    if (planClue && state.phase !== 'dawn') {
-      const forecast = replacementForecast(state);
-      if (forecast.length) {
-        const p = document.createElement('p');
-        p.className = 'offer-forecast';
-        p.textContent = forecast.map(({ night, pod }) => `Offered night ${night}: ${forecastCells(pod)}`).join(' · ');
-        lineup.append(p);
-      }
     }
     // In compact layouts the prediction comes first, above the scrollable lineup.
     if (nextPreview) element.scrollTop = 0;

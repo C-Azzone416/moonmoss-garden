@@ -22,7 +22,7 @@ test('first-run evidence screenshots', async ({ page, browserName }, info) => {
     await shot('tutorial');
     await page.locator('[data-pod-id="moss-bank"]').click();
     for (let i = 0; i < 5; i++) await page.keyboard.press('r');
-    const target = await pointAt(page, false, 0, -2);
+    const target = await pointAt(page, 0, -2);
     await page.mouse.move(target.x, target.y);
     await expect(page.locator('.drift-status')).toContainText('This pod fits');
     await page.mouse.click(target.x, target.y);

@@ -1,6 +1,5 @@
-import type { GameState } from '../rules/game';
 import type { EveningController } from './evening-controller';
-import { fillProgress } from './fill-progress';
+import { noPodFits } from '../rules/pods';
 import { CHIME_MARK, DAWN_HINT, TERRAIN_MARKS } from './drift-tray';
 
 export const GOAL = 'Add a piece each night, then see which critters settle.';
@@ -22,21 +21,13 @@ export function firstRunHint(state: EveningController): string | null {
   return game.night === 1 && !game.residents.length ? 'First: choose a pod below.' : 'Choose a pod below for tonight.';
 }
 
-/**
- * Choose-settlement islands only. The home picker owns "choose a home, then Nightfall", so the shell
- * says each fact once: what to plant, that the choice comes after planting, and the fill goal.
- */
+/** The home picker owns the next step once planting is done or no pod fits. */
 function chooseHint({ game, selection }: EveningController): string | null {
   if (game.history.length) return 'Undo to try again.';
-  if (!selection) return game.night === 1 && !game.residents.length ? `${chooseIntro(game)} First: choose a pod below.` : 'Choose a pod below for tonight.';
+  if (noPodFits(game.board, game.drift.pods)) return null;
+  if (!selection) return 'Plant a pair or trio next to the garden, then choose a home.';
   const cells = game.drift.pods[selection.slot].extension ? 3 : 2;
-  return `Cover ${cells} empty dashed spots; at least one must touch your planted garden. Rotate with R or right-click, click to plant.`;
-}
-
-/** The one first-run explanation for a choose island; null elsewhere. Pairs and trios, touching, then home, then fill. */
-export function chooseIntro(game: GameState): string {
-  const fill = fillProgress(game);
-  return `Plant a pair or trio of tiles that touches your garden, then choose tonight's home for the visitor.${fill ? ` Aim to fill ${fill.need} of ${fill.total} hexes.` : ''}`;
+  return `Cover ${cells} empty spots. At least one must touch your garden.`;
 }
 
 export function createFirstRunShell(initial: EveningController) {

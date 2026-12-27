@@ -9,10 +9,10 @@ for (const size of [{ width: 1280, height: 720 }, { width: 900, height: 540 }]) 
     test('backdrop leaves canvas geometry and board pointer alone, and reduced motion is still', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
-      await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
+      await page.getByRole('button', { name: 'Small · 4 visitors' }).click();
       const box = await page.locator('canvas').boundingBox();
       expect(box).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
-      const p = await pointAt(page, true, 0, 0);
+      const p = await pointAt(page, 0, 0);
       await page.mouse.move(p.x, p.y);
       const a = await page.screenshot({ path: test.info().outputPath(`still-${size.width}x${size.height}.png`) });
       await page.waitForTimeout(700);
@@ -22,7 +22,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 900, height: 540 }]) 
     test('ambient layer animates when motion is allowed', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.goto('/');
-      await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
+      await page.getByRole('button', { name: 'Small · 4 visitors' }).click();
       const a = await page.screenshot({ path: test.info().outputPath(`moving-${size.width}x${size.height}.png`) });
       await page.waitForTimeout(1200);
       expect((await page.screenshot()).equals(a)).toBe(false);
@@ -35,7 +35,7 @@ test('the moonlit backdrop matches a fresh frame after resizing', async ({ page 
   await page.setViewportSize(desktop);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start Quiet Hollow' }).click();
+  await page.getByRole('button', { name: 'Small · 4 visitors' }).click();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const backdrop = () => page.screenshot({ clip: { x: 10, y: 185, width: 110, height: 510 } });
   const desktopSky = await backdrop();

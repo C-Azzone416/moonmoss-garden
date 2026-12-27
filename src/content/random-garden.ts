@@ -1,5 +1,5 @@
 import { CRITTERS, hashSeed, hex, makeRng, withinRange, type GardenIsland, type IslandShape, type Pod, type Visitor } from '../rules';
-import { QUIET_HOLLOW_LAYOUT } from './quiet-hollow-layout';
+import { GARDEN_BASE_HEXES } from './garden-base-hexes';
 import { GARDEN_PODS } from './pod-catalogue';
 
 export type GardenSize = 'small' | 'medium' | 'large';
@@ -12,11 +12,11 @@ function shape(size: GardenSize, nights: number, hexes: IslandShape['hexes']): I
     stars: Object.freeze([1, 2, 3]) as IslandShape['stars'] });
 }
 
-/** Compact trims/extensions of Hollow and Tutorial; includes the planted (0,0) stone. */
+/** Compact footprints for each garden size; includes the planted (0,0) stone. */
 export const RANDOM_GARDEN_SHAPES: Readonly<Record<GardenSize, IslandShape>> = Object.freeze({
-  small: shape('small', 4, QUIET_HOLLOW_LAYOUT.hexes.filter(h =>
+  small: shape('small', 4, GARDEN_BASE_HEXES.filter(h =>
     ![[2, -2], [2, -1], [-2, 1]].some(([q, r]) => h.q === q && h.r === r))),
-  medium: shape('medium', 6, [...QUIET_HOLLOW_LAYOUT.hexes, hex(1, 1), hex(-1, 2)]),
+  medium: shape('medium', 6, [...GARDEN_BASE_HEXES, hex(1, 1), hex(-1, 2)]),
   large: shape('large', 8, [...withinRange(hex(0, 0), 2), hex(2, 1), hex(-2, -1)]),
 });
 

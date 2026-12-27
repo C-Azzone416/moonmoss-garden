@@ -1,11 +1,11 @@
 import { FIRST_PLAYABLE_ISLAND } from '../content/first-playable';
-import { QUIET_HOLLOW_V7_CLUE, QUIET_HOLLOW_V7_DEALS, type QuietHollowV7Deal } from '../content/quiet-hollow-v7';
 import type { GardenIsland } from '../rules';
+import type { GardenSize } from '../content/certified-garden';
+import { createCritterIcon } from './critter-art';
 
-export const START_GOAL = 'Tutorial: plant one pod each night for three nights, then see how happy your critters are at dawn.';
+export const START_GOAL = 'Choose a size for a fresh garden.';
 
-/** The plain URL's first screen: title, goal and direct island choices. */
-export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHollowV7Deal) => void) {
+export function createStartScreen(onStart: (choice: GardenIsland | GardenSize) => void) {
   const element = document.createElement('section');
   element.className = 'start-screen';
   element.setAttribute('aria-label', 'Start');
@@ -13,35 +13,28 @@ export function createStartScreen(onStart: (island: GardenIsland, deal?: QuietHo
   title.textContent = 'Moonmoss Garden';
   const goal = document.createElement('p');
   goal.textContent = START_GOAL;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = FIRST_PLAYABLE_ISLAND.shape.name;
-  const start = () => { destroy(); onStart(FIRST_PLAYABLE_ISLAND); };
-  const hollow = document.createElement('button');
-  hollow.type = 'button';
-  hollow.textContent = 'Start Quiet Hollow';
-  const label = document.createElement('label');
-  label.textContent = 'Quiet Hollow deal ';
-  const select = document.createElement('select');
-  for (const deal of QUIET_HOLLOW_V7_DEALS) {
-    const option = document.createElement('option');
-    option.value = deal.id; option.textContent = deal.label;
-    select.append(option);
+  const listeners: (() => void)[] = [];
+  function choice(label: string, value: GardenIsland | GardenSize) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    const start = () => { destroy(); onStart(value); };
+    button.addEventListener('click', start);
+    listeners.push(() => button.removeEventListener('click', start));
+    return button;
   }
-  select.value = 'original';
-  label.append(select);
-  const startHollow = () => {
-    const deal = QUIET_HOLLOW_V7_DEALS.find(candidate => candidate.id === select.value) ?? QUIET_HOLLOW_V7_DEALS[0];
-    destroy(); onStart(deal.island, deal);
-  };
-  hollow.addEventListener('click', startHollow);
-  const clue = document.createElement('small');
-  clue.textContent = `Quiet Hollow, five nights: ${QUIET_HOLLOW_V7_CLUE}`;
-  button.addEventListener('click', start);
-  const hollowChoice = document.createElement('div');
-  hollowChoice.className = 'quiet-hollow-choice';
-  hollowChoice.append(label, hollow);
-  element.append(title, goal, button, hollowChoice, clue);
-  function destroy() { button.removeEventListener('click', start); hollow.removeEventListener('click', startHollow); element.remove(); }
+  const button = choice('Tutorial', FIRST_PLAYABLE_ISLAND);
+  button.className = 'tutorial-choice';
+  const sizes = document.createElement('div');
+  sizes.className = 'garden-sizes';
+  for (const [size, name, visitors, kind] of [
+    ['small', 'Small', 4, 'roly-poly'], ['medium', 'Medium', 6, 'axolotl'], ['large', 'Large', 8, 'goat-kid'],
+  ] as const) {
+    const card = choice(`${name} · ${visitors} visitors`, size);
+    card.prepend(createCritterIcon(kind, true));
+    sizes.append(card);
+  }
+  element.append(title, goal, button, sizes);
+  function destroy() { listeners.forEach(remove => remove()); element.remove(); }
   return { element, button, destroy };
 }

@@ -29,10 +29,10 @@ export function dawnSummary(state: GameState) {
  * The Dawn results as a native modal dialog: the browser owns focus containment, inertness
  * and Escape. Closing returns focus through onClose; destroy() detaches that first.
  */
-export function createDawnDialog(actions: { onRestart: () => void; onNext?: () => void; onPicker?: () => void; onClose: () => void }) {
+export function createDawnDialog(actions: { onRestart: () => void; onNew?: () => void; onPicker?: () => void; onClose: () => void }) {
   const id = `dawn-results-${++dialogId}`;
   const dialog = document.createElement('dialog');
-  dialog.className = 'dawn-dialog';
+  dialog.className = `dawn-dialog${actions.onNew ? ' random-dawn' : ''}`;
   dialog.setAttribute('aria-labelledby', `${id}-title`);
   dialog.setAttribute('aria-describedby', `${id}-stars`);
   const title = document.createElement('h2');
@@ -51,8 +51,10 @@ export function createDawnDialog(actions: { onRestart: () => void; onNext?: () =
     buttons.append(element);
     return element;
   };
-  button('Restart', actions.onRestart);
-  const forward = actions.onNext ? button('Next Level', actions.onNext) : actions.onPicker ? button('Garden picker', actions.onPicker) : null;
+  button(actions.onNew ? 'Same garden' : 'Restart', actions.onRestart);
+  const fresh = actions.onNew ? button('New garden', actions.onNew) : null;
+  const picker = actions.onPicker ? button('Garden picker', actions.onPicker) : null;
+  const forward = fresh ?? picker;
   button('Close', () => dialog.close());
   if (forward) forward.autofocus = true;
   dialog.append(title, stars, body, buttons);
