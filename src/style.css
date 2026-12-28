@@ -301,7 +301,7 @@ body {
   .play-panels { grid-area: 3 / 1 / 4 / 3; flex-direction: row; }
   /* Keep Chromium's scrolling panel clip on the panel, clear of the canvas above it. */
   .play-panels .visitor-panel { clip-path: inset(0 round 14px); }
-  .visitor-panel .home-picker .home-picker-options { max-height: clamp(64px, 12vh, 96px); }
+  .play-panels .visitor-panel .home-picker .home-picker-options { max-height: clamp(64px, 12vh, 96px); }
   .play-panels .game-hud { max-height: none; width: 40%; }
   .play-composition .drift-heading { flex-wrap: wrap; }
 }

@@ -43,6 +43,7 @@ test('the left home stays visible and clickable above the stacked panels', async
   test.slow();
   await page.setViewportSize({ width: 500, height: 800 });
   await reachPebble(page);
+  await expect(pickerNightfall(page)).toBeInViewport({ ratio: 1 });
   const left = hex(-1, -1);
   const p = await pointAt(page, left.q, left.r);
   // A clipped canvas still accepts a click. Check the rendered home as well.
