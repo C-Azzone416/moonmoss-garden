@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { plantOffered, traversalKey } from './garden-route';
+import { heartsFor, preview } from '../../src/rules';
+import { heartsText } from '../../src/game/heart-reasons';
+import { nameGardenVisitors } from '../../src/game/garden-choice';
+import { pointAt } from './board-point';
+import { openGarden, pinSeeds } from './garden-open';
+import { routeFor } from './garden-oracle';
+import { expectHomes, homeRadio, pickerNightfall, plantOffered, replayRoute, traversalKey } from './garden-route';
 
 test('Tutorial residents have a keyboard disclosure that stays closed during Nightfall', async ({ page, browserName }) => {
   test.slow();
@@ -44,3 +50,67 @@ test('Tutorial residents have a keyboard disclosure that stays closed during Nig
   await expect(page.locator('.resident-token:enabled')).toHaveCount(2);
   await expect(panel).toBeHidden();
 });
+
+for (const [size, seed, index, person] of [['small', 1, 2, 'Pip'], ['medium', 0, 2, 'Pebble']] as const) {
+  test(`${size} keeps ${person} separate from aiming, planting and home choice`, async ({ page }, info) => {
+    test.slow();
+    const { steps, nights } = routeFor(size, seed);
+    await pinSeeds(page, [seed]);
+    await openGarden(page, size, false);
+    await replayRoute(page, steps.slice(0, index), undefined, steps.length);
+    const { before, planted } = nights[index], step = steps[index];
+    const residents = nameGardenVisitors(before.island).visitors;
+    const resident = before.residents.find(c => residents.find(v => v.id === c.id)?.name === person)!;
+    const current = heartsFor(resident, before.board, before.residents);
+    const next = heartsFor(resident, planted.board, planted.residents);
+    // Pip gains with the tile. Pebble loses only if Bell settles next door.
+    expect(next - current).toBe(size === 'small' ? 1 : 0);
+    const prediction = preview(before, step.slot!, { pod: before.drift.pods[step.slot!], anchor: step.anchor!, direction: step.direction! });
+    const change = prediction.residents.find(c => c.id === resident.id)!;
+    expect(change.after - current).toBe(size === 'small' ? 1 : -1);
+    const tray = page.locator('.drift-tray'), panel = page.locator('.resident-inspector');
+    const token = page.getByRole('button', { name: new RegExp('^Inspect ' + person + ',') });
+    await page.locator('.pod-card').nth(step.slot!).click();
+    for (let i = 0; i < step.direction!; i++) await page.keyboard.press('r');
+    const offers = await tray.getAttribute('data-offers');
+    const recap = page.locator('.arrival-report').first();
+    await expect(recap).toBeVisible();
+    const spot = await pointAt(page, resident.hex.q, resident.hex.r);
+    await page.mouse.move(spot.x, spot.y);
+    await expect(token).toHaveCSS('cursor', 'pointer');
+    await expect(panel).toBeHidden();
+    await page.mouse.click(spot.x, spot.y);
+    await expect(panel.locator('h2')).toHaveText(`${person} · ${heartsText(current)}`);
+    await expect(recap).toBeHidden();
+    await expect(tray).toHaveAttribute('data-selected', String(step.slot));
+    await expect(tray).toHaveAttribute('data-direction', String(step.direction));
+    await expect(tray).toHaveAttribute('data-offers', offers!);
+    await expect(tray).toHaveAttribute('data-locked', 'false');
+    const aim = await pointAt(page, step.anchor!.q, step.anchor!.r);
+    await page.mouse.move(aim.x, aim.y);
+    await expect(panel.locator('.resident-preview')).toContainText(heartsText(change.after));
+    await expect(page.locator('.visitor-panel')).toContainText(`${person}: ${current} → ${change.after}`);
+    await page.screenshot({ path: info.outputPath('inspect-aim.png') });
+    await page.mouse.click(aim.x, aim.y);
+    await expect(panel).toBeHidden();
+    await token.click();
+    await expect(panel.locator('h2')).toHaveText(`${person} · ${heartsText(next)}`);
+    if (next !== current) await expect(panel).toContainText(`Undo would bring ${person} back to ${heartsText(current)}`);
+    else await expect(panel).toContainText('Bell next door');
+    await expectHomes(page, nights[index].homes);
+    await expect(pickerNightfall(page)).toBeDisabled();
+    await homeRadio(page, step.home!).check();
+    await expect(panel).toBeHidden();
+    await token.click();
+    await expect(homeRadio(page, step.home!)).toBeChecked();
+    await expect(page.locator('.home-picker-summary')).toContainText(`${person}: ${heartsText(current)} → ${heartsText(change.after)}`);
+    await expect(pickerNightfall(page)).toBeInViewport({ ratio: 1 });
+    await expect(pickerNightfall(page)).toBeEnabled();
+    await token.click();
+    await expect(panel).toBeHidden();
+    await page.locator('.undo').click();
+    await token.click();
+    await expect(panel.locator('h2')).toHaveText(`${person} · ${heartsText(current)}`);
+    await expect(page.locator('.home-picker')).toBeHidden();
+  });
+}

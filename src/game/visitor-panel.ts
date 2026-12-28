@@ -86,11 +86,12 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
     }
   }
   details.push(...departedNotes(state));
+  const reportStart = details.length;
   if (message && !preview?.dawn) details.push(...message.split('\n'));
   if (!preview && entries.length && !message && !homePickerOwnsPrompt(state)) {
     details.push('Place a pod to preview tonight.');
   }
-  return { entries, details };
+  return { entries, details, reportStart };
 }
 
 export function createVisitorPanel(initial: GameState, preview?: PanelPreview | null): {
@@ -106,7 +107,7 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
   element.append(lineup, outcome);
   let lastDetails: string[] = [];
   const update = (state: GameState, nextPreview?: PanelPreview | null, message?: string) => {
-    const { entries, details } = visitorPanelContent(state, nextPreview, message);
+    const { entries, details, reportStart } = visitorPanelContent(state, nextPreview, message);
     lineup.replaceChildren();
     const heading = document.createElement('h2');
     heading.textContent = 'Visitors';
@@ -138,8 +139,9 @@ export function createVisitorPanel(initial: GameState, preview?: PanelPreview | 
     // Keep the live region mounted and avoid repeating an unchanged prediction.
     if (details.length === lastDetails.length && details.every((line, i) => line === lastDetails[i])) return;
     lastDetails = details;
-    outcome.replaceChildren(...details.map(detail => {
+    outcome.replaceChildren(...details.map((detail, i) => {
       const paragraph = document.createElement('p');
+      if (message && !state.history.length && i >= reportStart) paragraph.className = 'arrival-report';
       paragraph.textContent = detail;
       return paragraph;
     }));
