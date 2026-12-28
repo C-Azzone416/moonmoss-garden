@@ -105,7 +105,7 @@ export function createDriftTray(initial: EveningController, update: (state: Even
     tray.dataset.offers = JSON.stringify(model.offers.map(offer => offer.id));
     // With no pod to plant, the next step outranks the last night's report (the visitor panel keeps it).
     const summary = message && !model.dawn && (busy || !model.noFit) ? message : model.status;
-    const footprint = footprintDescription(state);
+    const footprint = model.noFit ? '' : footprintDescription(state);
     if (footprint) {
       const detail = document.createElement('span');
       detail.className = 'footprint-description';
@@ -149,6 +149,7 @@ export function createDriftTray(initial: EveningController, update: (state: Even
         button.classList.add('has-chime'); button.appendChild(chip);
       }
       button.addEventListener('click', event => {
+        if (button.disabled || !offers.contains(button)) return;
         const keyboardSelection = event.detail === 0 && document.activeElement === button;
         const next = select(state, i); if (next !== state) update(next, keyboardSelection);
       });
@@ -176,7 +177,16 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   render();
   return { element: tray, setBusy(value: boolean) { busy = value; render(); },
     /** Only the no-fit status depends on the home choice; other statuses are left alone. */
-    setHomeChosen(value: boolean) { if (value === homeChosen) return; homeChosen = value; if (noFitModel(state)) render(); },
-    update(next: EveningController, message?: string) { state = next; render(message); },
+    setHomeChosen(value: boolean) {
+      if (value === homeChosen) return;
+      homeChosen = value;
+      const model = noFitModel(state);
+      if (model && !busy) status.textContent = noFitStatus(model, value);
+    },
+    update(next: EveningController, message?: string) {
+      if (state.game !== next.game) homeChosen = false;
+      state = next;
+      render(message);
+    },
     destroy() { window.removeEventListener('keydown', keydown); window.removeEventListener('contextmenu', contextmenu); tray.remove(); } };
 }

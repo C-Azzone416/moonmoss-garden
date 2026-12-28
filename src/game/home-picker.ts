@@ -110,6 +110,8 @@ export function chosenSummary(game: GameState, model: HomePickerModel, chosen: H
 let pickerId = 0;
 
 export interface HomePickerOptions {
+  /** The tray explains the next step, including a no-home departure. */
+  readonly statusId: string;
   onChoose(home: Hex): void;
   /** The picker's own Nightfall button is the one used in choose mode, planted or no-fit. */
   onNightfall(): void;
@@ -177,6 +179,8 @@ export function createHomePicker(options: HomePickerOptions) {
       const text = state.summary ?? '';
       if (summary.textContent !== text) summary.textContent = text;
       nightfall.hidden = false;
+      if (model.reason === 'no-fit') nightfall.setAttribute('aria-describedby', options.statusId);
+      else nightfall.removeAttribute('aria-describedby');
       nightfall.disabled = busy || (model.required && !chosen);
     },
     /** Focus the first choice (or the checked one) for a new keyboard flow. */

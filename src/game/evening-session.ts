@@ -79,7 +79,8 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   // One authoritative home choice, owned here. It lives only while it is still an eligible home on the
   // same board and night, so Undo, replanting, Nightfall and remounting all start with nothing chosen.
   let home: Hex | null = null, homeBoard = state.game.board, homeNight = state.game.night, focusHomes = false;
-  const picker = createHomePicker({ onChoose: choose, onNightfall: nightfall });
+  const statusId = `garden-placement-status-${++boardStatusId}`;
+  const picker = createHomePicker({ onChoose: choose, onNightfall: nightfall, statusId });
   function choose(at: Hex) {
     if (destroyed || animating) return;
     const next = reconcileHome(homePickerModel(state.game), at);
@@ -133,7 +134,6 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     skipping = enabled;
     if (enabled) { cancelSettle(); driver.skip(); }
   });
-  const statusId = `garden-placement-status-${++boardStatusId}`;
   tray.element.querySelector('[role=status]')!.id = statusId;
   function change(next: EveningController, message?: string) {
     if (next === state && !message) return;

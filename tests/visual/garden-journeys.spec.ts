@@ -137,7 +137,7 @@ test('sparse real play exercises floats and no-fit without changing shipped rule
   const departures: string[] = [];
   for (const [i, step] of route.steps.entries()) {
     if (step.slot !== null) await plantOffered(page, step);
-    else await expect(page.locator('.home-picker-note')).toContainText(/no.*fit/i);
+    else await expect(page.locator('.drift-status')).toContainText('No pod fits tonight.');
     if (!step.home) {
       await expect(page.locator('.home-picker input')).toHaveCount(0);
       departures.push(`${visitors[i].name} left because`);
