@@ -1,5 +1,5 @@
 import type { EveningController } from './evening-controller';
-import { noPodFits } from '../rules/pods';
+import { homePickerModel } from './home-picker';
 import { CHIME_MARK, DAWN_HINT, TERRAIN_MARKS } from './drift-tray';
 
 export const GOAL = 'Add a piece each night, then see which critters settle.';
@@ -24,7 +24,7 @@ export function firstRunHint(state: EveningController): string | null {
 /** The home picker owns the next step once planting is done or no pod fits. */
 function chooseHint({ game, selection }: EveningController): string | null {
   if (game.history.length) return 'Undo to try again.';
-  if (noPodFits(game.board, game.drift.pods)) return null;
+  if (homePickerModel(game)) return null;
   if (!selection) return 'Plant a pair or trio next to the garden, then choose a home.';
   const cells = game.drift.pods[selection.slot].extension ? 3 : 2;
   return `Cover ${cells} empty spots. At least one must touch your garden.`;

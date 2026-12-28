@@ -20,12 +20,13 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     settle(hexes: readonly Hex[]): { cancel(): void };
     addNightfallOverlay?(view: Container): void;
     /** Optional home markers for choose-settlement islands. */
-    setHomes?(candidates: readonly Hex[], chosen: Hex | null): void;
+    setHomes?(candidates: readonly Hex[], chosen: Hex | null, glow?: boolean): void;
     homeAt?(global: { x: number; y: number } | null): Hex | null;
   }, options: { clock?: MotionClock<number>; reducedMotion?: () => boolean;
     /** Called after every authoritative state change (and once at mount) so other views can follow the rules state. */
     onChange?: (state: EveningController, message?: string) => void } = {}) {
   let state = initial;
+  const originalCursor = canvas.style.cursor;
   const attributes = ['tabindex', 'role', 'aria-label', 'aria-describedby'] as const;
   const originalAttributes = new Map(attributes.map(name => [name, canvas.getAttribute(name)]));
   function restoreAttributes() {
@@ -78,7 +79,8 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   // One authoritative home choice, owned here. It lives only while it is still an eligible home on the
   // same board and night, so Undo, replanting, Nightfall and remounting all start with nothing chosen.
   let home: Hex | null = null, homeBoard = state.game.board, homeNight = state.game.night, focusHomes = false;
-  const picker = createHomePicker({ onChoose: choose, onNightfall: nightfall });
+  const statusId = `garden-placement-status-${++boardStatusId}`;
+  const picker = createHomePicker({ onChoose: choose, onNightfall: nightfall, statusId });
   function choose(at: Hex) {
     if (destroyed || animating) return;
     const next = reconcileHome(homePickerModel(state.game), at);
@@ -95,6 +97,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (homePickerModel(state.game)) picker.focus();
     else tray.element.querySelector<HTMLButtonElement>('button.pod-card:enabled')?.focus();
   }
+  function setCursor(overHome: boolean) { canvas.style.cursor = overHome ? 'pointer' : originalCursor; }
   /** Re-sync the picker and board markers. Never moves focus unless asked. */
   let homesKey = '';
   function refreshHomes(focus = false) {
@@ -106,7 +109,9 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     if (key !== homesKey) {
       homesKey = key;
       picker.update(model, home, { busy: animating, summary: model && home ? chosenSummary(state.game, model, home) : '' });
-      board.setHomes?.(model && !animating ? model.homes.map(h => h.at) : [], home);
+      board.setHomes?.(model && !animating ? model.homes.map(h => h.at) : [], home, model?.reason === 'no-fit');
+      tray.setHomeChosen(!!home);
+      if (!model || animating) setCursor(false);
     }
     // A keyboard plant hands focus to the picker even with no eligible home (its own Nightfall is the fallback),
     // because restoring the canvas's default tabindex would otherwise drop it.
@@ -129,7 +134,6 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     skipping = enabled;
     if (enabled) { cancelSettle(); driver.skip(); }
   });
-  const statusId = `garden-placement-status-${++boardStatusId}`;
   tray.element.querySelector('[role=status]')!.id = statusId;
   function change(next: EveningController, message?: string) {
     if (next === state && !message) return;
@@ -151,6 +155,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   function accepts(e: PointerEvent) { return activePointer === null ? e.pointerType === 'mouse' : e.pointerId === activePointer; }
   function move(e: PointerEvent) {
     if (animating || !accepts(e)) return;
+    setCursor(!!homePickerModel(state.game)?.required && !!board.homeAt?.(point(e)));
     mouseAimed = e.pointerType === 'mouse' && !!state.selection;
     change(board.snap(state, point(e)));
   }
@@ -181,6 +186,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   function clear(e: PointerEvent) {
     if (animating || !accepts(e)) return;
     if (e.type === 'pointercancel') mouseAimed = false;
+    setCursor(false);
     activePointer = null; change(board.snap(state, null));
   }
   function focus() { if (!animating) change(focusFootprint(state)); }
@@ -225,7 +231,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   return { element: tray.element, homes: picker.element, shell: shell.element, get state() { return state; }, get home() { return home; }, destroy() {
     if (destroyed) return;
     destroyed = true;
-    cancelSettle(); driver.dispose(); overlay?.destroy(); overlay = undefined;
+    cancelSettle(); setCursor(false); driver.dispose(); overlay?.destroy(); overlay = undefined;
     window.removeEventListener('keydown', recoverAim);
     canvas.removeEventListener('focus', focus); canvas.removeEventListener('keydown', keydown); restoreAttributes();
     canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerdown', down);

@@ -75,14 +75,20 @@ export function nightfallGate(game: GameState, chosen: Hex | null):
   return game.history.length ? { ok: true } : { ok: false, reason: 'Plant a pod first.' };
 }
 
-/** Prompt for the status line while a choice is outstanding. */
-export function homePrompt(model: HomePickerModel): string {
-  if (!model.homes.length) {
-    const lead = model.reason === 'no-fit' ? 'None of these pods fit, and ' : '';
-    return `${lead}${model.reason === 'no-fit' ? model.visitor : sentence(model.visitor)} has no free home and will float away. Press Nightfall.`;
-  }
-  // The legend says whose home is being chosen and the tray says the pod is planted; only no-fit needs explaining.
-  return `${model.reason === 'no-fit' ? 'No offered pod fits. ' : ''}Press Nightfall once a home is chosen.`;
+/** The picker's short note. On no-fit the tray says the rest, so this only explains a disabled Nightfall. */
+export function homePrompt(model: HomePickerModel, chosen = false): string {
+  if (model.reason === 'no-fit') return model.homes.length && !chosen ? 'Choose a home to enable Nightfall.' : '';
+  if (!model.homes.length) return `${sentence(model.visitor)} has no free home and will float away. Press Nightfall.`;
+  // The legend says whose home is being chosen and the tray says the pod is planted.
+  return 'Press Nightfall once a home is chosen.';
+}
+
+/** The tray's next step on an evening when no offered pod can be planted. */
+export function noFitStatus(model: HomePickerModel, chosen = false): string {
+  const next = !model.homes.length ? `${sentence(model.visitor)} has no free home and will float away. Press Nightfall.`
+    : chosen ? `Home picked for ${model.visitor}. Press Nightfall.`
+    : `Pick a glowing hex or a listed home for ${model.visitor}, then press Nightfall.`;
+  return `No pod fits tonight. ${next}`;
 }
 
 /** What the chosen home would do, straight from the rules' own Nightfall. Null when nothing is chosen. */
@@ -104,6 +110,8 @@ export function chosenSummary(game: GameState, model: HomePickerModel, chosen: H
 let pickerId = 0;
 
 export interface HomePickerOptions {
+  /** The tray explains the next step, including a no-home departure. */
+  readonly statusId: string;
   onChoose(home: Hex): void;
   /** The picker's own Nightfall button is the one used in choose mode, planted or no-fit. */
   onNightfall(): void;
@@ -150,6 +158,10 @@ export function createHomePicker(options: HomePickerOptions) {
       return input;
     });
     list.replaceChildren(...inputs.map(input => input.parentElement!));
+    // A previous night's choice can leave the new best home above the list viewport.
+    list.scrollTop = 0;
+    // On no-fit the note sits below the scrolling choices, so the reason stays beside Nightfall.
+    element.insertBefore(note, model.reason === 'no-fit' ? nightfall : list);
   }
 
   return {
@@ -161,13 +173,16 @@ export function createHomePicker(options: HomePickerOptions) {
       if (!model) { if (signature) { list.replaceChildren(); inputs = []; signature = ''; } summary.textContent = ''; nightfall.hidden = true; return; }
       if (model.signature !== signature) rebuild(model);
       legend.textContent = model.homes.length ? `Choose tonight's home for ${model.visitor}` : `${model.visitor} has nowhere to settle`;
-      note.textContent = homePrompt(model);
+      note.textContent = homePrompt(model, !!chosen);
+      note.hidden = !note.textContent;
       const key = chosen ? hexKey(chosen) : null;
       model.homes.forEach((home, i) => { inputs[i].checked = home.key === key; inputs[i].disabled = busy; });
       element.disabled = busy;
       const text = state.summary ?? '';
       if (summary.textContent !== text) summary.textContent = text;
       nightfall.hidden = false;
+      if (model.reason === 'no-fit') nightfall.setAttribute('aria-describedby', options.statusId);
+      else nightfall.removeAttribute('aria-describedby');
       nightfall.disabled = busy || (model.required && !chosen);
     },
     /** Focus the first choice (or the checked one) for a new keyboard flow. */

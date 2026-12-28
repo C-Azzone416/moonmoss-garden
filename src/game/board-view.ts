@@ -141,7 +141,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
     },
     hover(global: { x: number; y: number } | null) { return content.hover(global); },
     /** Mark the eligible homes (and the chosen one). Pass [] to clear. Presentation only; the rules own eligibility. */
-    setHomes(candidates: readonly Hex[], chosen: Hex | null = null) {
+    setHomes(candidates: readonly Hex[], chosen: Hex | null = null, glow = false) {
       homeKeys = new Set(candidates.map(hexKey));
       if (!candidates.length) {
         homeLayer?.destroy({ children: true });
@@ -157,9 +157,17 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
         const picked = !!chosen && hexKey(chosen) === hexKey(hex);
         const marker = new Graphics({ label: picked ? 'home-marker-chosen' : 'home-marker' });
         const p = hexCenter(hex, SIZE);
-        marker.poly(hexCorners(SIZE - 4)).stroke({ color: PALETTE.ink, width: picked ? 4 : 2.5, alpha: picked ? 1 : 0.75 });
-        if (picked) marker.poly(hexCorners(SIZE - 4)).fill({ color: PALETTE.cream, alpha: 0.35 });
-        else marker.circle(0, 0, 5).fill({ color: PALETTE.ink, alpha: 0.6 });
+        if (glow) {
+          // No pod to aim tonight: a gold ring edged in ink leaves the terrain mark clear. The pick adds a second ring.
+          if (picked) marker.poly(hexCorners(SIZE - 4)).fill({ color: PALETTE.cream, alpha: 0.35 });
+          marker.poly(hexCorners(SIZE - 5)).stroke({ color: PALETTE.ink, width: picked ? 10 : 7 });
+          marker.poly(hexCorners(SIZE - 5)).stroke({ color: PALETTE.chime, width: picked ? 5 : 3.5 });
+          if (picked) marker.poly(hexCorners(SIZE - 13)).stroke({ color: PALETTE.ink, width: 2.5 });
+        } else {
+          marker.poly(hexCorners(SIZE - 4)).stroke({ color: PALETTE.ink, width: picked ? 4 : 2.5, alpha: picked ? 1 : 0.75 });
+          if (picked) marker.poly(hexCorners(SIZE - 4)).fill({ color: PALETTE.cream, alpha: 0.35 });
+          else marker.circle(0, 0, 5).fill({ color: PALETTE.ink, alpha: 0.6 });
+        }
         marker.position.set(p.x, p.y);
         homeLayer.addChild(marker);
       }
