@@ -8,6 +8,7 @@ import { eveningController, livePreview } from './evening-controller';
 import { createEveningSession } from './evening-session';
 import { createGameHud } from './game-hud';
 import { createDawnDialog } from './dawn-dialog';
+import { createResidentInspector } from './resident-inspector';
 import { createVisitorPanel, plantedMessage } from './visitor-panel';
 
 /** After Nightfall: who arrived, why they have their hearts, and one change that would have helped. */
@@ -32,14 +33,14 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   composition.className = `play-composition${random ? ' random-garden' : ''}`;
   const slot = document.createElement('div');
   slot.className = 'board-slot';
-  slot.setAttribute('aria-hidden', 'true');
   const panels = document.createElement('aside');
   panels.className = 'play-panels';
   const dawn = createDawnDialog({ onRestart, onNew: options.onNew, onPicker: options.onPicker, onClose: () => hud.results.focus() });
   const hud = createGameHud(initial.game, () => dawn.show(session.state.game), random ? options.seed : undefined);
   const visitors = createVisitorPanel(initial.game);
   visitors.element.classList.add('visitor-panel');
-  panels.append(visitors.element, hud.element);
+  const inspector = createResidentInspector(slot, island.bounds, hud.element);
+  panels.append(visitors.element, hud.element, inspector.panel);
   function updateSky(game: GameState) {
     if (!random) return;
     const sky = game.phase === 'dawn' ? 'dawn' : game.night === 1 ? 'dusk' : game.night === game.island.shape.nights ? 'late-night' : 'moonlight';
@@ -50,6 +51,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
   updateSky(initial.game);
   let lastGame = initial.game, report: string | undefined, dawnShown = false;
   const session = createEveningSession(initial, app.canvas, app.screen, island, {
+    onMotion: inspector.setBusy,
     onChange(state) {
       const game = state.game;
       if (game !== lastGame) {
@@ -65,6 +67,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
         island.showLanding(prediction.visitor.at, game.island.visitors[game.night - 1].kind);
       }
       visitors.update(game, prediction, report);
+      inspector.update(game, prediction);
       // Dawn results open once per run; the HUD's Dawn results button reopens them.
       if (game.phase === 'dawn' && !dawnShown) { dawnShown = true; dawn.show(game); }
     },
@@ -90,6 +93,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
     const b = island.bounds;
     const scale = Math.min(rect.width * sx / (b.maxX - b.minX), rect.height * sy / (b.maxY - b.minY), 3);
     island.view.scale.set(scale);
+    inspector.layout(rect.width * sx / scale, rect.height * sy / scale);
     island.view.position.set((rect.left - canvas.left + rect.width / 2) * sx - (b.minX + b.maxX) / 2 * scale,
       (rect.top - canvas.top + rect.height / 2) * sy - (b.minY + b.maxY) / 2 * scale);
   }
@@ -111,6 +115,7 @@ export function mountPlayRun(app: Application, stage: Container, overlay: HTMLEl
       window.removeEventListener('resize', layout);
       dawn.destroy();
       session.destroy();
+      inspector.destroy();
       hud.destroy();
       visitors.destroy();
       if (random) { delete document.body.dataset.hollowSky; options.setDawnAtmosphere?.(false); }

@@ -6,7 +6,7 @@ import { FIRST_PLAYABLE_ISLAND } from '../../src/content/first-playable';
 
 const kinds: CritterKind[] = ['roly-poly', 'axolotl', 'goat-kid', 'tortoise'];
 const state = (night = 1) => ({
-  phase: 'evening', night,
+  phase: 'evening', night, history: [],
   island: { shape: FIRST_PLAYABLE_ISLAND.shape, visitors: kinds.map((kind, i) => ({ id: String(i), kind })) },
   // Every earlier visitor settled, so no departure notes; 'resident' is an extra settled tortoise.
   residents: [{ id: 'resident', kind: 'tortoise', hex: { q: 0, r: 0 } }, ...kinds.slice(0, night - 1).map((kind, i) => ({ id: String(i), kind, hex: { q: 9, r: i } }))],
@@ -116,6 +116,7 @@ it('uses text nodes, updates, and removes its semantic section', () => {
     expect(next.children[1].children).toHaveLength(1); // wishes are stated once, on the visitor's own night
     panel.update(state(2), null, '<img src=x>');
     expect(root.children[1]).toBe(live);
+    expect(live.children[0].className).toBe('arrival-report');
     expect(live.children[0].textContent).toBe('<img src=x>');
     expect(live.children[0].children).toHaveLength(0);
     panel.destroy();

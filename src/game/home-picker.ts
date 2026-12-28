@@ -7,6 +7,7 @@ import { noPodFits } from '../rules/pods';
 import { heartsText } from './heart-reasons';
 import { planNightfall } from './nightfall-motion';
 import { cellName } from './placement-fit';
+import { residentName } from './resident-detail';
 
 export interface HomeOption { readonly at: Hex; readonly hearts: number; readonly key: string; readonly label: string }
 export interface HomePickerModel {
@@ -99,8 +100,8 @@ export function chosenSummary(game: GameState, model: HomePickerModel, chosen: H
   const plan = planNightfall(game, home);
   const parts = [`${model.visitor} would settle at ${option.label}.`];
   for (const change of plan.residents) {
-    const name = game.residents.find(r => r.id === change.id);
-    const visitor = name ? (game.island.visitors.find(v => v.id === name.id)?.name ?? CRITTERS[name.kind].nickname) : change.id;
+    const resident = game.residents.find(r => r.id === change.id);
+    const visitor = resident ? residentName(game, resident) : change.id;
     parts.push(`${visitor}: ${heartsText(change.before)} → ${heartsText(change.after)}.`);
   }
   if (plan.finalState.phase === 'dawn') parts.push(`Final score would be ${dawnScore(plan.finalState).total}.`);

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { generateGarden } from '../../src/content/certified-garden';
 import { nameGardenVisitors } from '../../src/game/garden-choice';
-import { preview, legalPlacements } from '../../src/rules';
+import { heartsText } from '../../src/game/heart-reasons';
+import { heartsFor, preview, legalPlacements } from '../../src/rules';
 import { pointAt } from './board-point';
 import { keyPlan, routeFor, sparseRoute } from './garden-oracle';
 import { enlargeText, openGarden, pinSeeds, readSeed, sizeButton } from './garden-open';
@@ -72,7 +73,18 @@ for (const [size, cells, count] of [['small', 11, 4], ['medium', 16, 6], ['large
     await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', 'dawn');
     await expect(page.locator('body')).toHaveCSS('background-image', /radial-gradient/);
     await page.screenshot({ path: info.outputPath(`${size}-dawn.png`) });
+    await page.keyboard.press('Escape');
+    const last = route.final.residents.at(-1)!;
+    const point = await pointAt(page, last.hex.q, last.hex.r);
+    await page.mouse.click(point.x, point.y);
+    const panel = page.getByRole('region', { name: 'Settled visitor' });
+    await expect(panel.locator('h2')).toHaveText(`${content.visitors.at(-1)!.name} · ${heartsText(heartsFor(last, route.final.board, route.final.residents))}`);
+    await expect(panel).toContainText('Hearts are final at Dawn.');
+    await panel.getByRole('button', { name: 'Close visitor details' }).click();
+    await expect(page.locator('.resident-token').last()).toBeFocused();
+    await page.getByRole('button', { name: 'Dawn results' }).click();
     await dialog.getByRole('button', { name: 'Same garden', exact: true }).click();
+    await expect(page.locator('.resident-token, .resident-mark')).toHaveCount(0);
     await expect(page.locator('body')).toHaveAttribute('data-hollow-sky', 'dusk');
     expect(await readSeed(page)).toBe(17);
     expect(await offers()).toEqual(opening);

@@ -35,6 +35,8 @@ export function heartInputs(board: Board, critters: readonly Critter[], at: Hex)
 }
 
 const MAX = 3;
+/** How many more joined Moss hexes reach the next heart (zero at the cap). */
+export const mossToNextHeart = (patch: number) => patch >= MAX * 2 ? 0 : 2 - patch % 2;
 const clamp = (n: number) => Math.max(0, Math.min(MAX, n));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const heartsText = (n: number) => plural(n, 'heart');
@@ -62,9 +64,9 @@ export const HEART_RULES: Readonly<Record<CritterKind, HeartRule>> = {
     gives: '+1 heart per 2 hexes in its moss patch, up to 3.',
     because: i => `its moss patch is ${plural(i.patch, 'hex', 'hexes')}`,
     tip: (i, name) => {
-      const hearts = clamp(Math.floor(i.patch / 2));
-      if (hearts >= MAX) return null;
-      return `${plural(2 * (hearts + 1) - i.patch, 'more moss hex', 'more moss hexes')} joined to ${name}'s patch (+1 heart).`;
+      const needed = mossToNextHeart(i.patch);
+      if (!needed) return null;
+      return `${plural(needed, 'more moss hex', 'more moss hexes')} joined to ${name}'s patch (+1 heart).`;
     },
   },
   axolotl: {

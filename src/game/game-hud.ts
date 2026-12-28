@@ -84,7 +84,9 @@ export function createGameHud(initial: GameState, onResults: () => void = () => 
   reference.tabIndex = 0;
   reference.setAttribute('role', 'region');
   reference.setAttribute('aria-label', 'Scoring and creature reference');
-  reference.append(explanation, key);
+  const inspect = document.createElement('p');
+  inspect.textContent = 'Click a settled visitor or Tab to it and press Enter to see what affects its hearts. Escape closes the details.';
+  reference.append(inspect, explanation, key);
   if (initial.island.shape.id.startsWith('random-')) {
     const controls = document.createElement('p');
     controls.textContent = 'Choose a pod, then cover empty spots touching your garden. Arrows move, R or right-click rotates, Enter, Space or click plants. Choose a home before Nightfall. Undo lets you try again.';

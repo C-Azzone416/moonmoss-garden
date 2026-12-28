@@ -25,7 +25,8 @@ afterEach(() => vi.clearAllMocks());
 const parts = (hud: { element: HTMLElement }) => {
   const [heading, hearts, total, stars, message, tip, help, results] = (hud.element as unknown as ElementStub).children;
   const [summary, reference] = help.children;
-  const [explanation, key] = reference.children;
+  const explanation = reference.children.find(child => child.className === 'score-explanation')!;
+  const key = reference.children.find(child => child.className === 'critter-key')!;
   return { heading, hearts, total, stars, message, tip, help, summary, explanation, key, results };
 };
 
@@ -36,6 +37,7 @@ describe('game HUD', () => {
     expect(help.attributes.open).toBeUndefined();
     expect(summary.tag).toBe('summary');
     expect(summary.textContent).toBe('How to play');
+    expect(help.text().match(/Click a settled visitor/g)).toHaveLength(1);
     expect(help.text()).not.toContain(hearts.textContent);
   });
   it('shows species names with decorative art and no conflicting visitor nicknames', () => {

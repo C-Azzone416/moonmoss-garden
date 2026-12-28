@@ -17,12 +17,13 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
   screen: { width: number; height: number }, board: {
     snap(state: EveningController, point: { x: number; y: number } | null): EveningController;
     update(state: EveningController): void;
-    settle(hexes: readonly Hex[]): { cancel(): void };
+    settle(hexes: readonly Hex[], options?: { onFinish?: () => void }): { cancel(): void };
     addNightfallOverlay?(view: Container): void;
     /** Optional home markers for choose-settlement islands. */
     setHomes?(candidates: readonly Hex[], chosen: Hex | null, glow?: boolean): void;
     homeAt?(global: { x: number; y: number } | null): Hex | null;
   }, options: { clock?: MotionClock<number>; reducedMotion?: () => boolean;
+    onMotion?: (active: boolean) => void;
     /** Called after every authoritative state change (and once at mount) so other views can follow the rules state. */
     onChange?: (state: EveningController, message?: string) => void } = {}) {
   let state = initial;
@@ -51,6 +52,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     const message = overlay?.render(frame)?.message;
     if (frame.progress === 1) {
       overlay?.destroy(); overlay = undefined; animating = false; placedSlot = null;
+      options.onMotion?.(false);
       state = eveningController(frame.plan.finalState);
       board.update(state); shell.update(state); syncKeyboardAccess(); tray.setBusy(false); tray.update(state, message ?? 'Nightfall complete.');
       refreshHomes();
@@ -73,6 +75,7 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     returnFocus = !!homePickerModel(state.game) && picker.contains(document.activeElement);
     const plan = planNightfall(state.game, gate.home);
     cancelSettle(); activePointer = null; animating = true; syncKeyboardAccess(); tray.setBusy(true); refreshHomes();
+    options.onMotion?.(true);
     overlay = createNightfallOverlay(state.game.residents); board.addNightfallOverlay?.(overlay.view);
     driver.start(plan, reduceMotion());
   }
@@ -181,7 +184,10 @@ export function createEveningSession(initial: EveningController, canvas: HTMLCan
     placedSlot = slot;
     focusHomes = byKeyboard;
     change(next);
-    if (!reduceMotion()) activeSettle = board.settle(podFootprint(candidate.placement)!.map(f => f.hex));
+    if (!reduceMotion()) {
+      options.onMotion?.(true);
+      activeSettle = board.settle(podFootprint(candidate.placement)!.map(f => f.hex), { onFinish: () => options.onMotion?.(false) });
+    }
   }
   function clear(e: PointerEvent) {
     if (animating || !accepts(e)) return;

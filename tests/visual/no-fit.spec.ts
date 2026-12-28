@@ -57,6 +57,29 @@ test('the left home stays visible and clickable above the stacked panels', async
   await expect(page.locator('.night-counter')).toHaveText('Night 6 of 6');
 });
 
+test('a scrolling inspector leaves the board painted above stacked panels', async ({ page }, info) => {
+  test.slow();
+  await page.setViewportSize({ width: 390, height: 760 });
+  await reachPebble(page);
+  await homeRadio(page, pebbleHome).check();
+  const pip = await pointAt(page, 0, 1);
+  await page.mouse.click(pip.x, pip.y);
+  await expect(page.locator('.resident-inspector h2')).toHaveText('Pip · 3 hearts');
+  await expect(page.locator('.resident-mark')).toHaveCount(8);
+  // The overlay can still accept clicks if the canvas underneath is clipped. Sample the
+  // upper-right Moss and the ink of Nib's portrait, both previously hidden by the clip.
+  const png = await page.screenshot({ path: info.outputPath('stacked-inspector.png'), scale: 'css' });
+  const [moss, nib] = await sampleDiscs(page, png, [
+    { ...await pointAt(page, 2, -2), r: 10, color: PALETTE.moss },
+    { ...await pointAt(page, 2, -1), r: 12 },
+  ], PALETTE.ink, PALETTE.cream);
+  expect(moss.match).toBeGreaterThan(moss.total / 2);
+  expect(nib.ink).toBeGreaterThan(5);
+  await expect(homeRadio(page, pebbleHome)).toBeChecked();
+  await pickerNightfall(page).click();
+  await expect(page.locator('.night-counter')).toHaveText('Night 6 of 6');
+});
+
 test('wrapped no-fit instructions stay above the cards with enlarged text', async ({ page }, info) => {
   test.slow();
   await reachPebble(page);
@@ -102,8 +125,20 @@ for (const method of ['board', 'list', 'keyboard']) {
       await expect(pickerNightfall(page)).toBeDisabled();
       if (method === 'board') {
         await page.screenshot({ path: info.outputPath('pebble-no-fit.png') });
+        // Two goat kids keep separate identities. Neither click takes Pebble's turn.
+        const inspector = page.locator('.resident-inspector');
+        for (const [name, q, r] of [['Ringo', 1, 1], ['Bell', -1, 0]] as const) {
+          const resident = await pointAt(page, q, r);
+          await page.mouse.click(resident.x, resident.y);
+          await expect(inspector.locator('h2')).toContainText(name);
+          await expect(inspector).toContainText('Goat kid');
+          await expectHomes(page, nights[4].homes);
+          await expect(pickerNightfall(page)).toBeDisabled();
+          await expect(pickerNightfall(page)).toBeInViewport({ ratio: 1 });
+        }
         const empty = await pointAt(page, 1, -1);
         await page.mouse.click(empty.x, empty.y);
+        await expect(inspector).toBeHidden();
         await expect(pickerNightfall(page)).toBeDisabled();
         const p = await pointAt(page, home.q, home.r);
         await page.mouse.move(p.x, p.y);

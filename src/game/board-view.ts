@@ -222,7 +222,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
       }
     },
     /** Animate the two or three occupied board hexes of a footprint. Call after updating the board. */
-    settle(hexes: readonly Hex[], options: { clock?: SettleClock; reducedMotion?: boolean; duration?: number } = {}) {
+    settle(hexes: readonly Hex[], options: { clock?: SettleClock; reducedMotion?: boolean; duration?: number; onFinish?: () => void } = {}) {
       const keys = hexes.map(hexKey);
       const tiles = keys.map(key => content.tiles.get(key));
       if (hexes.length < 2 || hexes.length > 3 || new Set(keys).size !== keys.length || tiles.some((tile, i) => !tile || !cellAtBoard(keys[i]))) {
@@ -251,6 +251,7 @@ export function createBoardView(board: Board, critters: readonly Critter[] = [])
         if (request !== undefined) clock.cancel(request);
         finish();
         if (active === handle) active = undefined;
+        options.onFinish?.();
       }, dispose() { handle.cancel(); } };
       active = handle;
       if (reduced || duration <= 0) { handle.cancel(); return handle; }
