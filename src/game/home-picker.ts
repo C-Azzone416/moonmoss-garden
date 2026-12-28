@@ -158,6 +158,8 @@ export function createHomePicker(options: HomePickerOptions) {
       return input;
     });
     list.replaceChildren(...inputs.map(input => input.parentElement!));
+    // A previous night's choice can leave the new best home above the list viewport.
+    list.scrollTop = 0;
     // On no-fit the note sits below the scrolling choices, so the reason stays beside Nightfall.
     element.insertBefore(note, model.reason === 'no-fit' ? nightfall : list);
   }

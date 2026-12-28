@@ -4,7 +4,7 @@ import { nameGardenVisitors } from '../../src/game/garden-choice';
 import { preview, legalPlacements } from '../../src/rules';
 import { pointAt } from './board-point';
 import { keyPlan, routeFor, sparseRoute } from './garden-oracle';
-import { openGarden, pinSeeds, readSeed, sizeButton } from './garden-open';
+import { enlargeText, openGarden, pinSeeds, readSeed, sizeButton } from './garden-open';
 import { expectHomes, finishNight, homeRadio, keyboardHomeAndNightfall, pickerNightfall, plantOffered, replayRoute, traversalKey } from './garden-route';
 
 for (const [size, cells, count] of [['small', 11, 4], ['medium', 16, 6], ['large', 21, 8]] as const) {
@@ -158,11 +158,7 @@ test('unmocked start exposes a fresh seed and matching generated opening', async
 test('enlarged text keeps placement guidance in the tray', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGarden(page, 'medium');
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    const sizes = [...document.querySelectorAll<HTMLElement>('body *')].map(e => [e, parseFloat(getComputedStyle(e).fontSize)] as const);
-    for (const [e, size] of sizes) e.style.setProperty('font-size', size * 1.5 + 'px', 'important');
-  });
+  await enlargeText(page);
   const status = page.locator('.drift-status'), board = await page.locator('.board-slot').boundingBox();
   await expect(status).toBeInViewport({ ratio: 1 });
   const step = routeFor('medium', 17).steps[0];

@@ -23,3 +23,12 @@ export async function openGarden(page: Page, size: GardenSize, seeded = true) {
 export async function readSeed(page: Page) {
   return Number((await page.locator('.garden-seed').textContent())!.replace('Seed ', ''));
 }
+
+/** Snapshot sizes first so a parent and child aren't both scaled by inheritance. */
+export async function enlargeText(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const sizes = [...document.querySelectorAll<HTMLElement>('body *')].map(e => [e, parseFloat(getComputedStyle(e).fontSize)] as const);
+    for (const [e, size] of sizes) e.style.setProperty('font-size', size * 1.5 + 'px', 'important');
+  });
+}

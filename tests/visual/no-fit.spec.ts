@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { GardenSize } from '../../src/content/certified-garden';
 import { hex, type Direction, type Hex } from '../../src/rules';
 import { pointAt } from './board-point';
-import { openGarden, pinSeeds } from './garden-open';
+import { enlargeText, openGarden, pinSeeds } from './garden-open';
 import { replaySteps } from './garden-oracle';
 import { expectHomes, homeRadio, keyboardHomeAndNightfall, pickerNightfall, replayRoute, traversalKey, type GardenMove } from './garden-route';
 
@@ -30,20 +30,40 @@ async function reachNoFit(page: Page, size: GardenSize, seed: number, steps: Gar
   return route;
 }
 
+const pebbleHome = hex(0, -2);
+const reachPebble = (page: Page) => reachNoFit(page, 'medium', 167, [
+  plant(1, 1, 1, 3, hex(1, 1)), plant(1, -2, 0, 0, hex(0, 1)),
+  plant(2, 1, 0, 1, hex(2, -1)), plant(2, 1, -2, 3, hex(-1, 0)),
+  { slot: null, home: pebbleHome }, { slot: null, home: hex(0, -1) },
+]);
+
+test('wrapped no-fit instructions stay above the cards with enlarged text', async ({ page }, info) => {
+  test.slow();
+  await reachPebble(page);
+  await page.setViewportSize({ width: 640, height: 360 });
+  await enlargeText(page);
+  const status = page.locator('.drift-status');
+  await expect(status).toBeInViewport({ ratio: 1 });
+  expect(await status.evaluate(el => {
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    const cards = document.querySelector('.drift-offers')!.getBoundingClientRect();
+    return el.scrollHeight <= el.clientHeight && text.getBoundingClientRect().bottom <= cards.top;
+  })).toBe(true);
+  await page.screenshot({ path: info.outputPath('no-fit-large-text.png') });
+});
+
 for (const method of ['board', 'list', 'keyboard']) {
   test(`Medium night 5: choose Pebble’s home by ${method} when three isolated hexes remain`, async ({ page, browserName }, info) => {
     test.setTimeout(180_000);
-    const home = hex(0, -2);
-    const { steps, nights, score } = await reachNoFit(page, 'medium', 167, [
-      plant(1, 1, 1, 3, hex(1, 1)), plant(1, -2, 0, 0, hex(0, 1)),
-      plant(2, 1, 0, 1, hex(2, -1)), plant(2, 1, -2, 3, hex(-1, 0)),
-      { slot: null, home }, { slot: null, home: hex(0, -1) },
-    ]);
+    const home = pebbleHome;
+    const { steps, nights, score } = await reachPebble(page);
     const tray = page.locator('.drift-tray'), status = page.locator('.drift-status');
     await expect(page.locator('.fill-readout')).toContainText('13 of 16');
     const offers = JSON.stringify(nights[4].before.drift.pods.map(p => p.id));
     await expect(tray).toHaveAttribute('data-offers', offers);
     await expect(status).toContainText(/hex.*listed home.*Pebble.*Nightfall/);
+    await expect(homeRadio(page, home)).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.home-picker-note')).toHaveText('Choose a home to enable Nightfall.');
     await expect(pickerNightfall(page)).toBeDisabled();
     if (method === 'keyboard') {

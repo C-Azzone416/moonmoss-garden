@@ -224,7 +224,11 @@ body {
 .random-garden .drift-offers { margin-top: 8px; }
 .random-garden .drift-status { min-height: 0; }
 /* Put the next action ahead of the disabled cards, even in a scrolling tray. */
-.drift-tray[data-no-fit="true"] { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.drift-tray[data-no-fit="true"] {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+  /* Scroll the cards before squeezing a wrapped instruction into their row. */
+  grid-auto-rows: max-content;
+}
 .drift-tray[data-no-fit="true"] .drift-status {
   grid-row: 2; margin-top: 5px; padding: 4px 8px;
   border-left: 4px solid var(--chime); border-radius: 4px;
