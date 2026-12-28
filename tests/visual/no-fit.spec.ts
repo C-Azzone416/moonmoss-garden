@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { GardenSize } from '../../src/content/certified-garden';
+import { PALETTE } from '../../src/game/palette';
 import { hex, type Direction, type Hex } from '../../src/rules';
 import { pointAt } from './board-point';
 import { enlargeText, openGarden, pinSeeds } from './garden-open';
 import { replaySteps } from './garden-oracle';
 import { expectHomes, homeRadio, keyboardHomeAndNightfall, pickerNightfall, replayRoute, traversalKey, type GardenMove } from './garden-route';
+import { sampleDiscs } from './render-evidence';
 
 // Real moves in seeded gardens. Only the seed is pinned. replaySteps rejects a skip if any pod fits.
 const plant = (slot: number, q: number, r: number, direction: Direction, home?: Hex): GardenMove =>
@@ -36,6 +38,23 @@ const reachPebble = (page: Page) => reachNoFit(page, 'medium', 167, [
   plant(2, 1, 0, 1, hex(2, -1)), plant(2, 1, -2, 3, hex(-1, 0)),
   { slot: null, home: pebbleHome }, { slot: null, home: hex(0, -1) },
 ]);
+
+test('the left home stays visible and clickable above the stacked panels', async ({ page }, info) => {
+  test.slow();
+  await page.setViewportSize({ width: 500, height: 800 });
+  await reachPebble(page);
+  const left = hex(-1, -1);
+  const p = await pointAt(page, left.q, left.r);
+  // A clipped canvas still accepts a click. Check the rendered home as well.
+  const png = await page.screenshot({ path: info.outputPath('narrow-pebble.png'), scale: 'css' });
+  const [moss] = await sampleDiscs(page, png, [{ ...p, r: 16, color: PALETTE.moss }], PALETTE.ink, PALETTE.cream);
+  expect(moss.match).toBeGreaterThan(moss.total / 2);
+  await page.mouse.click(p.x, p.y);
+  await expect(homeRadio(page, left)).toBeChecked();
+  await expect(pickerNightfall(page)).toBeEnabled();
+  await pickerNightfall(page).click();
+  await expect(page.locator('.night-counter')).toHaveText('Night 6 of 6');
+});
 
 test('wrapped no-fit instructions stay above the cards with enlarged text', async ({ page }, info) => {
   test.slow();
