@@ -72,7 +72,7 @@ body {
 .pod-half + .pod-half { margin-left: -2px; }
 .pod-half.moss { background: var(--moss); } .pod-half.pond { background: var(--pond); } .pod-half.moonflower { background: var(--moonflower); }
 .drift-status { display: block; margin-top: 10px; font-size: 14px; }
-.drift-status .footprint-description {
+.drift-status .footprint-description, .resident-mark-list {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 @media (max-width: 650px) {

@@ -7,6 +7,7 @@ import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
 import { departedNotes, habitatText, HEART_RULES, heartsText } from './heart-reasons';
 import { homePickerModel } from './home-picker';
 import { cellName } from './placement-fit';
+import { residentName } from './resident-detail';
 
 type PrefIcon = Terrain | 'chime';
 const earnIcons: Record<CritterKind, readonly PrefIcon[]> = { 'roly-poly': ['moss'], axolotl: ['pond'], 'goat-kid': ['chime'], tortoise: [] };
@@ -81,7 +82,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
       const before = now.get(resident.id)!;
       const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
       if (choose && after === before) continue;
-      details.push(`${state.island.visitors.find(v => v.id === resident.id)?.name ?? CRITTERS[resident.kind].nickname}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
+      details.push(`${residentName(state, resident)}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
     }
   }
   details.push(...departedNotes(state));
