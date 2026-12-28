@@ -55,6 +55,10 @@ for (const method of ['board', 'list', 'keyboard']) {
       await page.keyboard.press('r');
       await expect(tray).toHaveAttribute('data-selected', 'none');
       await expect(tray).toHaveAttribute('data-direction', 'none');
+      // The tray can hide a stale selection. A live one also intercepts right-click to rotate.
+      const menuAllowed = await page.locator('canvas').evaluate(canvas =>
+        canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      expect(menuAllowed).toBe(true);
       await expect(pickerNightfall(page)).toBeDisabled();
       if (method === 'board') {
         await page.screenshot({ path: info.outputPath('pebble-no-fit.png') });

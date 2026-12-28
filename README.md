@@ -16,7 +16,7 @@ Choose a pod from the drift and place it on empty hexes touching the planted gar
 
 The three-night Tutorial settles each visitor automatically in its best eligible home. In Small, Medium, and Large gardens, pods can cover two or three hexes. After planting, choose an eligible home for the visitor before Nightfall. Residents stay put, and their hearts change with the garden.
 
-If no pod fits in any rotation, the tray disables the pods and Rotate. Pick a gold-outlined hex on the board or a home in the list, then press Nightfall. If there’s no eligible home, press Nightfall directly. The visitor will float away.
+If no pod fits in any rotation, the tray disables the pods and Rotate. Pick a hex with a glowing gold outline or a home in the list, then press Nightfall. Whether you planted or no pod fit, a visitor with no eligible home floats away when you press Nightfall.
 
 At dawn, hearts and the largest moss patch contribute points, with a full-moon bonus when every visitor has a heart. Random gardens have certified star targets and require all but one hex planted for the third star. Tutorial has no fill requirement. At dawn, Same garden replays the original seed, draws, visitors and targets. New garden starts the same size with a fresh seed. Tutorial offers Restart. Garden picker returns to the choices. The seed is inside How to play. URLs never override it. No progress or seed is stored.
 
