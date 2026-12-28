@@ -48,6 +48,7 @@ export function createResidentInspector(slot: HTMLElement, bounds: { minX: numbe
   detail.setAttribute('aria-atomic', 'true');
   const forecast = document.createElement('p');
   forecast.className = 'resident-preview';
+  forecast.id = panel.id + '-preview';
   panel.append(dismiss, detail, forecast);
   let game: GameState, preview: Preview | null;
   let open: { button: HTMLButtonElement; resident: Critter; hearts: number } | undefined;
@@ -80,7 +81,8 @@ export function createResidentInspector(slot: HTMLElement, bounds: { minX: numbe
     const { name, hearts, reason, advice, marks } = residentDetail(game, resident);
     open = { button, resident, hearts };
     button.setAttribute('aria-expanded', 'true');
-    button.setAttribute('aria-describedby', detail.id);
+    // The Visitors live region already announces every aim. Include it here for re-reading.
+    button.setAttribute('aria-describedby', `${detail.id} ${forecast.id}`);
     const title = document.createElement('h2');
     title.append(createCritterIcon(resident.kind, true), `${name} · ${heartsText(hearts)}`);
     const location = document.createElement('strong');

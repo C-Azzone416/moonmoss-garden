@@ -82,7 +82,7 @@ export function visitorPanelContent(state: GameState, preview?: PanelPreview | n
       const before = now.get(resident.id)!;
       const after = preview.residents.find(c => c.id === resident.id)?.after ?? before;
       if (choose && after === before) continue;
-      details.push(`${residentName(state, resident)}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${after} hearts (${signed(after - before)})`}.`);
+      details.push(`${residentName(state, resident)}: ${after === before ? `${heartsText(before)} (no change)` : `${before} → ${heartsText(after)} (${signed(after - before)})`}.`);
     }
   }
   details.push(...departedNotes(state));

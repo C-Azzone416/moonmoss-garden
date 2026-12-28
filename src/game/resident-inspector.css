@@ -20,6 +20,7 @@
 .play-panels .resident-inspector { max-height: 44%; overflow-wrap: anywhere; line-height: 1.25; }
 .resident-inspector h2 { display: flex; gap: 6px; align-items: center; }
 .resident-inspector button {
+  display: grid; place-content: center; padding: 0;
   float: right; width: 32px; height: 32px; border: 1.5px solid var(--ink); border-radius: 50%;
   cursor: pointer; color: var(--ink); background: var(--cream); font: 22px/1 var(--font-display);
 }

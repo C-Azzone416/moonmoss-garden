@@ -23,12 +23,14 @@ test('Tutorial residents have a keyboard disclosure that stays closed during Nig
   await expect(pip).toBeEnabled();
   await page.locator('.pod-card').first().press('Enter');
   await expect(page.locator('canvas')).toBeFocused();
+  await expect(page.locator('.drift-status')).toContainText('This pod fits');
   await page.keyboard.press(traversalKey(browserName));
   await expect(pip).toBeFocused();
   await expect(panel).toBeHidden();
   await page.keyboard.press('Enter');
   await expect(pip).toHaveAttribute('aria-expanded', 'true');
   await expect(pip).toHaveAccessibleDescription(/1 heart.*connected Moss hexes.*Marked tiles include row 1, spot 1/);
+  await expect(pip).toHaveAccessibleDescription(/Preview after Nightfall · 1 heart/);
   for (const wish of wishes) await expect(panel).toContainText(wish);
   await expect(page.locator('.resident-mark')).toHaveCount(2);
   await page.keyboard.press('Escape');
@@ -89,7 +91,7 @@ for (const [size, seed, index, person] of [['small', 1, 2, 'Pip'], ['medium', 0,
     const aim = await pointAt(page, step.anchor!.q, step.anchor!.r);
     await page.mouse.move(aim.x, aim.y);
     await expect(panel.locator('.resident-preview')).toContainText(heartsText(change.after));
-    await expect(page.locator('.visitor-panel')).toContainText(`${person}: ${current} → ${change.after}`);
+    await expect(page.locator('.visitor-panel')).toContainText(`${person}: ${current} → ${heartsText(change.after)} (`);
     await page.screenshot({ path: info.outputPath('inspect-aim.png') });
     await page.mouse.click(aim.x, aim.y);
     await expect(panel).toBeHidden();
