@@ -1,5 +1,6 @@
 import type { Direction, Pod } from '../rules/pods';
 import { livePreview, rotate, select, type EveningController } from './evening-controller';
+import { homePickerModel, noFitStatus } from './home-picker';
 import { footprintDescription } from './placement-fit';
 import { podArtLabel, podCardArtSvg, podShape, type PodShape } from './pod-card-art';
 import './pod-card-art.css';
@@ -27,16 +28,18 @@ const cap = (terrain: string) => `${terrain[0].toUpperCase()}${terrain.slice(1)}
 const cellDetail = (cell: { terrain: string; chime: boolean }) => `${cap(cell.terrain)}${cell.chime ? ` ${CHIME_MARK}` : ''}`;
 
 /** The tray derives all labels and hooks from the live controller offer. */
-export function trayPresentation(state: EveningController) {
-  const slot = state.selection?.slot ?? null;
-  const direction = state.selection?.direction ?? null;
+export function trayPresentation(state: EveningController, homeChosen = false) {
+  const stuck = noFitModel(state);
+  const selection = stuck ? null : state.selection;
+  const slot = selection?.slot ?? null;
+  const direction = selection?.direction ?? null;
   const locked = state.game.history.length > 0;
   const dawn = state.game.phase === 'dawn';
   // Only the aimed card gains placement text, and only when the aim cannot be planted.
-  const misfit = !locked && !dawn && !!state.selection?.anchor && !livePreview(state) ? state.selection.slot : -1;
-  const reason = dawn ? 'the garden is complete at dawn' : 'tonight\'s pod is planted';
+  const misfit = !locked && !dawn && !!selection?.anchor && !livePreview(state) ? selection.slot : -1;
+  const reason = dawn ? 'the garden is complete at dawn' : stuck ? 'no pod fits tonight' : 'tonight\'s pod is planted';
   return {
-    slot, direction, locked, dawn,
+    slot, direction, locked, dawn, noFit: !!stuck,
     offers: state.game.drift.pods.map((pod, i) => {
       const aimed = slot === i && !dawn;
       const shape: PodShape = podShape(pod);
@@ -51,20 +54,27 @@ export function trayPresentation(state: EveningController) {
         halves: pod.halves.map(half => ({ terrain: half.terrain, chime: half.chime, mark: TERRAIN_MARKS[half.terrain] })),
         angle: !pod.extension && aimed && direction ? -direction * 60 : 0,
         detail: misfit === i ? 'Does not fit' : cells.map(cell => pod.extension ? cap(cell.terrain) : cellDetail(cell)).join(' + '),
-        label: `Pod ${i + 1}: ${pod.extension ? podArtLabel(pod) : podTerrainText(pod)}.${misfit === i ? ' Does not fit.' : ''}${locked || dawn ? ` Unavailable: ${reason}.` : ''}`,
+        label: `Pod ${i + 1}: ${pod.extension ? podArtLabel(pod) : podTerrainText(pod)}.${misfit === i ? ' Does not fit.' : ''}${locked || dawn || stuck ? ` Unavailable: ${reason}.` : ''}`,
       };
     }),
-    status: dawn ? DAWN_STATUS : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
+    status: dawn ? DAWN_STATUS : stuck ? noFitStatus(stuck, homeChosen) : locked ? LOCKED_STATUS : slot === null ? 'Choose a pod from the drift.' : `Pod ${slot + 1} selected. Direction ${direction! + 1} of 6.`,
   };
+}
+
+/** The home question when no offered pod can be planted; cached per game snapshot by the picker. */
+function noFitModel({ game }: EveningController) {
+  const model = homePickerModel(game);
+  return model?.reason === 'no-fit' ? model : null;
 }
 
 /** Which tray controls exist right now. At dawn Rotate and Skip animations are removed, not just disabled. */
 export function trayControls(state: EveningController, busy = false) {
   const dawn = state.game.phase === 'dawn';
   const planted = state.game.history.length > 0;
+  const stuck = !!noFitModel(state);
   return {
-    rotate: { hidden: dawn, disabled: busy || !state.selection || dawn },
-    rotateHint: { hidden: dawn },
+    rotate: { hidden: dawn, disabled: busy || !state.selection || dawn || stuck },
+    rotateHint: { hidden: dawn || stuck },
     skip: { hidden: dawn, disabled: dawn },
     undo: { hidden: !planted, disabled: busy },
     // On 'choose' islands the home picker is the single Nightfall control.
@@ -86,13 +96,15 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   const nightfallButton = tray.querySelector<HTMLButtonElement>('.nightfall')!;
   const skipButton = tray.querySelector<HTMLButtonElement>('.skip-motion')!;
   const rotateHint = tray.querySelector<HTMLElement>('.rotate-hint')!;
-  let busy = false, skipping = false, wasLocked = false;
+  let busy = false, skipping = false, wasLocked = false, homeChosen = false;
   function render(message?: string) {
-    const model = trayPresentation(state);
+    const model = trayPresentation(state, homeChosen);
+    tray.dataset.noFit = String(model.noFit);
     tray.dataset.selected = model.slot === null ? 'none' : String(model.slot);
     tray.dataset.direction = model.direction === null ? 'none' : String(model.direction);
     tray.dataset.offers = JSON.stringify(model.offers.map(offer => offer.id));
-    const summary = message && !model.dawn ? message : model.status;
+    // With no pod to plant, the next step outranks the last night's report (the visitor panel keeps it).
+    const summary = message && !model.dawn && (busy || !model.noFit) ? message : model.status;
     const footprint = footprintDescription(state);
     if (footprint) {
       const detail = document.createElement('span');
@@ -114,7 +126,7 @@ export function createDriftTray(initial: EveningController, update: (state: Even
     const focusedSlot = (document.activeElement as HTMLElement | null)?.dataset.slot;
     offers.replaceChildren(...model.offers.map((offer, i) => {
       const button = document.createElement('button');
-      button.type = 'button'; button.className = 'pod-card'; button.disabled = busy || model.locked || model.dawn;
+      button.type = 'button'; button.className = 'pod-card'; button.disabled = busy || model.locked || model.dawn || model.noFit;
       button.dataset.slot = String(i); button.dataset.podId = offer.id;
       button.setAttribute('aria-label', offer.label);
       button.setAttribute('aria-pressed', String(offer.selected));
@@ -162,6 +174,9 @@ export function createDriftTray(initial: EveningController, update: (state: Even
   nightfallButton.addEventListener('click', () => { if (!busy) nightfall(); });
   skipButton.addEventListener('click', () => { skipping = !skipping; skipButton.setAttribute('aria-pressed', String(skipping)); skipButton.textContent = `Skip animations: ${skipping ? 'on' : 'off'}`; skip(skipping); });
   render();
-  return { element: tray, setBusy(value: boolean) { busy = value; render(); }, update(next: EveningController, message?: string) { state = next; render(message); },
+  return { element: tray, setBusy(value: boolean) { busy = value; render(); },
+    /** Only the no-fit status depends on the home choice; other statuses are left alone. */
+    setHomeChosen(value: boolean) { if (value === homeChosen) return; homeChosen = value; if (noFitModel(state)) render(); },
+    update(next: EveningController, message?: string) { state = next; render(message); },
     destroy() { window.removeEventListener('keydown', keydown); window.removeEventListener('contextmenu', contextmenu); tray.remove(); } };
 }

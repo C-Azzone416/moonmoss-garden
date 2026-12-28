@@ -1,11 +1,11 @@
 import { visibleVisitors, type GameState } from '../rules/game';
-import { noPodFits } from '../rules/pods';
 import { allHearts, CRITTERS, type CritterKind } from '../rules/critters';
 import { type Preview } from '../rules/preview';
 import { type Terrain } from '../rules/island';
 import { createCritterIcon } from './critter-art';
 import { CHIME_MARK, TERRAIN_MARKS } from './drift-tray';
 import { departedNotes, habitatText, HEART_RULES, heartsText } from './heart-reasons';
+import { homePickerModel } from './home-picker';
 import { cellName } from './placement-fit';
 
 type PrefIcon = Terrain | 'chime';
@@ -32,8 +32,7 @@ function prefIcon(icon: PrefIcon): HTMLElement {
 
 /** Choose islands in the picker's phase: the pod is planted, or no offered pod fits. The picker owns the prompt then. */
 export function homePickerOwnsPrompt(state: GameState): boolean {
-  return state.island.settlement === 'choose' && state.phase === 'evening' &&
-    (state.history.length > 0 || noPodFits(state.board, state.drift.pods));
+  return homePickerModel(state) !== null;
 }
 
 /** After planting, the panel points at the next step instead of the preview prompt. */

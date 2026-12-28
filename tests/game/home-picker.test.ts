@@ -3,7 +3,8 @@ import { createBoardView } from '../../src/game/board-view';
 import { BOARD_HEX_SIZE as size } from '../../src/game/critter-presentation';
 import { hexCenter } from '../../src/game/geometry';
 import { visitorPanelContent } from '../../src/game/visitor-panel';
-import { chosenSummary, homePickerModel, homePrompt, nightfallGate, reconcileHome } from '../../src/game/home-picker';
+import { chosenSummary, homePickerModel, homePrompt, nightfallGate, noFitStatus, reconcileHome } from '../../src/game/home-picker';
+import { trayControls, trayPresentation } from '../../src/game/drift-tray';
 import { eveningController } from '../../src/game/evening-controller';
 import { planNightfall } from '../../src/game/nightfall-motion';
 import {
@@ -132,7 +133,10 @@ describe('no-fit', () => {
     expect(model.reason).toBe('no-fit');
     expect(model.homes.map(h => h.at)).toEqual(eveningHomes(g).map(s => s.at));
     expect(model.required).toBe(true);
-    expect(homePrompt(model)).toBe('No offered pod fits. Press Nightfall once a home is chosen.');
+    expect(homePrompt(model)).toBe('Choose a home to enable Nightfall.');
+    expect(homePrompt(model, true)).toBe('');
+    expect(noFitStatus(model)).toBe('No pod fits tonight. Pick a glowing hex or a listed home for V0, then press Nightfall.');
+    expect(noFitStatus(model, true)).toBe('No pod fits tonight. Home picked for V0. Press Nightfall.');
     expect(nightfallGate(g, null).ok).toBe(false);
     const choice = model.homes[model.homes.length - 1];
     expect(nightfallGate(g, choice.at)).toEqual({ ok: true, home: choice.at });
@@ -144,11 +148,32 @@ describe('no-fit', () => {
     const model = homePickerModel(g)!;
     expect(model.homes).toHaveLength(0);
     expect(model.required).toBe(false);
-    expect(homePrompt(model)).toMatch(/^None of these pods fit, and V0 has no free home and will float away/);
+    expect(homePrompt(model)).toBe(''); // the tray says it once
+    expect(trayPresentation(eveningController(g)).status).toBe('No pod fits tonight. V0 has no free home and will float away. Press Nightfall.');
     expect(nightfallGate(g, null)).toEqual({ ok: true });
     const plan = planNightfall(g);
     expect(plan.visitor.status).toBe('floated');
     expect(plan.finalState.floated).toBe(1);
+  });
+});
+
+describe('no-fit tray', () => {
+  const g = stuck(['goat-kid', 'goat-kid', 'goat-kid']);
+
+  it('shows no selection and disables rotation, keeping pod details, even for a stale selection', () => {
+    const stale = { game: g, selection: { slot: 1, pod: g.drift.pods[1], direction: 2 as const, anchor: hex(1, 0) } };
+    for (const state of [eveningController(g), stale]) {
+      const tray = trayPresentation(state);
+      expect(tray).toMatchObject({ noFit: true, slot: null, direction: null, status: noFitStatus(homePickerModel(g)!) });
+      expect(tray.offers.map(o => [o.selected, o.detail])).toEqual(Array(3).fill([false, 'Moss + Pond + Moss']));
+      for (const offer of tray.offers) expect(offer.label).toContain('Unavailable: no pod fits tonight.');
+      expect(trayControls(state)).toMatchObject({ rotate: { disabled: true }, rotateHint: { hidden: true } });
+    }
+    expect(trayPresentation(eveningController(g), true).status).toBe(noFitStatus(homePickerModel(g)!, true));
+  });
+
+  it('leaves a fitting evening alone', () => {
+    expect(trayPresentation(eveningController(freshChoice()), true)).toMatchObject({ noFit: false, status: 'Choose a pod from the drift.' });
   });
 });
 
